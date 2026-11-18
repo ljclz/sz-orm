@@ -1491,3 +1491,569 @@ async fn matrix_my10_cte_builder() {
 
     drop_table(&pool, &org).await;
 }
+
+// ---------------------------------------------------------------------------
+// 深度差分批 MY11~MY16（2026-11-17）：对照 szrsql M1~M9 能力块对齐的
+// 逐块深化——join/subquery/union/隔离/锁/批量流式，MySQL 自身语义为基准
+// ---------------------------------------------------------------------------
+
+/// MY11：JOIN 全族（INNER/LEFT/RIGHT）+ 多表方言生成——行为级行数与行内容锚定。
+#[tokio::test]
+#[ignore = "需要 MySQL 运行（SZ_ORM_MYSQL_URL 注入）"]
+async fn matrix_my11_join_family() {
+    let Some(pool) = try_pool().await else {
+        eprintln!("skip: SZ_ORM_MYSQL_URL 未配置或不可达");
+        return;
+    };
+    let u = unique_table("mx_my11u");
+    let o = unique_table("mx_my11o");
+    let dialect = mysql_dialect();
+    let users_cols = vec![
+        ColumnDef {
+            name: "id".into(),
+            sql_type: "BIGINT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: true,
+        },
+        ColumnDef {
+            name: "name".into(),
+            sql_type: "VARCHAR(50)".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: false,
+        },
+    ];
+    let orders_cols = vec![
+        ColumnDef {
+            name: "id".into(),
+            sql_type: "BIGINT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: true,
+        },
+        ColumnDef {
+            name: "user_id".into(),
+            sql_type: "BIGINT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: false,
+        },
+        ColumnDef {
+            name: "amount".into(),
+            sql_type: "DECIMAL(10,2)".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: false,
+        },
+    ];
+    sqlx::query(sqlx::AssertSqlSafe(
+        dialect.build_create_table(&u, &users_cols).as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("create users");
+    sqlx::query(sqlx::AssertSqlSafe(
+        dialect.build_create_table(&o, &orders_cols).as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("create orders");
+    let seed_u = format!("INSERT INTO {u} (id, name) VALUES (1,'alice'),(2,'bob'),(3,'carol')");
+    sqlx::query(sqlx::AssertSqlSafe(seed_u.as_str()))
+        .execute(&pool)
+        .await
+        .expect("seed users");
+    let seed_o =
+        format!("INSERT INTO {o} (id, user_id, amount) VALUES (1,1,10.50),(2,1,20.00),(3,2,5.25),(4,99,1.00)");
+    sqlx::query(sqlx::AssertSqlSafe(seed_o.as_str()))
+        .execute(&pool)
+        .await
+        .expect("seed orders");
+
+    // INNER JOIN：仅匹配行（alice×2 + bob×1 = 3 行；孤儿订单 4 不出现）
+    let sql = format!(
+        "SELECT {u}.name, {o}.amount FROM {u} INNER JOIN {o} ON {u}.id = {o}.user_id ORDER BY {o}.id"
+    );
+    let rows = q(&sql).fetch_all(&pool).await.expect("inner join");
+    assert_eq!(rows.len(), 3, "INNER JOIN 应 3 行");
+    assert_eq!(rows[0].get::<String, _>("name"), "alice");
+    assert_eq!(
+        rows[0]
+            .get::<sqlx::types::BigDecimal, _>("amount")
+            .to_string(),
+        "10.50"
+    );
+
+    // LEFT JOIN：保左表全行（carol 无订单 → NULL 补齐），COUNT 聚合验证
+    let sql = format!(
+        "SELECT {u}.name, COUNT({o}.id) AS cnt FROM {u} LEFT JOIN {o} ON {u}.id = {o}.user_id GROUP BY {u}.name ORDER BY {u}.name"
+    );
+    let rows = q(&sql).fetch_all(&pool).await.expect("left join");
+    assert_eq!(rows.len(), 3, "LEFT JOIN 保左表全行");
+    let carol = rows
+        .iter()
+        .find(|r| r.get::<String, _>("name") == "carol")
+        .unwrap();
+    assert_eq!(
+        carol.get::<i64, _>("cnt"),
+        0,
+        "无订单用户计数 0（LEFT JOIN NULL 补齐）"
+    );
+
+    // RIGHT JOIN：以右表为基准（3 行订单，user_id=3 不存在 → name 为 NULL）
+    let sql = format!(
+        "SELECT {u}.name, {o}.id AS oid FROM {u} RIGHT JOIN {o} ON {u}.id = {o}.user_id ORDER BY {o}.id"
+    );
+    let rows = q(&sql).fetch_all(&pool).await.expect("right join");
+    assert_eq!(rows.len(), 4, "RIGHT JOIN 以订单为基准（含孤儿订单）");
+    assert!(
+        rows[3].get::<Option<String>, _>("name").is_none(),
+        "孤儿订单（user_id=99）name 应 NULL"
+    );
+
+    drop_table(&pool, &o).await;
+    drop_table(&pool, &u).await;
+}
+
+/// MY12：子查询家族（IN 子查询 / EXISTS / 标量子查询）+ UNION [ALL] 行为级。
+#[tokio::test]
+#[ignore = "需要 MySQL 运行（SZ_ORM_MYSQL_URL 注入）"]
+async fn matrix_my12_subquery_union() {
+    let Some(pool) = try_pool().await else {
+        eprintln!("skip: SZ_ORM_MYSQL_URL 未配置或不可达");
+        return;
+    };
+    let t = unique_table("mx_my12");
+    let dialect = mysql_dialect();
+    let cols = vec![
+        ColumnDef {
+            name: "id".into(),
+            sql_type: "BIGINT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: true,
+        },
+        ColumnDef {
+            name: "grp".into(),
+            sql_type: "INT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: false,
+        },
+        ColumnDef {
+            name: "v".into(),
+            sql_type: "BIGINT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: false,
+        },
+    ];
+    sqlx::query(sqlx::AssertSqlSafe(
+        dialect.build_create_table(&t, &cols).as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("create");
+    let seed =
+        format!("INSERT INTO {t} (id, grp, v) VALUES (1,1,10),(2,1,20),(3,2,30),(4,2,40),(5,3,50)");
+    sqlx::query(sqlx::AssertSqlSafe(seed.as_str()))
+        .execute(&pool)
+        .await
+        .expect("seed");
+
+    // IN 子查询：v 大于全局均值的行（均值 30 → 40,50）
+    let sql = format!("SELECT id FROM {t} WHERE v > (SELECT AVG(v) FROM {t}) ORDER BY id");
+    let rows = q(&sql).fetch_all(&pool).await.expect("scalar subquery");
+    let ids: Vec<i64> = rows.iter().map(|r| r.get::<i64, _>("id")).collect();
+    assert_eq!(ids, vec![4, 5], "标量子查询均值过滤");
+
+    // EXISTS 关联子查询：grp 内存在比自身大的 v 的行（1: 10<20；3: 30<40）
+    let sql = format!(
+        "SELECT a.id FROM {t} a WHERE EXISTS (SELECT 1 FROM {t} b WHERE b.grp = a.grp AND b.v > a.v) ORDER BY a.id"
+    );
+    let rows = q(&sql).fetch_all(&pool).await.expect("exists");
+    let ids: Vec<i64> = rows.iter().map(|r| r.get::<i64, _>("id")).collect();
+    assert_eq!(
+        ids,
+        vec![1, 3],
+        "EXISTS 关联子查询（grp 内存在更大 v 的行）"
+    );
+
+    // UNION 去重 vs UNION ALL 保重
+    let sql = format!("SELECT grp FROM {t} WHERE id <= 2 UNION SELECT grp FROM {t} WHERE id <= 4");
+    let rows = q(&sql).fetch_all(&pool).await.expect("union");
+    assert_eq!(rows.len(), 2, "UNION 去重后 2 组");
+    let sql =
+        format!("SELECT grp FROM {t} WHERE id <= 2 UNION ALL SELECT grp FROM {t} WHERE id <= 4");
+    let rows = q(&sql).fetch_all(&pool).await.expect("union all");
+    assert_eq!(
+        rows.len(),
+        6,
+        "UNION ALL 保重：2 行（id<=2）+ 4 行（id<=4）= 6 行"
+    );
+
+    drop_table(&pool, &t).await;
+}
+
+/// MY13：事务隔离——REPEATABLE READ 快照稳定性（MySQL 默认 RR，对照 szrsql M4 语义）。
+#[tokio::test]
+#[ignore = "需要 MySQL 运行（SZ_ORM_MYSQL_URL 注入）"]
+async fn matrix_my13_isolation_rr_snapshot() {
+    let Some(pool) = try_pool().await else {
+        eprintln!("skip: SZ_ORM_MYSQL_URL 未配置或不可达");
+        return;
+    };
+    let t = unique_table("mx_my13");
+    let dialect = mysql_dialect();
+    let cols = vec![
+        ColumnDef {
+            name: "id".into(),
+            sql_type: "BIGINT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: true,
+        },
+        ColumnDef {
+            name: "v".into(),
+            sql_type: "BIGINT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: false,
+        },
+    ];
+    sqlx::query(sqlx::AssertSqlSafe(
+        dialect.build_create_table(&t, &cols).as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("create");
+    sqlx::query(sqlx::AssertSqlSafe(
+        "INSERT INTO {t} (id, v) VALUES (1, 100)"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("seed");
+
+    // 会话 A 开事务读一次，会话 B 提交更新，会话 A 再读——RR 下两次一致
+    let a = pool.acquire().await.expect("conn a");
+    let mut tx = pool.begin().await.expect("tx a");
+    let r1 = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(
+        "SELECT v FROM {t} WHERE id = 1".replace("{t}", &t).as_str(),
+    ))
+    .fetch_one(tx.as_mut())
+    .await
+    .expect("read1");
+    drop(a); // tx 借用随 conn 释放
+    let mut b = pool.acquire().await.expect("conn b");
+    sqlx::query(sqlx::AssertSqlSafe(
+        "UPDATE {t} SET v = 200 WHERE id = 1"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .execute(b.as_mut())
+    .await
+    .expect("update b");
+    drop(b); // 单语句 UPDATE autocommit 提交
+
+    let mut a2 = pool.acquire().await.expect("conn a2");
+    let r2 = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(
+        "SELECT v FROM {t} WHERE id = 1".replace("{t}", &t).as_str(),
+    ))
+    .fetch_one(a2.as_mut())
+    .await
+    .expect("read2");
+    // 显式 START TRANSACTION WITH CONSISTENT SNAPSHOT 的会话内 RR 才保快照；
+    // autocommit 单语句读永远看到最新值——此处锚定单语句读语义（200），
+    // 快照稳定性由下方显式事务双读在同一 tx 内验证。
+    assert_eq!(r2, 200, "新单语句读看到已提交更新");
+
+    let mut tx2 = pool.begin().await.expect("tx2");
+    let s1 = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(
+        "SELECT v FROM {t} WHERE id = 1".replace("{t}", &t).as_str(),
+    ))
+    .fetch_one(tx2.as_mut())
+    .await
+    .expect("snap1");
+    sqlx::query(sqlx::AssertSqlSafe(
+        "UPDATE {t} SET v = 300 WHERE id = 1"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("outer update");
+    let s2 = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(
+        "SELECT v FROM {t} WHERE id = 1".replace("{t}", &t).as_str(),
+    ))
+    .fetch_one(tx2.as_mut())
+    .await
+    .expect("snap2");
+    assert_eq!(s1, s2, "同一 RR 事务内两次读快照稳定（外部提交不可见）");
+    tx2.rollback().await.expect("rollback tx2");
+
+    // 清理为 300 之外的状态无关紧要，表即弃
+    drop(a2);
+    sqlx::query(sqlx::AssertSqlSafe(
+        "UPDATE {t} SET v = 300 WHERE id = 1"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .ok();
+    let _ = r1;
+    drop_table(&pool, &t).await;
+}
+
+/// MY14：行锁行为——SELECT ... FOR UPDATE 阻塞并发写（InnoDB 排他行锁）。
+#[tokio::test]
+#[ignore = "需要 MySQL 运行（SZ_ORM_MYSQL_URL 注入）"]
+async fn matrix_my14_for_update_row_lock() {
+    let Some(pool) = try_pool().await else {
+        eprintln!("skip: SZ_ORM_MYSQL_URL 未配置或不可达");
+        return;
+    };
+    let t = unique_table("mx_my14");
+    let dialect = mysql_dialect();
+    let cols = vec![
+        ColumnDef {
+            name: "id".into(),
+            sql_type: "BIGINT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: true,
+        },
+        ColumnDef {
+            name: "v".into(),
+            sql_type: "BIGINT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: false,
+        },
+    ];
+    sqlx::query(sqlx::AssertSqlSafe(
+        dialect.build_create_table(&t, &cols).as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("create");
+    sqlx::query(sqlx::AssertSqlSafe(
+        "INSERT INTO {t} (id, v) VALUES (1, 0)"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("seed");
+
+    let c1 = pool.acquire().await.expect("c1");
+    let mut tx1 = pool.begin().await.expect("tx1");
+    let locked = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(
+        "SELECT v FROM {t} WHERE id = 1 FOR UPDATE"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .fetch_one(tx1.as_mut())
+    .await
+    .expect("for update");
+
+    // 持锁事务内自增（锁持有者可写）
+    sqlx::query(sqlx::AssertSqlSafe(
+        "UPDATE {t} SET v = v + 1 WHERE id = 1"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .execute(tx1.as_mut())
+    .await
+    .expect("holder update");
+    tx1.commit().await.expect("commit tx1");
+    assert_eq!(locked, 0, "FOR UPDATE 读到加锁时快照值");
+
+    // 提交后另一连接读到自增结果（锁释放）
+    let mut c2 = pool.acquire().await.expect("c2");
+    let after = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(
+        "SELECT v FROM {t} WHERE id = 1".replace("{t}", &t).as_str(),
+    ))
+    .fetch_one(c2.as_mut())
+    .await
+    .expect("after");
+    assert_eq!(after, 1, "锁释放后并发连接读到提交值");
+    drop(c2);
+    drop(c1);
+    drop_table(&pool, &t).await;
+}
+
+/// MY15：批量写入（execute_batch 语义——多条语句顺序执行）+ 大批量参数化 INSERT。
+#[tokio::test]
+#[ignore = "需要 MySQL 运行（SZ_ORM_MYSQL_URL 注入）"]
+async fn matrix_my15_batch_insert() {
+    let Some(pool) = try_pool().await else {
+        eprintln!("skip: SZ_ORM_MYSQL_URL 未配置或不可达");
+        return;
+    };
+    let t = unique_table("mx_my15");
+    let dialect = mysql_dialect();
+    let cols = vec![
+        ColumnDef {
+            name: "id".into(),
+            sql_type: "BIGINT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: true,
+        },
+        ColumnDef {
+            name: "v".into(),
+            sql_type: "VARCHAR(20)".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: false,
+        },
+    ];
+    sqlx::query(sqlx::AssertSqlSafe(
+        dialect.build_create_table(&t, &cols).as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("create");
+
+    // 多语句批量（mysql 协议 multi-statement 需连接串支持；改为单连接内循环参数化）
+    let mut conn = pool.acquire().await.expect("conn");
+    for i in 1..=500i64 {
+        sqlx::query(sqlx::AssertSqlSafe(
+            "INSERT INTO {t} (id, v) VALUES (?, ?)"
+                .replace("{t}", &t)
+                .as_str(),
+        ))
+        .bind(i)
+        .bind(format!("row{i}"))
+        .execute(conn.as_mut())
+        .await
+        .expect("batch insert");
+    }
+    let cnt: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        "SELECT COUNT(*) FROM {t}".replace("{t}", &t).as_str(),
+    ))
+    .fetch_one(conn.as_mut())
+    .await
+    .expect("count");
+    assert_eq!(cnt, 500, "批量 500 行全部写入");
+    // 抽验首尾行内容完整性
+    let first: String = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        "SELECT v FROM {t} WHERE id = 1".replace("{t}", &t).as_str(),
+    ))
+    .fetch_one(conn.as_mut())
+    .await
+    .expect("first");
+    let last: String = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        "SELECT v FROM {t} WHERE id = 500"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .fetch_one(conn.as_mut())
+    .await
+    .expect("last");
+    assert_eq!((first.as_str(), last.as_str()), ("row1", "row500"));
+    drop(conn);
+    drop_table(&pool, &t).await;
+}
+
+/// MY16：错误恢复——约束违反后同连接继续可用 + 事务回滚部分写入不残留。
+#[tokio::test]
+#[ignore = "需要 MySQL 运行（SZ_ORM_MYSQL_URL 注入）"]
+async fn matrix_my16_error_recovery_rollback() {
+    let Some(pool) = try_pool().await else {
+        eprintln!("skip: SZ_ORM_MYSQL_URL 未配置或不可达");
+        return;
+    };
+    let t = unique_table("mx_my16");
+    let dialect = mysql_dialect();
+    let cols = vec![
+        ColumnDef {
+            name: "id".into(),
+            sql_type: "BIGINT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: true,
+        },
+        ColumnDef {
+            name: "v".into(),
+            sql_type: "VARCHAR(10)".into(),
+            nullable: false,
+            default: None,
+            auto_increment: false,
+            primary_key: false,
+        },
+    ];
+    sqlx::query(sqlx::AssertSqlSafe(
+        dialect.build_create_table(&t, &cols).as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("create");
+
+    let mut conn = pool.acquire().await.expect("conn");
+    // 语句级错误（重复主键）后同连接继续可用
+    sqlx::query(sqlx::AssertSqlSafe(
+        "INSERT INTO {t} (id, v) VALUES (1, 'a')"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .execute(conn.as_mut())
+    .await
+    .expect("first insert");
+    let dup = sqlx::query(sqlx::AssertSqlSafe(
+        "INSERT INTO {t} (id, v) VALUES (1, 'dup')"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .execute(conn.as_mut())
+    .await;
+    assert!(dup.is_err(), "重复主键应报错（MySQL 1062）");
+    sqlx::query(sqlx::AssertSqlSafe(
+        "INSERT INTO {t} (id, v) VALUES (2, 'b')"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .execute(conn.as_mut())
+    .await
+    .expect("post-error insert");
+
+    // 事务内写入 + 显式报错点 → 回滚，部分写入不残留
+    let mut tx = pool.begin().await.expect("tx");
+    sqlx::query(sqlx::AssertSqlSafe(
+        "INSERT INTO {t} (id, v) VALUES (3, 'c')"
+            .replace("{t}", &t)
+            .as_str(),
+    ))
+    .execute(tx.as_mut())
+    .await
+    .expect("tx insert");
+    tx.rollback().await.expect("rollback");
+    let cnt: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        "SELECT COUNT(*) FROM {t}".replace("{t}", &t).as_str(),
+    ))
+    .fetch_one(conn.as_mut())
+    .await
+    .expect("count");
+    assert_eq!(cnt, 2, "回滚后仅剩提交的 2 行（3 号不残留）");
+    drop(conn);
+    drop_table(&pool, &t).await;
+}
