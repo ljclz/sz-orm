@@ -659,3 +659,304 @@ fn sq_gap_insert_or_ignore_duckdb_regression() {
     );
     assert!(dd.supports_insert_or_ignore());
 }
+
+// ============================================================================
+// 深度差分批 SQ11~SQ16（2026-11-19）：对齐 szrsql M1~M9 深度模板
+// （对照 MY11~MY16/PG11~PG16；SQLite 单文件连接语义 → 锁/隔离面以
+//   双连接 + BEGIN DEFERRED/IMMEDIATE 承载，批量/savepoint/错误恢复全量覆盖）
+// ============================================================================
+
+/// SQ11：JOIN 全族（INNER/LEFT/RIGHT 行为级——孤儿订单 NULL 补齐）。
+#[test]
+fn sq11_join_family() {
+    let conn = RusqliteConn::open_in_memory().unwrap();
+    conn.execute_batch(
+        "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+         CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, amount REAL NOT NULL);
+         INSERT INTO users (id, name) VALUES (1,'alice'),(2,'bob'),(3,'carol');
+         INSERT INTO orders (id, user_id, amount) VALUES (1,1,10.50),(2,1,20.00),(3,2,5.25),(4,99,1.00);",
+    )
+    .unwrap();
+
+    // INNER JOIN：仅匹配行（3 行；孤儿订单 4 不出现）
+    let mut stmt = conn
+        .prepare(
+            "SELECT users.name, orders.amount FROM users INNER JOIN orders ON users.id = orders.user_id ORDER BY orders.id",
+        )
+        .unwrap();
+    let rows: Vec<(String, f64)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(rows.len(), 3, "INNER JOIN 行数（孤儿订单不出现）");
+    assert_eq!(rows[0], ("alice".to_string(), 10.50));
+
+    // LEFT JOIN：carol 无订单 → COUNT=0（NULL 补齐语义）
+    let mut stmt = conn
+        .prepare(
+            "SELECT users.name, COUNT(orders.id) FROM users LEFT JOIN orders ON users.id = orders.user_id GROUP BY users.name ORDER BY users.name",
+        )
+        .unwrap();
+    let rows: Vec<(String, i64)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(rows.len(), 3, "LEFT JOIN 保左表全行");
+    assert_eq!(rows[2], ("carol".to_string(), 0), "无订单用户计数 0");
+
+    // RIGHT JOIN：SQLite 3.39+ 支持 RIGHT/FULL JOIN（3.46 在列）
+    let n: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM users RIGHT JOIN orders ON users.id = orders.user_id",
+            [],
+            |r| r.get(0),
+        )
+        .expect("RIGHT JOIN（3.39+）");
+    assert_eq!(n, 4, "RIGHT JOIN 以订单为基准（含孤儿订单）");
+    let orphan: Option<String> = conn
+        .query_row(
+            "SELECT users.name FROM users RIGHT JOIN orders ON users.id = orders.user_id WHERE orders.id = 4",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(orphan.is_none(), "孤儿订单 name 应 NULL");
+}
+
+/// SQ12：子查询家族（标量/EXISTS 关联）+ UNION 去重 vs UNION ALL 保重。
+#[test]
+fn sq12_subquery_union() {
+    let conn = RusqliteConn::open_in_memory().unwrap();
+    conn.execute_batch(
+        "CREATE TABLE t (id INTEGER PRIMARY KEY, grp INTEGER NOT NULL, v INTEGER NOT NULL);
+         INSERT INTO t (id, grp, v) VALUES (1,1,10),(2,1,20),(3,2,30),(4,2,40),(5,3,50);",
+    )
+    .unwrap();
+
+    // 标量子查询：v > 全局均值 30 → [4,5]
+    let mut stmt = conn
+        .prepare("SELECT id FROM t WHERE v > (SELECT AVG(v) FROM t) ORDER BY id")
+        .unwrap();
+    let ids: Vec<i64> = stmt
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(ids, vec![4, 5], "标量子查询均值过滤");
+
+    // EXISTS 关联子查询：grp 内存在更大 v → [1,3]
+    let mut stmt = conn
+        .prepare(
+            "SELECT a.id FROM t a WHERE EXISTS (SELECT 1 FROM t b WHERE b.grp = a.grp AND b.v > a.v) ORDER BY a.id",
+        )
+        .unwrap();
+    let ids: Vec<i64> = stmt
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(ids, vec![1, 3], "EXISTS 关联子查询（grp 内存在更大 v）");
+
+    // UNION 去重=2 组 vs UNION ALL=6 行
+    let n: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM (SELECT grp FROM t WHERE id <= 2 UNION SELECT grp FROM t WHERE id <= 4)",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(n, 2, "UNION 去重后 2 组");
+    let n: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM (SELECT grp FROM t WHERE id <= 2 UNION ALL SELECT grp FROM t WHERE id <= 4)",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(n, 6, "UNION ALL 保重：2+4=6 行");
+}
+
+/// SQ13：事务隔离——SQLite 快照隔离（deferred tx 首读建快照，外部提交不可见）
+/// 与 WAL 模式读写不互斥。
+#[test]
+fn sq13_snapshot_isolation_and_wal() {
+    let path = std::env::temp_dir().join(format!(
+        "sq13_{}_{}.db",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let w = RusqliteConn::open(&path).unwrap();
+    w.execute_batch(
+        "PRAGMA journal_mode=WAL; CREATE TABLE t (id INTEGER PRIMARY KEY, v INTEGER NOT NULL);
+         INSERT INTO t VALUES (1, 100);",
+    )
+    .unwrap();
+
+    // 快照：r 连接 deferred tx 首读 100；w 提交 200；r 再读仍 100（快照稳定）
+    let r = RusqliteConn::open(&path).unwrap();
+    r.execute("BEGIN DEFERRED", []).unwrap();
+    let s1: i64 = r
+        .query_row("SELECT v FROM t WHERE id = 1", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(s1, 100);
+    w.execute("UPDATE t SET v = 200 WHERE id = 1", []).unwrap();
+    let s2: i64 = r
+        .query_row("SELECT v FROM t WHERE id = 1", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(s2, 100, "deferred tx 首读后快照稳定（外部提交 200 不可见）");
+    r.execute("COMMIT", []).unwrap();
+    let s3: i64 = r
+        .query_row("SELECT v FROM t WHERE id = 1", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(s3, 200, "tx 外读到已提交 200");
+
+    // WAL 读写不互斥：tx 读期间 writer 可写（PG/MySQL 行锁模型之外的引擎特有面）
+    r.execute("BEGIN DEFERRED", []).unwrap();
+    let _: i64 = r
+        .query_row("SELECT v FROM t WHERE id = 1", [], |row| row.get(0))
+        .unwrap();
+    let n = w.execute("UPDATE t SET v = 300 WHERE id = 1", []);
+    assert!(n.is_ok(), "WAL 模式读 tx 进行中 writer 写不阻塞");
+    r.execute("COMMIT", []).unwrap();
+
+    drop(r);
+    drop(w);
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(path.with_extension("db-wal"));
+    let _ = std::fs::remove_file(path.with_extension("db-shm"));
+}
+
+/// SQ14：锁行为——BEGIN IMMEDIATE 写锁 + BUSY 超时探针（对照 MZ 批 SQLITE_BUSY 映射）。
+#[test]
+fn sq14_write_lock_and_busy() {
+    let path = std::env::temp_dir().join(format!(
+        "sq14_{}_{}.db",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let w = RusqliteConn::open(&path).unwrap();
+    w.execute_batch(
+        "PRAGMA journal_mode=WAL; CREATE TABLE t (id INTEGER PRIMARY KEY, v INTEGER NOT NULL);
+         INSERT INTO t VALUES (1, 0);",
+    )
+    .unwrap();
+
+    // IMMEDIATE 写锁：writer 持锁期间，第二连接写 → BUSY（rusqlite 默认 busy 无等待）
+    w.execute("BEGIN IMMEDIATE", []).unwrap();
+    w.execute("UPDATE t SET v = 1 WHERE id = 1", []).unwrap();
+    let r = RusqliteConn::open(&path).unwrap();
+    let blocked = r.execute("UPDATE t SET v = 2 WHERE id = 1", []);
+    match blocked {
+        Err(rusqlite::Error::SqliteFailure(e, _)) => {
+            assert_eq!(
+                e.code,
+                rusqlite::ErrorCode::DatabaseBusy,
+                "写锁期间第二连接写应 SQLITE_BUSY"
+            );
+        }
+        other => panic!("应 BUSY 而非 {other:?}"),
+    }
+    w.execute("COMMIT", []).unwrap();
+
+    // busy_timeout：设置后第二连接等待锁释放成功
+    r.busy_timeout(std::time::Duration::from_millis(2000))
+        .unwrap();
+    let n = r.execute("UPDATE t SET v = 2 WHERE id = 1", []);
+    assert_eq!(n.unwrap(), 1, "busy_timeout 内锁释放后写成功");
+    let final_v: i64 = r
+        .query_row("SELECT v FROM t WHERE id = 1", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(final_v, 2);
+
+    drop(r);
+    drop(w);
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(path.with_extension("db-wal"));
+    let _ = std::fs::remove_file(path.with_extension("db-shm"));
+}
+
+/// SQ15：批量 500 行——事务包裹批量 + COUNT/首尾往返（对照 MY15/PG15）。
+#[test]
+fn sq15_batch_insert_500() {
+    let conn = RusqliteConn::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT NOT NULL)")
+        .unwrap();
+
+    // 显式事务包裹批量（SQLite 单语句自动事务太慢——事务化批量是引擎惯用法）
+    conn.execute("BEGIN", []).unwrap();
+    {
+        let mut stmt = conn.prepare("INSERT INTO t (id, v) VALUES (?, ?)").unwrap();
+        for i in 1..=500i64 {
+            stmt.execute(rusqlite::params![i, format!("row{i}")])
+                .expect("batch insert");
+        }
+    }
+    conn.execute("COMMIT", []).unwrap();
+
+    let n: i64 = conn
+        .query_row("SELECT COUNT(*) FROM t", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 500, "批量 500 行全部写入");
+    let first: String = conn
+        .query_row("SELECT v FROM t WHERE id = 1", [], |r| r.get(0))
+        .unwrap();
+    let last: String = conn
+        .query_row("SELECT v FROM t WHERE id = 500", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!((first.as_str(), last.as_str()), ("row1", "row500"));
+}
+
+/// SQ16：savepoint 栈——嵌套 SAVEPOINT 局部回滚 + 约束冲突后 savepoint 恢复。
+#[test]
+fn sq16_savepoint_stack() {
+    let conn = RusqliteConn::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT NOT NULL)")
+        .unwrap();
+
+    conn.execute("BEGIN", []).unwrap();
+    conn.execute("SAVEPOINT a", []).unwrap();
+    conn.execute("INSERT INTO t (id, v) VALUES (1, 'x')", [])
+        .unwrap();
+    conn.execute("SAVEPOINT b", []).unwrap();
+    conn.execute("INSERT INTO t (id, v) VALUES (2, 'y')", [])
+        .unwrap();
+    conn.execute("ROLLBACK TO SAVEPOINT b", []).unwrap();
+    let n: i64 = conn
+        .query_row("SELECT COUNT(*) FROM t", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 1, "ROLLBACK TO b 后剩 1 行（2 撤、1 留）");
+    conn.execute("ROLLBACK TO SAVEPOINT a", []).unwrap();
+    let n: i64 = conn
+        .query_row("SELECT COUNT(*) FROM t", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 0, "ROLLBACK TO a 后 0 行");
+    conn.execute("COMMIT", []).unwrap();
+
+    // 约束冲突 → ROLLBACK TO savepoint → 同事务继续（SQLite 无 PG aborted 态，
+    // 但语句失败后 savepoint 恢复路径与 PG 同形）
+    conn.execute("BEGIN", []).unwrap();
+    conn.execute("INSERT INTO t (id, v) VALUES (1, 'a')", [])
+        .unwrap();
+    conn.execute("SAVEPOINT s", []).unwrap();
+    let dup = conn.execute("INSERT INTO t (id, v) VALUES (1, 'dup')", []);
+    assert!(dup.is_err(), "重复主键应报 SQLITE_CONSTRAINT");
+    conn.execute("ROLLBACK TO SAVEPOINT s", []).unwrap();
+    conn.execute("INSERT INTO t (id, v) VALUES (2, 'b')", [])
+        .unwrap();
+    conn.execute("COMMIT", []).unwrap();
+    let mut stmt = conn.prepare("SELECT id FROM t ORDER BY id").unwrap();
+    let ids: Vec<i64> = stmt
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(ids, vec![1, 2], "savepoint 恢复后提交的两行都在");
+}
