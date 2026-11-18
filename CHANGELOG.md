@@ -9,6 +9,7 @@
 
 ## [Unreleased]
 
+- test(sz-orm-core): PostgreSQL 深度差分补深批 PG11~PG16（报告 `docs/assessment/2026-11-19-pg-deep-differential.md`，audit-verify 0 失败）——对齐 szrsql M 块模板第二站：PG11 JOIN 全族（NUMERIC scale 归一断言）/PG12 子查询+UNION（与 MY12 同载荷同期望）/PG13 RC 非重复读可见 vs 显式 RR 快照稳定（PG 默认 RC 与 MySQL RR 差分点）/PG14 lock_timeout 55P03 + 交叉死锁 40P01 恰一方/PG15 单语句 1000 绑定参数批量/PG16 savepoint 栈 + 23505 aborted 态恢复；套件 20→**26/26 全绿**，sz-orm 方言缺口 0 处；坑位登记（死锁探针须交叉请求成环否则永久阻塞/PG 进程死连接自动回滚无需 KILL/RR 经原始 BEGIN + &mut *conn 解引用）
 - test(sz-orm-core): MySQL 深度差分补深批 MY11~MY16（报告 `docs/assessment/2026-11-18-mysql-deep-differential.md`，audit-verify 0 失败）——对齐 szrsql M1~M9 深度模板：MY11 JOIN 全族（INNER/LEFT/RIGHT 含孤儿订单 NULL 行为级）/MY12 子查询家族（标量/EXISTS/UNION 去重 vs ALL）/MY13 RR 快照稳定性（同 tx 双读）/MY14 FOR UPDATE 行锁/MY15 批量 500 行/MY16 错误恢复（1062 后连接可用+回滚不残留）；套件 11→**17/17 全绿**，sz-orm 方言缺口 0 处；坑位登记 4 项（stale exe 锁 LNK1104/cargo mtime 指纹漏检须 touch/并行僵尸事务 KILL/多哈希 exe 须 --list 核数）
 - test(sqlx): G20 盲区修复批——any.rs needs_raw_sql 逐关键字钉死/marks_session_dirty 三形态+边界/pg_try_close_dollar_quote 经公开面 7 突变钉死/sqlite row_to_value 全臂真 Row 解码（AssertSqlSafe 字面常量）；slow_query_guard normalize_fingerprint 精确输出+边界/guard 方法真实生效断言（lib 218 + slow-query-capture 234 全过，clippy -D warnings 过）
 - ci(mutation): G20 口径重定义为三档（用户确认）——A 发布 diff 变异（主门禁，分钟级）/ B 模块滚动全量（纵深）/ C 全包全量（仅 sqlx 可行）；collect-mutation-linux.sh 新增 --modules/--diff-ref/--iterate，mutation-full.yml 新增 mode 输入 + 结果目录改名防矩阵清扫 + jobs 默认 2（Windows tmp 竞态 bug）

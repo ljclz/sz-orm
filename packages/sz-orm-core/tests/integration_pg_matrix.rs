@@ -1282,3 +1282,464 @@ async fn pg7_fts_mode_default_delegation() {
     let boolean = dialect.full_text_search_mode(&["titleText"], "fox", FullTextMode::Boolean);
     assert_eq!(boolean, plain, "PG 默认三模式同形（模式仅 MySQL 语义）");
 }
+
+// ---------------------------------------------------------------------------
+// 深度差分批 PG11~PG16（2026-11-19）：对齐 szrsql M1~M9 深度模板（对照 MY11~MY16）
+// JOIN 全族/子查询家族/显式 RR 快照/锁超时与死锁/批量多参/savepoint 栈
+// ---------------------------------------------------------------------------
+
+/// PG11：JOIN 全族（INNER/LEFT/RIGHT 行为级——含孤儿订单 NULL 补齐与 NUMERIC 锚定）。
+#[tokio::test]
+#[ignore = "需要 PostgreSQL 18 运行于 127.0.0.1:5432"]
+async fn pg11_join_family() {
+    let pool = setup_pool().await;
+    let u = unique_table("t_pg11u");
+    let o = unique_table("t_pg11o");
+    exec_sql(
+        &pool,
+        &format!("CREATE TABLE \"{u}\" (id BIGINT PRIMARY KEY, name VARCHAR(50) NOT NULL)"),
+    )
+    .await;
+    exec_sql(
+        &pool,
+        &format!(
+            "CREATE TABLE \"{o}\" (id BIGINT PRIMARY KEY, user_id BIGINT NOT NULL, amount NUMERIC(10,2) NOT NULL)"
+        ),
+    )
+    .await;
+    exec_sql(
+        &pool,
+        &format!("INSERT INTO \"{u}\" (id, name) VALUES (1,'alice'),(2,'bob'),(3,'carol')"),
+    )
+    .await;
+    exec_sql(
+        &pool,
+        &format!(
+            "INSERT INTO \"{o}\" (id, user_id, amount) VALUES (1,1,10.50),(2,1,20.00),(3,2,5.25),(4,99,1.00)"
+        ),
+    )
+    .await;
+
+    // INNER JOIN：仅匹配行（alice×2 + bob×1 = 3 行；孤儿订单 4 不出现）
+    let sql = format!(
+        "SELECT \"{u}\".name, \"{o}\".amount FROM \"{u}\" INNER JOIN \"{o}\" ON \"{u}\".id = \"{o}\".user_id ORDER BY \"{o}\".id"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .fetch_all(&pool)
+        .await
+        .expect("inner join");
+    assert_eq!(rows.len(), 3, "INNER JOIN 行数（孤儿订单不出现）");
+    assert_eq!(rows[0].get::<String, _>("name"), "alice");
+    // NUMERIC scale 归一（PG 保留 insert 字面量 scale：10.50/10.5000 等值）
+    let amt = rows[0]
+        .get::<sqlx::types::BigDecimal, _>("amount")
+        .to_string();
+    assert_eq!(
+        amt.trim_end_matches('0').trim_end_matches('.'),
+        "10.5",
+        "INNER JOIN 首行 amount 应为 10.5（NUMERIC 语义）"
+    );
+
+    // LEFT JOIN：保左表全行（carol 无订单 → NULL 补齐），GROUP BY + COUNT 验证
+    let sql = format!(
+        "SELECT \"{u}\".name, COUNT(\"{o}\".id) AS cnt FROM \"{u}\" LEFT JOIN \"{o}\" ON \"{u}\".id = \"{o}\".user_id GROUP BY \"{u}\".name ORDER BY \"{u}\".name"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .fetch_all(&pool)
+        .await
+        .expect("left join");
+    assert_eq!(rows.len(), 3, "LEFT JOIN 保左表全行");
+    let carol = rows
+        .iter()
+        .find(|r| r.get::<String, _>("name") == "carol")
+        .unwrap();
+    assert_eq!(
+        carol.get::<i64, _>("cnt"),
+        0,
+        "无订单用户计数 0（NULL 补齐）"
+    );
+
+    // RIGHT JOIN：以订单为基准（4 行；孤儿订单 name 为 NULL）
+    let sql = format!(
+        "SELECT \"{u}\".name, \"{o}\".id AS oid FROM \"{u}\" RIGHT JOIN \"{o}\" ON \"{u}\".id = \"{o}\".user_id ORDER BY \"{o}\".id"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .fetch_all(&pool)
+        .await
+        .expect("right join");
+    assert_eq!(rows.len(), 4, "RIGHT JOIN 以订单为基准（含孤儿订单）");
+    assert!(
+        rows[3].get::<Option<String>, _>("name").is_none(),
+        "孤儿订单（user_id=99）name 应 NULL"
+    );
+
+    drop_table(&pool, &o).await;
+    drop_table(&pool, &u).await;
+}
+
+/// PG12：子查询家族（标量/EXISTS 关联）+ UNION 去重 vs UNION ALL 保重。
+#[tokio::test]
+#[ignore = "需要 PostgreSQL 18 运行于 127.0.0.1:5432"]
+async fn pg12_subquery_union() {
+    let pool = setup_pool().await;
+    let t = unique_table("t_pg12");
+    exec_sql(
+        &pool,
+        &format!(
+            "CREATE TABLE \"{t}\" (id BIGINT PRIMARY KEY, grp INT NOT NULL, v BIGINT NOT NULL)"
+        ),
+    )
+    .await;
+    exec_sql(
+        &pool,
+        &format!(
+            "INSERT INTO \"{t}\" (id, grp, v) VALUES (1,1,10),(2,1,20),(3,2,30),(4,2,40),(5,3,50)"
+        ),
+    )
+    .await;
+
+    // 标量子查询：v 大于全局均值（30）的行 → [4,5]
+    let sql = format!("SELECT id FROM \"{t}\" WHERE v > (SELECT AVG(v) FROM \"{t}\") ORDER BY id");
+    let ids = fetch_scalars(&pool, &sql, &[]).await;
+    assert_eq!(ids, vec!["4", "5"], "标量子查询均值过滤");
+
+    // EXISTS 关联子查询：grp 内存在更大 v 的行 → [1,3]（1: 10<20；3: 30<40）
+    let sql = format!(
+        "SELECT a.id FROM \"{t}\" a WHERE EXISTS (SELECT 1 FROM \"{t}\" b WHERE b.grp = a.grp AND b.v > a.v) ORDER BY a.id"
+    );
+    let ids = fetch_scalars(&pool, &sql, &[]).await;
+    assert_eq!(ids, vec!["1", "3"], "EXISTS 关联子查询（grp 内存在更大 v）");
+
+    // UNION 去重=2 组 vs UNION ALL 保重=6 行（2+4）
+    let sql = format!(
+        "SELECT grp FROM \"{t}\" WHERE id <= 2 UNION SELECT grp FROM \"{t}\" WHERE id <= 4 ORDER BY grp"
+    );
+    let groups = fetch_scalars(&pool, &sql, &[]).await;
+    assert_eq!(groups, vec!["1", "2"], "UNION 去重后 2 组");
+    let sql = format!(
+        "SELECT grp FROM \"{t}\" WHERE id <= 2 UNION ALL SELECT grp FROM \"{t}\" WHERE id <= 4"
+    );
+    let all = fetch_scalars(&pool, &sql, &[]).await;
+    assert_eq!(all.len(), 6, "UNION ALL 保重：2+4=6 行");
+
+    drop_table(&pool, &t).await;
+}
+
+/// PG13：事务隔离——RC 非重复读可见 vs 显式 REPEATABLE READ 快照稳定。
+/// PG 默认 READ COMMITTED（与 MySQL 默认 RR 不同——方言语义差分点）。
+#[tokio::test]
+#[ignore = "需要 PostgreSQL 18 运行于 127.0.0.1:5432"]
+async fn pg13_isolation_rr_snapshot() {
+    let pool = setup_pool().await;
+    let t = unique_table("t_pg13");
+    exec_sql(
+        &pool,
+        &format!("CREATE TABLE \"{t}\" (id BIGINT PRIMARY KEY, v BIGINT NOT NULL)"),
+    )
+    .await;
+    exec_sql(
+        &pool,
+        &format!("INSERT INTO \"{t}\" (id, v) VALUES (1, 100)"),
+    )
+    .await;
+
+    // RC（默认）：tx 内读 100，外部提交 200 后，tx 内再读见 200（非重复读可见）
+    let mut tx = pool.begin().await.expect("rc tx");
+    let s1: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT v FROM \"{t}\" WHERE id = 1").as_str(),
+    ))
+    .fetch_one(&mut *tx)
+    .await
+    .expect("rc read1");
+    assert_eq!(s1, 100);
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("UPDATE \"{t}\" SET v = 200 WHERE id = 1").as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("outer update rc");
+    let s2: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT v FROM \"{t}\" WHERE id = 1").as_str(),
+    ))
+    .fetch_one(&mut *tx)
+    .await
+    .expect("rc read2");
+    assert_eq!(s2, 200, "READ COMMITTED 第二次读应见已提交更新（非重复读）");
+    tx.commit().await.expect("rc commit");
+
+    // RR：显式 BEGIN ISOLATION LEVEL REPEATABLE READ——同事务双读快照稳定
+    let mut conn = pool.acquire().await.expect("rr conn");
+    sqlx::query("BEGIN ISOLATION LEVEL REPEATABLE READ")
+        .execute(&mut *conn)
+        .await
+        .expect("begin rr");
+    let r1: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT v FROM \"{t}\" WHERE id = 1").as_str(),
+    ))
+    .fetch_one(&mut *conn)
+    .await
+    .expect("rr read1");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("UPDATE \"{t}\" SET v = 300 WHERE id = 1").as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("outer update rr");
+    let r2: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT v FROM \"{t}\" WHERE id = 1").as_str(),
+    ))
+    .fetch_one(&mut *conn)
+    .await
+    .expect("rr read2");
+    assert_eq!(
+        r1, r2,
+        "REPEATABLE READ 同事务两次读应快照稳定（外部提交 300 不可见）"
+    );
+    sqlx::query("COMMIT")
+        .execute(&mut *conn)
+        .await
+        .expect("rr commit");
+    drop(conn);
+
+    // 外部视角最终值 300
+    let final_v = fetch_scalars(&pool, &format!("SELECT v FROM \"{t}\" WHERE id = 1"), &[]).await;
+    assert_eq!(final_v[0], "300", "外部连接读到已提交的 300");
+
+    drop_table(&pool, &t).await;
+}
+
+/// PG14：锁行为——lock_timeout 探针（55P03）+ 双会话交叉持锁死锁检测（40P01）。
+#[tokio::test]
+#[ignore = "需要 PostgreSQL 18 运行于 127.0.0.1:5432"]
+async fn pg14_lock_timeout_and_deadlock() {
+    let pool = setup_pool().await;
+    let t = unique_table("t_pg14");
+    exec_sql(
+        &pool,
+        &format!("CREATE TABLE \"{t}\" (id BIGINT PRIMARY KEY, v BIGINT NOT NULL)"),
+    )
+    .await;
+    exec_sql(
+        &pool,
+        &format!("INSERT INTO \"{t}\" (id, v) VALUES (1, 0),(2, 0)"),
+    )
+    .await;
+
+    // lock_timeout：tx1 锁行 1；tx2 设 lock_timeout='500ms' 后更新同行——应 55P03
+    let mut tx1 = pool.begin().await.expect("tx1");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("UPDATE \"{t}\" SET v = v + 1 WHERE id = 1").as_str(),
+    ))
+    .execute(&mut *tx1)
+    .await
+    .expect("tx1 update row1");
+    let mut tx2 = pool.begin().await.expect("tx2");
+    sqlx::query("SET lock_timeout = '500ms'")
+        .execute(&mut *tx2)
+        .await
+        .expect("set lock_timeout");
+    let blocked = sqlx::query(sqlx::AssertSqlSafe(
+        format!("UPDATE \"{t}\" SET v = v + 1 WHERE id = 1").as_str(),
+    ))
+    .execute(&mut *tx2)
+    .await;
+    match blocked {
+        Err(e) => {
+            let msg = format!("{e}");
+            assert!(
+                msg.contains("55P03") || msg.contains("lock timeout"),
+                "lock_timeout 应报 55P03/lock timeout：{msg}"
+            );
+        }
+        Ok(_) => panic!("tx2 更新被锁行应超时报错而非成功"),
+    }
+    tx2.rollback().await.ok();
+    tx1.commit().await.expect("tx1 commit");
+
+    // 死锁检测：会话 A 持行 1 请求行 2，会话 B 持行 2 请求行 1——交叉成环 → 40P01
+    let pool_a = pool.clone();
+    let t_a = t.clone();
+    let sess_a = tokio::spawn(async move {
+        let mut tx = pool_a.begin().await.expect("dtx A");
+        let r1 = sqlx::query(sqlx::AssertSqlSafe(
+            format!("UPDATE \"{t_a}\" SET v = v + 1 WHERE id = 1").as_str(),
+        ))
+        .execute(&mut *tx)
+        .await
+        .map(|r| r.rows_affected());
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let r2 = sqlx::query(sqlx::AssertSqlSafe(
+            format!("UPDATE \"{t_a}\" SET v = v + 1 WHERE id = 2").as_str(),
+        ))
+        .execute(&mut *tx)
+        .await
+        .map(|r| r.rows_affected());
+        tx.rollback().await.ok();
+        (r1, r2)
+    });
+    let mut tx_b = pool.begin().await.expect("dtx B");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("UPDATE \"{t}\" SET v = v + 1 WHERE id = 2").as_str(),
+    ))
+    .execute(&mut *tx_b)
+    .await
+    .expect("dtx B row2");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let r_main1 = sqlx::query(sqlx::AssertSqlSafe(
+        format!("UPDATE \"{t}\" SET v = v + 1 WHERE id = 1").as_str(),
+    ))
+    .execute(&mut *tx_b)
+    .await
+    .map(|r| r.rows_affected());
+    let (_ra1, ra2) = sess_a.await.expect("join sess_a");
+    tx_b.rollback().await.ok();
+    let deadlock = |r: &Result<u64, sqlx::Error>| -> bool {
+        match r {
+            Err(e) => {
+                let msg = format!("{e}");
+                msg.contains("40P01") || msg.contains("deadlock")
+            }
+            Ok(_) => false,
+        }
+    };
+    // B 的二次请求（行 1）与 A 的二次请求（行 2）恰有一方收到 40P01；另一方成功
+    let b_dead = deadlock(&r_main1);
+    let a_second_dead = deadlock(&ra2);
+    assert!(
+        b_dead || a_second_dead,
+        "死锁应被检测（40P01 落在任一会话）B_main={r_main1:?} A_second={ra2:?}"
+    );
+    assert!(
+        !(b_dead && a_second_dead),
+        "死锁只会中止一方事务 B={r_main1:?} A={ra2:?}"
+    );
+    drop_table(&pool, &t).await;
+}
+
+/// PG15：批量 500 行——单语句多参数（$1..$1000，PG 65535 上限内）+ COUNT/首尾往返。
+/// 对照 MY15（MySQL 协议无多语句须循环参数化；PG 原生多参单语句）。
+#[tokio::test]
+#[ignore = "需要 PostgreSQL 18 运行于 127.0.0.1:5432"]
+async fn pg15_batch_insert_500() {
+    let pool = setup_pool().await;
+    let t = unique_table("t_pg15");
+    exec_sql(
+        &pool,
+        &format!("CREATE TABLE \"{t}\" (id BIGINT PRIMARY KEY, v VARCHAR(20) NOT NULL)"),
+    )
+    .await;
+
+    let mut placeholders = Vec::with_capacity(500);
+    let mut params: Vec<Value> = Vec::with_capacity(1000);
+    for i in 1..=500i64 {
+        placeholders.push(format!("(${}, ${})", 2 * i - 1, 2 * i));
+        params.push(Value::I64(i));
+        params.push(Value::String(format!("row{i}")));
+    }
+    let sql = format!(
+        "INSERT INTO \"{t}\" (id, v) VALUES {}",
+        placeholders.join(",")
+    );
+    exec_params(&pool, &sql, &params).await;
+
+    let cnt = fetch_scalars(&pool, &format!("SELECT COUNT(*) FROM \"{t}\""), &[]).await;
+    assert_eq!(cnt[0], "500", "批量 500 行全部写入");
+    let first = fetch_scalars(&pool, &format!("SELECT v FROM \"{t}\" WHERE id = 1"), &[]).await;
+    let last = fetch_scalars(&pool, &format!("SELECT v FROM \"{t}\" WHERE id = 500"), &[]).await;
+    assert_eq!((first[0].as_str(), last[0].as_str()), ("row1", "row500"));
+
+    drop_table(&pool, &t).await;
+}
+
+/// PG16：savepoint 栈（M3b 对齐）——嵌套 SAVEPOINT 局部回滚 + 23505 后 savepoint 恢复。
+#[tokio::test]
+#[ignore = "需要 PostgreSQL 18 运行于 127.0.0.1:5432"]
+async fn pg16_savepoint_stack() {
+    let pool = setup_pool().await;
+    let t = unique_table("t_pg16");
+    exec_sql(
+        &pool,
+        &format!("CREATE TABLE \"{t}\" (id BIGINT PRIMARY KEY, v VARCHAR(10) NOT NULL)"),
+    )
+    .await;
+
+    // savepoint 局部回滚：a 插 1 → b 插 2 → ROLLBACK TO b（2 撤）→ ROLLBACK TO a（1 撤）
+    let mut tx = pool.begin().await.expect("tx");
+    sqlx::query("SAVEPOINT a")
+        .execute(&mut *tx)
+        .await
+        .expect("sp a");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("INSERT INTO \"{t}\" (id, v) VALUES (1, 'x')").as_str(),
+    ))
+    .execute(&mut *tx)
+    .await
+    .expect("insert 1");
+    sqlx::query("SAVEPOINT b")
+        .execute(&mut *tx)
+        .await
+        .expect("sp b");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("INSERT INTO \"{t}\" (id, v) VALUES (2, 'y')").as_str(),
+    ))
+    .execute(&mut *tx)
+    .await
+    .expect("insert 2");
+    sqlx::query("ROLLBACK TO SAVEPOINT b")
+        .execute(&mut *tx)
+        .await
+        .expect("rollback b");
+    let cnt: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT COUNT(*) FROM \"{t}\"").as_str(),
+    ))
+    .fetch_one(&mut *tx)
+    .await
+    .expect("count after rollback b");
+    assert_eq!(cnt, 1, "ROLLBACK TO b 后应剩 1 行（2 撤、1 留）");
+    sqlx::query("ROLLBACK TO SAVEPOINT a")
+        .execute(&mut *tx)
+        .await
+        .expect("rollback a");
+    let cnt: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT COUNT(*) FROM \"{t}\"").as_str(),
+    ))
+    .fetch_one(&mut *tx)
+    .await
+    .expect("count after rollback a");
+    assert_eq!(cnt, 0, "ROLLBACK TO a 后应 0 行");
+    tx.commit().await.expect("commit");
+
+    // 23505 唯一冲突 → ROLLBACK TO savepoint 清 aborted 态 → 同事务继续可用
+    let mut tx = pool.begin().await.expect("tx2");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("INSERT INTO \"{t}\" (id, v) VALUES (1, 'a')").as_str(),
+    ))
+    .execute(&mut *tx)
+    .await
+    .expect("insert ok");
+    sqlx::query("SAVEPOINT s")
+        .execute(&mut *tx)
+        .await
+        .expect("sp s");
+    let dup = sqlx::query(sqlx::AssertSqlSafe(
+        format!("INSERT INTO \"{t}\" (id, v) VALUES (1, 'dup')").as_str(),
+    ))
+    .execute(&mut *tx)
+    .await;
+    assert!(dup.is_err(), "重复主键应报 23505");
+    sqlx::query("ROLLBACK TO SAVEPOINT s")
+        .execute(&mut *tx)
+        .await
+        .expect("rollback s 恢复 aborted 态");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("INSERT INTO \"{t}\" (id, v) VALUES (2, 'b')").as_str(),
+    ))
+    .execute(&mut *tx)
+    .await
+    .expect("savepoint 恢复后继续插入");
+    tx.commit().await.expect("commit");
+    let rows = fetch_scalars(&pool, &format!("SELECT id FROM \"{t}\" ORDER BY id"), &[]).await;
+    assert_eq!(rows, vec!["1", "2"], "savepoint 恢复后提交的两行都在");
+
+    drop_table(&pool, &t).await;
+}
