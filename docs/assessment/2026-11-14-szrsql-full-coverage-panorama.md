@@ -1,4 +1,4 @@
-# szrsql × 全可及架构对拍/矩阵覆盖全景梳理（2026-11-14）
+# szrsql × 全可及架构对拍/矩阵覆盖全景梳理（2026-11-14；2026-11-18 深度差分推进更新）
 
 > 定位：截至 2026-11-14，SzRSQL 作为 sz-orm 自研数据库后端的**全部对拍/矩阵覆盖**梳理——五条链逐批溯源（发现→修复→验证→工程化），并对照 16 引擎方言矩阵全景定位 szrsql 覆盖深度。
 > 所有结论附报告锚点（audit-verify 全部通过，见各报告）；测试计数为源码实测（`grep -c "#\[(tokio::)?test\]"`）。
@@ -85,8 +85,9 @@
 
 `integration_szrsql_matrix.rs` 实测 20 个 `#[tokio::test]`：M1~M9 主载荷 13（M1/M2/M3/M3b/M4/M5/M5b/M6/M7/M8/M8b/M9/M9b/M9c/M9d 中若干合并）+ M5c 在独立文件 kill_recover + SZ1~SZ5 5 项。以 `cargo test --test integration_szrsql_matrix -- --ignored` 输出 **20 passed 0 failed** 为准（2026-11-14 实测）；历史叙述中的 15/18 为各阶段快照。
 
-## 五、遗留与边界（诚实登记 + 2026-11-15 状态实查更新）
+## 五、遗留与边界（诚实登记 + 2026-11-15 状态实查更新 + 2026-11-18 深度差分推进）
 
+0. **深度差分推进队列（2026-11-18 用户裁定「每个引擎对拍深度都不够」后开启）**：szrsql 的 M1~M9 深度模板逐引擎镜像——**MySQL 已完成首批（MY11~MY16，套件 11→17/17 全绿，`e7bc339`，报告 [2026-11-18-mysql-deep-differential.md](2026-11-18-mysql-deep-differential.md)：JOIN 全族/子查询家族+UNION/RR 快照/FOR UPDATE 行锁/批量 500 行/错误恢复）**；队列续：PG → SQLite → 容器六实例 → Oracle → Kingbase/Dameng/GBase。
 1. ~~**PolarDB**：MySQL 族委托，无容器实例——矩阵待补批~~ **已闭环（2026-11-14 PL 批）**：PolarDB-X 一键镜像供给，PLX1~PLX6 真连全绿，缺口 0 处；PolarDbDialect（PG 委托）边界登记，PG 版实例留云补批。见 `2026-11-14-polardb-dialect-matrix.md`。
    - （状态实查 2026-11-15：PL 批报告/红队放行/登记均已落盘；历史 pdbx-* 裸镜像攻坚容器 16 个全部 Exited——并行会话最终改用一键镜像 `polardb-x:latest` 成功，教训已登记至 [2026-11-14-polardb-dialect-matrix.md](2026-11-14-polardb-dialect-matrix.md)。）
 2. **szrsql 性能面**：20 万行流式游标 44.7s vs PG 1.8s（debug 构建，11-09 观察项）——性能专项不在方言矩阵范围，登记观察。
