@@ -87,7 +87,7 @@
 
 ## 五、遗留与边界（诚实登记 + 2026-11-15 状态实查更新 + 2026-11-18 深度差分推进）
 
-0. **深度差分推进队列（2026-11-18 用户裁定「每个引擎对拍深度都不够」后开启）**：szrsql 的 M1~M9 深度模板逐引擎镜像——**MySQL 已完成首批（MY11~MY16，套件 11→17/17 全绿，`e7bc339`，报告 [2026-11-18-mysql-deep-differential.md](2026-11-18-mysql-deep-differential.md)）**；**PostgreSQL 已完成第二站（PG11~PG16，套件 20→26/26 全绿，`9c0eb76`，报告 [2026-11-19-pg-deep-differential.md](2026-11-19-pg-deep-differential.md)）**；队列续：SQLite → 容器六实例 → Oracle → Kingbase/Dameng/GBase。
+0. **深度差分推进队列（2026-11-18 用户裁定「每个引擎对拍深度都不够」后开启）**：szrsql 的 M1~M9 深度模板逐引擎镜像——**MySQL 已完成首批（MY11~MY16，套件 11→17/17 全绿，`e7bc339`，报告 [2026-11-18-mysql-deep-differential.md](2026-11-18-mysql-deep-differential.md)）**；**PostgreSQL 已完成第二站（PG11~PG16，套件 20→26/26 全绿，`9c0eb76`，报告 [2026-11-19-pg-deep-differential.md](2026-11-19-pg-deep-differential.md)）**；**SQLite 已完成第三站（SQ11~SQ16，套件 10→16/16 全绿，报告 [2026-11-19-sqlite-deep-differential.md](2026-11-19-sqlite-deep-differential.md)）**；队列续：容器六实例 → Oracle → Kingbase/Dameng/GBase。
 1. ~~**PolarDB**：MySQL 族委托，无容器实例——矩阵待补批~~ **已闭环（2026-11-14 PL 批）**：PolarDB-X 一键镜像供给，PLX1~PLX6 真连全绿，缺口 0 处；PolarDbDialect（PG 委托）边界登记，PG 版实例留云补批。见 `2026-11-14-polardb-dialect-matrix.md`。
    - （状态实查 2026-11-15：PL 批报告/红队放行/登记均已落盘；历史 pdbx-* 裸镜像攻坚容器 16 个全部 Exited——并行会话最终改用一键镜像 `polardb-x:latest` 成功，教训已登记至 [2026-11-14-polardb-dialect-matrix.md](2026-11-14-polardb-dialect-matrix.md)。）
 2. **szrsql 性能面**：20 万行流式游标 44.7s vs PG 1.8s（debug 构建，11-09 观察项）——性能专项不在方言矩阵范围，登记观察。
