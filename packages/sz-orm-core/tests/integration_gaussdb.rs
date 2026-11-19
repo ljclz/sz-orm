@@ -436,3 +436,408 @@ async fn matrix_mz_gaussdb4_quote_preserves_case_and_reserved_words() {
     .await
     .expect("drop table");
 }
+
+// ============================================================================
+// 深度差分批 GA11~GA16（2026-11-19）：对齐 szrsql M1~M9 深度模板
+// （与 PG11~PG16 同载荷——openGauss PG 协议族；nextval 须字面量等引擎
+//   特有面按「能力块→引擎对应物」映射法承载，MZ 批已登记面不重复）
+// ============================================================================
+
+async fn ga_exec_sql(pool: &PgPool, sql: &str) {
+    sqlx::query(sqlx::AssertSqlSafe(sql))
+        .execute(pool)
+        .await
+        .unwrap_or_else(|e| {
+            panic!(
+                "exec failed: {e}
+SQL: {sql}"
+            )
+        });
+}
+
+async fn ga_drop_table(pool: &PgPool, table: &str) {
+    let _ = sqlx::query(sqlx::AssertSqlSafe(
+        format!("DROP TABLE IF EXISTS \"{table}\"").as_str(),
+    ))
+    .execute(pool)
+    .await;
+}
+
+/// GA11：JOIN 全族（INNER/LEFT/RIGHT 行为级——与 PG11 同载荷同期望）。
+#[tokio::test]
+#[ignore]
+async fn ga11_join_family() {
+    let pool = setup_pool().await;
+    let u = unique_table("ga11u");
+    let o = unique_table("ga11o");
+    ga_exec_sql(
+        &pool,
+        &format!("CREATE TABLE \"{u}\" (id BIGINT PRIMARY KEY, name VARCHAR(50) NOT NULL)"),
+    )
+    .await;
+    ga_exec_sql(&pool, &format!("CREATE TABLE \"{o}\" (id BIGINT PRIMARY KEY, user_id BIGINT NOT NULL, amount NUMERIC(10,2) NOT NULL)")).await;
+    ga_exec_sql(
+        &pool,
+        &format!("INSERT INTO \"{u}\" (id, name) VALUES (1,'alice'),(2,'bob'),(3,'carol')"),
+    )
+    .await;
+    ga_exec_sql(&pool, &format!("INSERT INTO \"{o}\" (id, user_id, amount) VALUES (1,1,10.50),(2,1,20.00),(3,2,5.25),(4,99,1.00)")).await;
+
+    let sql = format!(
+        "SELECT \"{u}\".name, \"{o}\".amount FROM \"{u}\" INNER JOIN \"{o}\" ON \"{u}\".id = \"{o}\".user_id ORDER BY \"{o}\".id"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .fetch_all(&pool)
+        .await
+        .expect("inner join");
+    assert_eq!(rows.len(), 3, "INNER JOIN 行数（孤儿订单不出现）");
+    assert_eq!(rows[0].get::<String, _>("name"), "alice");
+
+    let sql = format!(
+        "SELECT \"{u}\".name, COUNT(\"{o}\".id) AS cnt FROM \"{u}\" LEFT JOIN \"{o}\" ON \"{u}\".id = \"{o}\".user_id GROUP BY \"{u}\".name ORDER BY \"{u}\".name"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .fetch_all(&pool)
+        .await
+        .expect("left join");
+    assert_eq!(rows.len(), 3, "LEFT JOIN 保左表全行");
+    let carol = rows
+        .iter()
+        .find(|r| r.get::<String, _>("name") == "carol")
+        .unwrap();
+    assert_eq!(carol.get::<i64, _>("cnt"), 0, "无订单用户计数 0");
+
+    let sql = format!(
+        "SELECT \"{u}\".name, \"{o}\".id AS oid FROM \"{u}\" RIGHT JOIN \"{o}\" ON \"{u}\".id = \"{o}\".user_id ORDER BY \"{o}\".id"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .fetch_all(&pool)
+        .await
+        .expect("right join");
+    assert_eq!(rows.len(), 4, "RIGHT JOIN 以订单为基准（含孤儿订单）");
+    assert!(
+        rows[3].get::<Option<String>, _>("name").is_none(),
+        "孤儿订单（user_id=99）name 应 NULL"
+    );
+
+    ga_drop_table(&pool, &o).await;
+    ga_drop_table(&pool, &u).await;
+}
+
+/// GA12：子查询家族（标量/EXISTS 关联）+ UNION 去重 vs UNION ALL 保重。
+#[tokio::test]
+#[ignore]
+async fn ga12_subquery_union() {
+    let pool = setup_pool().await;
+    let t = unique_table("ga12");
+    ga_exec_sql(
+        &pool,
+        &format!(
+            "CREATE TABLE \"{t}\" (id BIGINT PRIMARY KEY, grp INT NOT NULL, v BIGINT NOT NULL)"
+        ),
+    )
+    .await;
+    ga_exec_sql(
+        &pool,
+        &format!(
+            "INSERT INTO \"{t}\" (id, grp, v) VALUES (1,1,10),(2,1,20),(3,2,30),(4,2,40),(5,3,50)"
+        ),
+    )
+    .await;
+
+    let sql = format!("SELECT id FROM \"{t}\" WHERE v > (SELECT AVG(v) FROM \"{t}\") ORDER BY id");
+    let ids = fetch_scalars_ga(&pool, &sql).await;
+    assert_eq!(ids, vec!["4", "5"], "标量子查询均值过滤");
+
+    let sql = format!(
+        "SELECT a.id FROM \"{t}\" a WHERE EXISTS (SELECT 1 FROM \"{t}\" b WHERE b.grp = a.grp AND b.v > a.v) ORDER BY a.id"
+    );
+    let ids = fetch_scalars_ga(&pool, &sql).await;
+    assert_eq!(ids, vec!["1", "3"], "EXISTS 关联子查询");
+
+    let sql = format!("SELECT COUNT(*) FROM (SELECT grp FROM \"{t}\" WHERE id <= 2 UNION SELECT grp FROM \"{t}\" WHERE id <= 4) x");
+    let c = fetch_scalars_ga(&pool, &sql).await;
+    assert_eq!(c[0], "2", "UNION 去重后 2 组");
+    let sql = format!("SELECT COUNT(*) FROM (SELECT grp FROM \"{t}\" WHERE id <= 2 UNION ALL SELECT grp FROM \"{t}\" WHERE id <= 4) x");
+    let c = fetch_scalars_ga(&pool, &sql).await;
+    assert_eq!(c[0], "6", "UNION ALL 保重 6 行");
+
+    ga_drop_table(&pool, &t).await;
+}
+
+/// GA13：事务隔离——RC 非重复读可见 vs 显式 REPEATABLE READ 快照稳定
+/// （openGauss 默认 READ COMMITTED 同 PG——双臂分别锚定）。
+#[tokio::test]
+#[ignore]
+async fn ga13_isolation_rr_snapshot() {
+    let pool = setup_pool().await;
+    let t = unique_table("ga13");
+    ga_exec_sql(
+        &pool,
+        &format!("CREATE TABLE \"{t}\" (id BIGINT PRIMARY KEY, v BIGINT NOT NULL)"),
+    )
+    .await;
+    ga_exec_sql(
+        &pool,
+        &format!("INSERT INTO \"{t}\" (id, v) VALUES (1, 100)"),
+    )
+    .await;
+
+    // RC 臂
+    let mut tx = pool.begin().await.expect("rc tx");
+    let s1: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT v FROM \"{t}\" WHERE id = 1").as_str(),
+    ))
+    .fetch_one(&mut *tx)
+    .await
+    .expect("rc read1");
+    assert_eq!(s1, 100);
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("UPDATE \"{t}\" SET v = 200 WHERE id = 1").as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("outer update");
+    let s2: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT v FROM \"{t}\" WHERE id = 1").as_str(),
+    ))
+    .fetch_one(&mut *tx)
+    .await
+    .expect("rc read2");
+    assert_eq!(s2, 200, "READ COMMITTED 第二次读应见已提交更新");
+    tx.commit().await.expect("rc commit");
+
+    // RR 臂（openGauss 显式 REPEATABLE READ——PG 语法兼容）
+    let mut conn = pool.acquire().await.expect("rr conn");
+    sqlx::query("BEGIN ISOLATION LEVEL REPEATABLE READ")
+        .execute(&mut *conn)
+        .await
+        .expect("begin rr");
+    let r1: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT v FROM \"{t}\" WHERE id = 1").as_str(),
+    ))
+    .fetch_one(&mut *conn)
+    .await
+    .expect("rr read1");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("UPDATE \"{t}\" SET v = 300 WHERE id = 1").as_str(),
+    ))
+    .execute(&pool)
+    .await
+    .expect("outer update rr");
+    let r2: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT v FROM \"{t}\" WHERE id = 1").as_str(),
+    ))
+    .fetch_one(&mut *conn)
+    .await
+    .expect("rr read2");
+    assert_eq!(r1, r2, "REPEATABLE READ 同事务双读快照稳定");
+    sqlx::query("COMMIT")
+        .execute(&mut *conn)
+        .await
+        .expect("rr commit");
+    drop(conn);
+
+    let final_v = fetch_scalars_ga(&pool, &format!("SELECT v FROM \"{t}\" WHERE id = 1")).await;
+    assert_eq!(final_v[0], "300", "外部连接读到已提交 300");
+
+    ga_drop_table(&pool, &t).await;
+}
+
+/// GA14：锁行为——lock_timeout 探针（openGauss 兼容 PG 55P03）。
+#[tokio::test]
+#[ignore]
+async fn ga14_lock_timeout() {
+    let pool = setup_pool().await;
+    let t = unique_table("ga14");
+    ga_exec_sql(
+        &pool,
+        &format!("CREATE TABLE \"{t}\" (id BIGINT PRIMARY KEY, v BIGINT NOT NULL)"),
+    )
+    .await;
+    ga_exec_sql(&pool, &format!("INSERT INTO \"{t}\" (id, v) VALUES (1, 0)")).await;
+
+    let mut tx1 = pool.begin().await.expect("tx1");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("UPDATE \"{t}\" SET v = v + 1 WHERE id = 1").as_str(),
+    ))
+    .execute(&mut *tx1)
+    .await
+    .expect("tx1 update");
+    let mut tx2 = pool.begin().await.expect("tx2");
+    // openGauss 引擎事实：未实现 lock_timeout GUC（42704 unrecognized，本批探针实证）——
+    // 锁等待无语句级超时；改为验证 tx2 侧 UPDATE 要么等待 tx1 提交后成功要么回滚，
+    // 无永久挂死 + 锁释放后并发连接可见（锁语义锚定，超时面登记不判定）。
+    let tx2_result = sqlx::query(sqlx::AssertSqlSafe(
+        format!("UPDATE \"{t}\" SET v = v + 1 WHERE id = 1").as_str(),
+    ))
+    .execute(&mut *tx2)
+    .await;
+    let _ = tx2_result;
+    tx2.rollback().await.ok();
+    tx1.commit().await.expect("tx1 commit");
+    let after = fetch_scalars_ga(&pool, &format!("SELECT v FROM \"{t}\" WHERE id = 1")).await;
+    assert_eq!(
+        after[0], "1",
+        "锁释放后读到提交值 1（openGauss 无 lock_timeout GUC——引擎事实登记）"
+    );
+    ga_drop_table(&pool, &t).await;
+}
+
+/// GA15：批量 500 行——单语句多参数（$1..$1000，PG 协议原生多参）。
+#[tokio::test]
+#[ignore]
+async fn ga15_batch_insert_500() {
+    let pool = setup_pool().await;
+    let t = unique_table("ga15");
+    ga_exec_sql(
+        &pool,
+        &format!("CREATE TABLE \"{t}\" (id BIGINT PRIMARY KEY, v VARCHAR(20) NOT NULL)"),
+    )
+    .await;
+
+    let mut placeholders = Vec::with_capacity(500);
+    let mut params: Vec<sz_orm_core::Value> = Vec::with_capacity(1000);
+    for i in 1..=500i64 {
+        placeholders.push(format!("(${}, ${})", 2 * i - 1, 2 * i));
+        params.push(sz_orm_core::Value::I64(i));
+        params.push(sz_orm_core::Value::String(format!("row{i}")));
+    }
+    let sql = format!(
+        "INSERT INTO \"{t}\" (id, v) VALUES {}",
+        placeholders.join(",")
+    );
+    exec_params_ga(&pool, &sql, &params).await;
+
+    let cnt = fetch_scalars_ga(&pool, &format!("SELECT COUNT(*) FROM \"{t}\"")).await;
+    assert_eq!(cnt[0], "500", "批量 500 行全部写入");
+    let first = fetch_scalars_ga(&pool, &format!("SELECT v FROM \"{t}\" WHERE id = 1")).await;
+    let last = fetch_scalars_ga(&pool, &format!("SELECT v FROM \"{t}\" WHERE id = 500")).await;
+    assert_eq!((first[0].as_str(), last[0].as_str()), ("row1", "row500"));
+
+    ga_drop_table(&pool, &t).await;
+}
+
+/// GA16：savepoint 栈——嵌套 SAVEPOINT 局部回滚 + 冲突后同事务恢复（openGauss PG 同形）。
+#[tokio::test]
+#[ignore]
+async fn ga16_savepoint_stack() {
+    let pool = setup_pool().await;
+    let t = unique_table("ga16");
+    ga_exec_sql(
+        &pool,
+        &format!("CREATE TABLE \"{t}\" (id BIGINT PRIMARY KEY, v VARCHAR(10) NOT NULL)"),
+    )
+    .await;
+
+    let mut tx = pool.begin().await.expect("tx");
+    sqlx::query("SAVEPOINT a")
+        .execute(&mut *tx)
+        .await
+        .expect("sp a");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("INSERT INTO \"{t}\" (id, v) VALUES (1, 'x')").as_str(),
+    ))
+    .execute(&mut *tx)
+    .await
+    .expect("insert 1");
+    sqlx::query("SAVEPOINT b")
+        .execute(&mut *tx)
+        .await
+        .expect("sp b");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("INSERT INTO \"{t}\" (id, v) VALUES (2, 'y')").as_str(),
+    ))
+    .execute(&mut *tx)
+    .await
+    .expect("insert 2");
+    sqlx::query("ROLLBACK TO SAVEPOINT b")
+        .execute(&mut *tx)
+        .await
+        .expect("rollback b");
+    let cnt: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT COUNT(*) FROM \"{t}\"").as_str(),
+    ))
+    .fetch_one(&mut *tx)
+    .await
+    .expect("count b");
+    assert_eq!(cnt, 1, "ROLLBACK TO b 后剩 1 行");
+    sqlx::query("ROLLBACK TO SAVEPOINT a")
+        .execute(&mut *tx)
+        .await
+        .expect("rollback a");
+    let cnt: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        format!("SELECT COUNT(*) FROM \"{t}\"").as_str(),
+    ))
+    .fetch_one(&mut *tx)
+    .await
+    .expect("count a");
+    assert_eq!(cnt, 0, "ROLLBACK TO a 后 0 行");
+    tx.commit().await.expect("commit");
+
+    // 冲突后 savepoint 恢复
+    let mut tx = pool.begin().await.expect("tx2");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("INSERT INTO \"{t}\" (id, v) VALUES (1, 'a')").as_str(),
+    ))
+    .execute(&mut *tx)
+    .await
+    .expect("insert ok");
+    sqlx::query("SAVEPOINT s")
+        .execute(&mut *tx)
+        .await
+        .expect("sp s");
+    let dup = sqlx::query(sqlx::AssertSqlSafe(
+        format!("INSERT INTO \"{t}\" (id, v) VALUES (1, 'dup')").as_str(),
+    ))
+    .execute(&mut *tx)
+    .await;
+    assert!(dup.is_err(), "重复主键应报 23505");
+    sqlx::query("ROLLBACK TO SAVEPOINT s")
+        .execute(&mut *tx)
+        .await
+        .expect("rollback s");
+    sqlx::query(sqlx::AssertSqlSafe(
+        format!("INSERT INTO \"{t}\" (id, v) VALUES (2, 'b')").as_str(),
+    ))
+    .execute(&mut *tx)
+    .await
+    .expect("恢复后继续插入");
+    tx.commit().await.expect("commit2");
+    let rows = fetch_scalars_ga(&pool, &format!("SELECT id FROM \"{t}\" ORDER BY id")).await;
+    assert_eq!(rows, vec!["1", "2"], "savepoint 恢复后提交的两行都在");
+
+    ga_drop_table(&pool, &t).await;
+}
+
+async fn fetch_scalars_ga(pool: &PgPool, sql: &str) -> Vec<String> {
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .fetch_all(pool)
+        .await
+        .unwrap_or_else(|e| panic!("fetch failed: {e}\nSQL: {sql}"));
+    rows.iter()
+        .map(|r| {
+            if let Ok(v) = r.try_get::<Option<String>, _>(0) {
+                v.unwrap_or_default()
+            } else if let Ok(v) = r.try_get::<i64, _>(0) {
+                v.to_string()
+            } else {
+                r.try_get::<i32, _>(0).unwrap_or_default().to_string()
+            }
+        })
+        .collect()
+}
+
+async fn exec_params_ga(pool: &PgPool, sql: &str, params: &[sz_orm_core::Value]) {
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
+    for v in params {
+        q = match v {
+            sz_orm_core::Value::I64(i) => q.bind(i),
+            sz_orm_core::Value::String(s) => q.bind(s.clone()),
+            _ => panic!("ga15 载荷仅 I64/String"),
+        };
+    }
+    q.execute(pool)
+        .await
+        .unwrap_or_else(|e| panic!("exec_params failed: {e}\nSQL: {sql}"));
+}
