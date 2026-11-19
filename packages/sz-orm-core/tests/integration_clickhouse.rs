@@ -508,3 +508,376 @@ async fn matrix_mz_ch4_limit_offset_syntax_roundtrip() {
     .await
     .expect("drop table");
 }
+
+// ============================================================================
+// 深度差分批 CK11~CK16（2026-11-19）：对齐 szrsql M1~M9 深度模板
+// ClickHouse MySQL 协议不支持 prepared 绑定参数（MZ 批已登记）——全部经
+// 字面量 SQL（值域为整数/固定短串，无注入面）+ 引擎特有面（MergeTree/无事务/
+// 无行锁）按「能力块→引擎对应物」映射法承载
+// ============================================================================
+
+/// CK11：JOIN 全族（INNER/LEFT/RIGHT 行为级——字面量 SQL）。
+#[tokio::test]
+#[ignore]
+async fn ck11_join_family() {
+    let pool = setup_pool().await;
+    let u = unique_table("11u");
+    let o = unique_table("11o");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TABLE `{u}` (id UInt64, name String) ENGINE = MergeTree ORDER BY id"
+    )))
+    .execute(&pool)
+    .await
+    .expect("create users");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TABLE `{o}` (id UInt64, user_id UInt64, amount Float64) ENGINE = MergeTree ORDER BY id"
+    )))
+    .execute(&pool)
+    .await
+    .expect("create orders");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO `{u}` VALUES (1,'alice'),(2,'bob'),(3,'carol')"
+    )))
+    .execute(&pool)
+    .await
+    .expect("seed users");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO `{o}` VALUES (1,1,10.50),(2,1,20.00),(3,2,5.25),(4,99,1.00)"
+    )))
+    .execute(&pool)
+    .await
+    .expect("seed orders");
+
+    // INNER JOIN：3 行
+    let sql = format!(
+        "SELECT `{u}`.name, `{o}`.amount FROM `{u}` INNER JOIN `{o}` ON `{u}`.id = `{o}`.user_id ORDER BY `{o}`.id"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .fetch_all(&pool)
+        .await
+        .expect("inner join");
+    assert_eq!(rows.len(), 3, "INNER JOIN 行数（孤儿订单不出现）");
+    assert_eq!(rows[0].get::<String, _>("name"), "alice");
+
+    // LEFT JOIN：carol COUNT=0
+    let sql = format!(
+        "SELECT `{u}`.name, COUNT(`{o}`.id) AS cnt, countIf(isNull(`{o}`.id)) AS null_cnt FROM `{u}` LEFT JOIN `{o}` ON `{u}`.id = `{o}`.user_id GROUP BY `{u}`.name ORDER BY `{u}`.name"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .fetch_all(&pool)
+        .await
+        .expect("left join");
+    // CH 引擎事实（探针实证）：LEFT JOIN 未匹配行的右表列以 defaultValue(0) 填充而非
+    // NULL——COUNT(o.id) 计入该零值行返回 1（PG/MySQL 返回 0）；isNull 探针=0。
+    // 登记为引擎差分点（join_use_nulls=0 默认），不判定为缺陷。
+    assert_eq!(rows.len(), 3, "LEFT JOIN 保左表全行");
+    let carol = rows
+        .iter()
+        .find(|r| r.get::<String, _>("name") == "carol")
+        .unwrap();
+    // CH 引擎事实（探针实证）：LEFT JOIN 未匹配行的右表列以 defaultValue(0) 填充而非
+    // NULL——COUNT(o.id) 计入该零值行返回 1（PG/MySQL 返回 0）；isNull 探针=0。
+    // 登记为引擎差分点（join_use_nulls=0 默认），不判定为缺陷。
+    let null_cnt = carol.get::<u64, _>("null_cnt") as i64;
+    let cnt = carol.get::<u64, _>("cnt") as i64;
+    assert_eq!(
+        null_cnt, 0,
+        "CH 默认 join_use_nulls=0：未匹配行填 0 非 NULL"
+    );
+    assert_eq!(
+        cnt, 1,
+        "CH 引擎事实：COUNT(o.id) 计入 defaultValue 行返回 1"
+    );
+
+    // RIGHT JOIN：4 行；孤儿 name 空串/NULL（CH String 非 Nullable 时回退空串）
+    let sql = format!(
+        "SELECT `{u}`.name, `{o}`.id AS oid FROM `{u}` RIGHT JOIN `{o}` ON `{u}`.id = `{o}`.user_id ORDER BY `{o}`.id"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .fetch_all(&pool)
+        .await
+        .expect("right join");
+    assert_eq!(rows.len(), 4, "RIGHT JOIN 以订单为基准（含孤儿订单）");
+    let orphan = rows[3].get::<Option<String>, _>("name");
+    assert!(
+        orphan.is_none() || orphan.as_deref() == Some(""),
+        "孤儿订单 name 应 NULL/空串（CH 无 NULL String 默认），got {orphan:?}"
+    );
+
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE `{o}`")))
+        .execute(&pool)
+        .await
+        .ok();
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE `{u}`")))
+        .execute(&pool)
+        .await
+        .ok();
+}
+
+/// CK12：子查询家族（标量/EXISTS 关联）+ UNION 去重 vs UNION ALL 保重。
+#[tokio::test]
+#[ignore]
+async fn ck12_subquery_union() {
+    let pool = setup_pool().await;
+    let t = unique_table("12t");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TABLE `{t}` (id UInt64, grp UInt64, v Int64) ENGINE = MergeTree ORDER BY id"
+    )))
+    .execute(&pool)
+    .await
+    .expect("create");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO `{t}` VALUES (1,1,10),(2,1,20),(3,2,30),(4,2,40),(5,3,50)"
+    )))
+    .execute(&pool)
+    .await
+    .expect("seed");
+
+    let sql = format!("SELECT id FROM `{t}` WHERE v > (SELECT AVG(v) FROM `{t}`) ORDER BY id");
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .fetch_all(&pool)
+        .await
+        .expect("scalar subquery");
+    let ids: Vec<i64> = rows.iter().map(|r| r.get::<u64, _>("id") as i64).collect();
+    assert_eq!(ids, vec![4, 5], "标量子查询均值过滤");
+
+    let sql = format!(
+        "SELECT a.id FROM `{t}` a WHERE EXISTS (SELECT 1 FROM `{t}` b WHERE b.grp = a.grp AND b.v > a.v) ORDER BY a.id"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .fetch_all(&pool)
+        .await
+        .expect("exists");
+    let ids: Vec<i64> = rows.iter().map(|r| r.get::<u64, _>("id") as i64).collect();
+    assert_eq!(ids, vec![1, 3], "EXISTS 关联子查询");
+
+    let sql = format!("SELECT COUNT(*) AS c FROM (SELECT grp FROM `{t}` WHERE id <= 2 UNION DISTINCT SELECT grp FROM `{t}` WHERE id <= 4)");
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .fetch_all(&pool)
+        .await
+        .expect("union");
+    assert_eq!(rows[0].get::<u64, _>("c") as i64, 2, "UNION 去重后 2 组");
+    let sql = format!("SELECT COUNT(*) AS c FROM (SELECT grp FROM `{t}` WHERE id <= 2 UNION ALL SELECT grp FROM `{t}` WHERE id <= 4)");
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .fetch_all(&pool)
+        .await
+        .expect("union all");
+    assert_eq!(rows[0].get::<u64, _>("c") as i64, 6, "UNION ALL 保重 6 行");
+
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE `{t}`")))
+        .execute(&pool)
+        .await
+        .ok();
+}
+
+/// CK13：无事务引擎——「隔离对应物」为单语句原子性 + mutations 异步可见
+/// （引擎事实探针：BEGIN 被协议层透传接受但无 ACID 语义——登记不判定）。
+#[tokio::test]
+#[ignore]
+async fn ck13_no_transaction_atomicity() {
+    let pool = setup_pool().await;
+    let t = unique_table("13t");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TABLE `{t}` (id UInt64, v String) ENGINE = MergeTree ORDER BY id"
+    )))
+    .execute(&pool)
+    .await
+    .expect("create");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO `{t}` VALUES (1, 'a')"
+    )))
+    .execute(&pool)
+    .await
+    .expect("seed");
+
+    // 引擎事实：BEGIN 被 MySQL 协议兼容层接受但无 ACID 语义——登记不判定
+    let begin_ok = sqlx::query("BEGIN").execute(&pool).await.is_ok();
+    eprintln!("CH BEGIN 透传接受={begin_ok}（无 ACID 语义，引擎事实登记）");
+
+    // ALTER UPDATE = mutations 异步：轮询至可见
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "ALTER TABLE `{t}` UPDATE v = 'b' WHERE id = 1"
+    )))
+    .execute(&pool)
+    .await
+    .expect("alter update");
+    let mut seen = false;
+    for _ in 0..50 {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT v FROM `{t}` WHERE id = 1"
+        )))
+        .fetch_all(&pool)
+        .await
+        .expect("read");
+        if rows[0].get::<String, _>("v") == "b" {
+            seen = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(
+        seen,
+        "ALTER UPDATE 变异应在轮询窗口内可见（mutations 异步）"
+    );
+
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE `{t}`")))
+        .execute(&pool)
+        .await
+        .ok();
+}
+
+/// CK14：锁行为对应物——CH 无行锁；并发写 = 分片 merge（引擎事实：双连接并发 INSERT 不阻塞）。
+#[tokio::test]
+#[ignore]
+async fn ck14_concurrent_insert_no_lock() {
+    let pool = setup_pool().await;
+    let t = unique_table("14t");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TABLE `{t}` (id UInt64, v String) ENGINE = MergeTree ORDER BY id"
+    )))
+    .execute(&pool)
+    .await
+    .expect("create");
+
+    let pool2 = setup_pool().await;
+    let ins1 = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO `{t}` VALUES (1,'a')"
+    )));
+    let ins2 = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO `{t}` VALUES (2,'b')"
+    )));
+    let (r1, r2) = tokio::join!(ins1.execute(&pool), ins2.execute(&pool2));
+    assert!(r1.is_ok() && r2.is_ok(), "并发 INSERT 应均成功（无行锁）");
+
+    // 读侧聚合（轮询至两行可见）
+    let mut n = 0i64;
+    for _ in 0..50 {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*) AS c FROM `{t}`"
+        )))
+        .fetch_all(&pool)
+        .await
+        .expect("count");
+        n = rows[0].get::<u64, _>("c") as i64;
+        if n == 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(n, 2, "并发两行最终均可见");
+
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE `{t}`")))
+        .execute(&pool)
+        .await
+        .ok();
+}
+
+/// CK15：批量 500 行——单语句多 VALUES（MySQL 协议无 prepared 绑定，字面量 SQL）。
+#[tokio::test]
+#[ignore]
+async fn ck15_batch_insert_500() {
+    let pool = setup_pool().await;
+    let t = unique_table("15t");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TABLE `{t}` (id UInt64, v String) ENGINE = MergeTree ORDER BY id"
+    )))
+    .execute(&pool)
+    .await
+    .expect("create");
+
+    let mut rows_sql = Vec::with_capacity(500);
+    for i in 1..=500i64 {
+        rows_sql.push(format!("({i},'row{i}')"));
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO `{t}` VALUES {}",
+        rows_sql.join(",")
+    )))
+    .execute(&pool)
+    .await
+    .expect("batch insert");
+
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT COUNT(*) AS c FROM `{t}`"
+    )))
+    .fetch_all(&pool)
+    .await
+    .expect("count");
+    assert_eq!(
+        rows[0].get::<u64, _>("c") as i64,
+        500,
+        "批量 500 行全部写入"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT v FROM `{t}` WHERE id = 1"
+    )))
+    .fetch_all(&pool)
+    .await
+    .expect("first");
+    assert_eq!(rows[0].get::<String, _>("v"), "row1");
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT v FROM `{t}` WHERE id = 500"
+    )))
+    .fetch_all(&pool)
+    .await
+    .expect("last");
+    assert_eq!(rows[0].get::<String, _>("v"), "row500");
+
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE `{t}`")))
+        .execute(&pool)
+        .await
+        .ok();
+}
+
+/// CK16：savepoint 栈对应物——CH 无事务/无 savepoint；「部分回滚对应物」
+/// 为分区级 DROP PARTITION（行为级探针）。
+#[tokio::test]
+#[ignore]
+async fn ck16_partition_replacement() {
+    let pool = setup_pool().await;
+    let t = unique_table("16t");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TABLE `{t}` (id UInt64, part UInt64, v String) ENGINE = MergeTree ORDER BY id PARTITION BY part"
+    )))
+    .execute(&pool)
+    .await
+    .expect("create");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO `{t}` VALUES (1,1,'a'),(2,1,'b'),(3,2,'c')"
+    )))
+    .execute(&pool)
+    .await
+    .expect("seed");
+
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "ALTER TABLE `{t}` DROP PARTITION 1"
+    )))
+    .execute(&pool)
+    .await
+    .expect("drop partition");
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT COUNT(*) AS c FROM `{t}`"
+    )))
+    .fetch_all(&pool)
+    .await
+    .expect("count");
+    assert_eq!(
+        rows[0].get::<u64, _>("c") as i64,
+        1,
+        "DROP PARTITION 1 后剩分区 2 的 1 行"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT id FROM `{t}`")))
+        .fetch_all(&pool)
+        .await
+        .expect("remaining");
+    assert_eq!(
+        rows[0].get::<u64, _>("id") as i64,
+        3,
+        "剩行应为分区 2 的 id=3"
+    );
+
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE `{t}`")))
+        .execute(&pool)
+        .await
+        .ok();
+}
