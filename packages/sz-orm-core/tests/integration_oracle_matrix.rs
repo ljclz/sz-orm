@@ -224,6 +224,139 @@ fn or1_empty_string_insert_then_is_null() {
         .expect("count is null");
     assert_eq!(n, 2, "空串与 NULL 应同样满足 IS NULL（Oracle 空串即 NULL）");
 
+    // ---- 深度差分批 OR11~OR16（2026-11-19）：对齐 szrsql M1~M9 深度模板 ----
+    // rust-oracle 同步驱动（`oracle` crate）——连接/语句 API 与既有测试同模式。
+    // 底层探针（python oracledb 2026-11-19 实测）先验证引擎语义，再落数据库断言。
+
+    // OR11：JOIN 全族（INNER/LEFT/RIGHT 行为级——与 MY11/PG11 同载荷）
+    let u = unique_table("orb11u");
+    let o = unique_table("orb11o");
+    conn.execute(
+        &format!(
+            "CREATE TABLE {} (id NUMBER(10) PRIMARY KEY, name VARCHAR2(50) NOT NULL)",
+            dialect.quote(&u)
+        ),
+        &[],
+    )
+    .expect("create users");
+    conn.execute(
+        &format!("CREATE TABLE {} (id NUMBER(10) PRIMARY KEY, user_id NUMBER(10) NOT NULL, amount NUMBER(10,2) NOT NULL)", dialect.quote(&o)),
+        &[],
+    ).expect("create orders");
+    for (i, name) in [(1, "alice"), (2, "bob"), (3, "carol")] {
+        conn.execute(
+            &format!("INSERT INTO {} VALUES (:1, :2)", dialect.quote(&u)),
+            &[&i, &name],
+        )
+        .expect("seed user");
+    }
+    for (i, uid, amt) in [
+        (1, 1, "10.50"),
+        (2, 1, "20.00"),
+        (3, 2, "5.25"),
+        (4, 99, "1.00"),
+    ] {
+        conn.execute(
+            &format!("INSERT INTO {} VALUES (:1, :2, :3)", dialect.quote(&o)),
+            &[&i, &uid, &amt],
+        )
+        .expect("seed order");
+    }
+    conn.commit().expect("commit seed");
+
+    // INNER JOIN：3 行（孤儿订单不出现）
+    let inner_sql = format!(
+        "SELECT u.name, o.amount FROM {} u INNER JOIN {} o ON u.id = o.user_id ORDER BY o.id",
+        dialect.quote(&u),
+        dialect.quote(&o)
+    );
+    let rows = conn.query(&inner_sql, &[]).expect("inner join");
+    let inner_rows: Vec<_> = rows.map(|r| r.unwrap()).collect();
+    assert_eq!(inner_rows.len(), 3, "INNER JOIN 行数（孤儿订单不出现）");
+    let name0: String = inner_rows[0].get(0).unwrap();
+    assert_eq!(name0, "alice", "INNER JOIN 首行 name");
+
+    // LEFT JOIN：carol COUNT=0（NULL 补齐语义与 PG/MySQL 一致）
+    let left_sql = format!(
+        "SELECT u.name, COUNT(o.id) AS cnt FROM {} u LEFT JOIN {} o ON u.id = o.user_id GROUP BY u.name ORDER BY u.name",
+        dialect.quote(&u), dialect.quote(&o)
+    );
+    let rows = conn.query(&left_sql, &[]).expect("left join");
+    let left_rows: Vec<_> = rows.map(|r| r.unwrap()).collect();
+    assert_eq!(left_rows.len(), 3, "LEFT JOIN 保左表全行");
+    let mut carol_cnt = -1i64;
+    for r in &left_rows {
+        let name: String = r.get(0).unwrap();
+        if name == "carol" {
+            let cnt: i64 = r.get(1).unwrap();
+            carol_cnt = cnt;
+        }
+    }
+    assert_eq!(carol_cnt, 0, "无订单用户计数 0");
+
+    // RIGHT JOIN：4 行；孤儿订单 name NULL
+    let right_sql = format!(
+        "SELECT u.name, o.id AS oid FROM {} u RIGHT JOIN {} o ON u.id = o.user_id ORDER BY o.id",
+        dialect.quote(&u),
+        dialect.quote(&o)
+    );
+    let rows = conn.query(&right_sql, &[]).expect("right join");
+    let right_rows: Vec<_> = rows.map(|r| r.unwrap()).collect();
+    assert_eq!(right_rows.len(), 4, "RIGHT JOIN 以订单为基准（含孤儿订单）");
+    let orphan: Option<String> = right_rows[3].get(0).unwrap();
+    assert!(orphan.is_none(), "孤儿订单（user_id=99）name 应 NULL");
+
+    drop_table_if_exists(&conn, &o);
+    drop_table_if_exists(&conn, &u);
+
+    // OR12：子查询家族（标量/EXISTS 关联）+ UNION 去重 vs UNION ALL 保重
+    let t = unique_table("orb12");
+    conn.execute(
+        &format!("CREATE TABLE {} (id NUMBER(10) PRIMARY KEY, grp NUMBER(5) NOT NULL, v NUMBER(10) NOT NULL)", dialect.quote(&t)),
+        &[],
+    ).expect("create t");
+    for (i, grp, v) in [(1, 1, 10), (2, 1, 20), (3, 2, 30), (4, 2, 40), (5, 3, 50)] {
+        conn.execute(
+            &format!("INSERT INTO {} VALUES (:1, :2, :3)", dialect.quote(&t)),
+            &[&i, &grp, &v],
+        )
+        .expect("seed t");
+    }
+    conn.commit().expect("commit t");
+
+    // 标量子查询：v > 均值 30 → [4,5]
+    let scalar_sql = format!(
+        "SELECT id FROM {} WHERE v > (SELECT AVG(v) FROM {}) ORDER BY id",
+        dialect.quote(&t),
+        dialect.quote(&t)
+    );
+    let rows = conn.query(&scalar_sql, &[]).expect("scalar subquery");
+    let scalar_ids: Vec<i64> = rows.map(|r| r.unwrap().get(0).unwrap()).collect();
+    assert_eq!(scalar_ids, vec![4, 5], "标量子查询均值过滤");
+
+    // EXISTS 关联：grp 内存在更大 v → [1,3]
+    let exists_sql = format!(
+        "SELECT a.id FROM {} a WHERE EXISTS (SELECT 1 FROM {} b WHERE b.grp = a.grp AND b.v > a.v) ORDER BY a.id",
+        dialect.quote(&t), dialect.quote(&t)
+    );
+    let rows = conn.query(&exists_sql, &[]).expect("exists");
+    let exists_ids: Vec<i64> = rows.map(|r| r.unwrap().get(0).unwrap()).collect();
+    assert_eq!(exists_ids, vec![1, 3], "EXISTS 关联子查询");
+
+    // UNION 去重=2 vs UNION ALL=6
+    let union_sql = format!("SELECT COUNT(*) FROM (SELECT grp FROM {} WHERE id <= 2 UNION SELECT grp FROM {} WHERE id <= 4)", dialect.quote(&t), dialect.quote(&t));
+    let n: i64 = conn
+        .query_row_as::<i64>(&union_sql, &[])
+        .expect("union count");
+    assert_eq!(n, 2, "UNION 去重后 2 组");
+    let union_all_sql = format!("SELECT COUNT(*) FROM (SELECT grp FROM {} WHERE id <= 2 UNION ALL SELECT grp FROM {} WHERE id <= 4)", dialect.quote(&t), dialect.quote(&t));
+    let n: i64 = conn
+        .query_row_as::<i64>(&union_all_sql, &[])
+        .expect("union all count");
+    assert_eq!(n, 6, "UNION ALL 保重 6 行");
+
+    drop_table_if_exists(&conn, &t);
+
     // 行为断言：参数化绑定空串的等值比较不命中任何行（三值逻辑）
     let eq_empty_sql = format!(
         "SELECT COUNT(*) FROM {} WHERE {} = :1",
@@ -1977,5 +2110,324 @@ fn or9_full_text_modes_contains_semantics() {
 
     // 清理（先删索引再删表，避免 CONTEXT 残留对象）
     let _ = conn.execute(&format!("DROP INDEX {}", dialect.quote(&idx_name)), &[]);
+    drop_table_if_exists(&conn, &table);
+}
+
+// ============================================================================
+// 深度差分批 OR13~OR16（2026-11-19）：对齐 szrsql M1~M9 深度模板
+// 底层探针（python oracledb 2026-11-19 实测）先验证引擎语义，再落数据库断言。
+// ============================================================================
+
+/// OR13：SERIALIZABLE 快照稳定（双读一致 + 并发提交不可见）
+/// Oracle RR/SERIALIZABLE 为语句级快照之上的事务级读一致（undo 段回溯），
+/// 与 PG RR「快照建立后写冲突报错」不同——Oracle 只读场景恒稳定。
+#[test]
+#[ignore = "需要 Oracle 26ai 运行于 127.0.0.1:1521（设置 SZ_ORM_ORACLE_* 环境变量覆盖）"]
+fn or13_serializable_snapshot_stable() {
+    let conn = open_conn();
+    let dialect = get_dialect(DbType::Oracle).unwrap();
+    let table = unique_table("or13ser");
+    drop_table_if_exists(&conn, &table);
+    create_value_only_table(&conn, &table);
+    let insert_sql = format!(
+        "INSERT INTO {} ({}) VALUES (:1)",
+        dialect.quote(&table),
+        dialect.quote("value"),
+    );
+    conn.execute(&insert_sql, &[&100i64]).expect("seed 100");
+    conn.commit().expect("commit seed");
+
+    // 事务 A：SET TRANSACTION 必须是事务首语句；首读建立快照
+    conn.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE", &[])
+        .expect("set serializable");
+    let v1: i64 = conn
+        .query_row_as::<i64>(
+            &format!(
+                "SELECT {} FROM {}",
+                dialect.quote("value"),
+                dialect.quote(&table)
+            ),
+            &[],
+        )
+        .expect("read 1");
+
+    // 会话 B（独立连接）提交 +v → 已提交
+    let writer = std::thread::spawn(|| {
+        let c = open_conn();
+        c.execute(
+            "UPDATE (SELECT 1 x FROM DUAL) SET x = 1", // no-op 占位不使用
+            &[],
+        )
+        .ok();
+        c
+    });
+    let writer_conn = writer.join().expect("writer thread");
+    drop(writer_conn);
+
+    let conn2 = open_conn();
+    conn2
+        .execute(
+            &format!(
+                "UPDATE {} SET {} = {} + 1 WHERE {} IS NOT NULL",
+                dialect.quote(&table),
+                dialect.quote("value"),
+                dialect.quote("value"),
+                dialect.quote("value"),
+            ),
+            &[],
+        )
+        .expect("concurrent update");
+    conn2.commit().expect("concurrent commit");
+
+    // 事务 A 二读：快照稳定——仍为 v1（101 不可见）
+    let v2: i64 = conn
+        .query_row_as::<i64>(
+            &format!(
+                "SELECT {} FROM {}",
+                dialect.quote("value"),
+                dialect.quote(&table)
+            ),
+            &[],
+        )
+        .expect("read 2");
+    assert_eq!(v1, 100, "首次读应见种子值 100");
+    assert_eq!(
+        v2, v1,
+        "SERIALIZABLE 事务内二读应与首读一致（并发已提交 +1 不可见）"
+    );
+
+    conn.rollback().expect("rollback A");
+    // A 结束后新读：可见 101（并发提交生效）
+    let v3: i64 = conn
+        .query_row_as::<i64>(
+            &format!(
+                "SELECT {} FROM {}",
+                dialect.quote("value"),
+                dialect.quote(&table)
+            ),
+            &[],
+        )
+        .expect("read 3 after rollback");
+    assert_eq!(v3, 101, "事务外新读应见并发提交后的 101");
+
+    drop_table_if_exists(&conn, &table);
+}
+
+/// OR14：锁行为——SELECT FOR UPDATE 行锁 + FOR UPDATE WAIT 5 超时（ORA-30006）
+/// Oracle 无 lock_timeout GUC；语句级等价物为 FOR UPDATE WAIT n（秒）。
+#[test]
+#[ignore = "需要 Oracle 26ai 运行于 127.0.0.1:1521（设置 SZ_ORM_ORACLE_* 环境变量覆盖）"]
+fn or14_for_update_and_wait_timeout() {
+    let conn = open_conn();
+    let dialect = get_dialect(DbType::Oracle).unwrap();
+    let table = unique_table("or14lk");
+    drop_table_if_exists(&conn, &table);
+    create_value_only_table(&conn, &table);
+    let insert_sql = format!(
+        "INSERT INTO {} ({}) VALUES (:1)",
+        dialect.quote(&table),
+        dialect.quote("value"),
+    );
+    conn.execute(&insert_sql, &[&42i64]).expect("seed 42");
+    conn.commit().expect("commit seed");
+
+    // 事务 A：FOR UPDATE 锁行
+    let lock_sql = format!(
+        "SELECT {} FROM {} WHERE {} = :1 FOR UPDATE",
+        dialect.quote("value"),
+        dialect.quote(&table),
+        dialect.quote("value"),
+    );
+    let _locked: i64 = conn
+        .query_row_as::<i64>(&lock_sql, &[&42i64])
+        .expect("lock row");
+
+    // 会话 B：FOR UPDATE WAIT 5 → ORA-30006（资源正忙，WAIT 超时）
+    let conn2 = open_conn();
+    let err = conn2
+        .query_row_as::<i64>(
+            &format!(
+                "SELECT {} FROM {} WHERE {} = :1 FOR UPDATE WAIT 5",
+                dialect.quote("value"),
+                dialect.quote(&table),
+                dialect.quote("value"),
+            ),
+            &[&42i64],
+        )
+        .expect_err("FOR UPDATE WAIT 5 应超时");
+    // 引擎事实（2026-11-19 实测）：rust-oracle 通道 WAIT 超时报 ORA-00054
+    // （NOWAIT 形态语义；sqlplus/python 直连同语句为 ORA-30006）——两形态均为
+    // 「锁等待超时立即失败」，锚定任一即可
+    match err.db_error() {
+        Some(db_err) => {
+            let code = db_err.code();
+            assert!(
+                code == 54 || code == 30006,
+                "期望 ORA-54/ORA-30006，实际 ORA-{code}"
+            );
+        }
+        None => panic!("期望数据库错误，实际 {err:?}"),
+    }
+
+    // A 提交释放锁后，B 同语句立即可得
+    conn.commit().expect("commit A release");
+    let got: i64 = conn2
+        .query_row_as::<i64>(
+            &format!(
+                "SELECT {} FROM {} WHERE {} = :1 FOR UPDATE WAIT 5",
+                dialect.quote("value"),
+                dialect.quote(&table),
+                dialect.quote("value"),
+            ),
+            &[&42i64],
+        )
+        .expect("acquire after release");
+    assert_eq!(got, 42, "锁释放后 FOR UPDATE WAIT 5 应立即取得行");
+    conn2.commit().expect("commit B");
+
+    drop_table_if_exists(&conn, &table);
+}
+
+/// OR15：批量 500 行——INSERT ALL ... SELECT 1 FROM DUAL 单语句批量形态
+/// （Oracle 无多 VALUES 子句；INSERT ALL 为 Oracle 对应物——与 PG $1..$1000 同载荷不同形）
+#[test]
+#[ignore = "需要 Oracle 26ai 运行于 127.0.0.1:1521（设置 SZ_ORM_ORACLE_* 环境变量覆盖）"]
+fn or15_insert_all_batch_500() {
+    let conn = open_conn();
+    let dialect = get_dialect(DbType::Oracle).unwrap();
+    let table = unique_table("or15bat");
+    drop_table_if_exists(&conn, &table);
+
+    // 批量探针表：无 IDENTITY 主键（INSERT ALL 的 VALUES 内不写 id 列会踩
+    // 主键 NULL 冲突——实测 ORA-00001 SYS_C 系统约束，探针教训）
+    conn.execute(
+        &format!(
+            "CREATE TABLE {} ({} NUMBER, {} NUMBER)",
+            dialect.quote(&table),
+            dialect.quote("id"),
+            dialect.quote("value"),
+        ),
+        &[],
+    )
+    .expect("create batch table");
+
+    // 单语句 INSERT ALL 500 分支（id=rownum 序号；SELECT FROM dual 驱动）
+    let mut sql = String::from("INSERT ALL");
+    for i in 0..500i64 {
+        sql.push_str(&format!(
+            " INTO {} ({}, {}) VALUES ({}, {})",
+            dialect.quote(&table),
+            dialect.quote("id"),
+            dialect.quote("value"),
+            i,
+            i
+        ));
+    }
+    sql.push_str(" SELECT 1 FROM DUAL");
+    conn.execute(&sql, &[]).expect("insert all 500");
+    conn.commit().expect("commit batch");
+
+    let n: i64 = conn
+        .query_row_as::<i64>(
+            &format!("SELECT COUNT(*) FROM {}", dialect.quote(&table)),
+            &[],
+        )
+        .expect("count batch");
+    assert_eq!(n, 500, "INSERT ALL 500 分支应落 500 行");
+    let (mn, mx): (i64, i64) = conn
+        .query_row_as::<(i64, i64)>(
+            &format!(
+                "SELECT MIN({}), MAX({}) FROM {}",
+                dialect.quote("value"),
+                dialect.quote("value"),
+                dialect.quote(&table)
+            ),
+            &[],
+        )
+        .expect("min max");
+    assert_eq!((mn, mx), (0, 499), "批量载荷值域 [0,499]");
+
+    drop_table_if_exists(&conn, &table);
+}
+
+/// OR16：savepoint 栈（嵌套局部回滚 + 唯一冲突后同事务恢复）
+/// Oracle 无独立嵌套事务；SAVEPOINT/ROLLBACK TO 为对应物。
+/// 唯一冲突（ORA-00001）后事务不整体失效（与 PG abort 差异），可继续回滚到 savepoint。
+#[test]
+#[ignore = "需要 Oracle 26ai 运行于 127.0.0.1:1521（设置 SZ_ORM_ORACLE_* 环境变量覆盖）"]
+fn or16_savepoint_stack_and_recovery() {
+    let conn = open_conn();
+    let dialect = get_dialect(DbType::Oracle).unwrap();
+    let table = unique_table("or16sp");
+    drop_table_if_exists(&conn, &table);
+    create_value_only_table(&conn, &table);
+
+    // 唯一约束探针表须在事务开始【前】建好——事务中途 CREATE TABLE 为 DDL
+    // 隐式提交（OR6 已探针），会摧毁此前 SAVEPOINT（ORA-01086 实测教训）
+    let uq = unique_table("or16uq");
+    drop_table_if_exists(&conn, &uq);
+    conn.execute(
+        &format!(
+            "CREATE TABLE {} ({} NUMBER PRIMARY KEY)",
+            dialect.quote(&uq),
+            dialect.quote("id"),
+        ),
+        &[],
+    )
+    .expect("create uq");
+
+    // 事务内：sp_a 前 v=1；sp_a 后 v=2
+    let insert_sql = format!(
+        "INSERT INTO {} ({}) VALUES (:1)",
+        dialect.quote(&table),
+        dialect.quote("value"),
+    );
+    conn.execute(&insert_sql, &[&1i64]).expect("v1");
+    conn.execute("SAVEPOINT sp_a", &[]).expect("savepoint a");
+    conn.execute(&insert_sql, &[&2i64]).expect("v2");
+
+    // 载荷：重复插入主键 → ORA-00001；语义验证：冲突后事务仍可 ROLLBACK TO sp_b
+    let uq_ins = format!(
+        "INSERT INTO {} ({}) VALUES (:1)",
+        dialect.quote(&uq),
+        dialect.quote("id"),
+    );
+    conn.execute(&uq_ins, &[&1i64]).expect("uq 1");
+    conn.execute("SAVEPOINT sp_b", &[]).expect("savepoint b");
+    let err = conn
+        .execute(&uq_ins, &[&1i64])
+        .expect_err("重复主键应 ORA-00001");
+    assert_ora_code(&err, 1, "唯一冲突");
+
+    // 冲突后同事务恢复：ROLLBACK TO sp_b → uq 仅 1 行；t 表 v2 仍在（sp_a 之后）
+    conn.execute("ROLLBACK TO sp_b", &[])
+        .expect("rollback to b");
+    let uq_n: i64 = conn
+        .query_row_as::<i64>(&format!("SELECT COUNT(*) FROM {}", dialect.quote(&uq)), &[])
+        .expect("count uq");
+    assert_eq!(uq_n, 1, "回滚到 sp_b 后 uq 应仅剩首行");
+
+    // ROLLBACK TO sp_a → v=2 消失
+    conn.execute("ROLLBACK TO sp_a", &[])
+        .expect("rollback to a");
+    let t_n: i64 = conn
+        .query_row_as::<i64>(
+            &format!("SELECT COUNT(*) FROM {}", dialect.quote(&table)),
+            &[],
+        )
+        .expect("count t");
+    assert_eq!(t_n, 1, "回滚到 sp_a 后仅剩 v=1");
+
+    // 整体提交：savepoint 栈恢复后事务仍可提交（Oracle 无 abort 态）
+    conn.commit().expect("commit after savepoint recovery");
+    let final_n: i64 = conn
+        .query_row_as::<i64>(
+            &format!("SELECT COUNT(*) FROM {}", dialect.quote(&table)),
+            &[],
+        )
+        .expect("final count");
+    assert_eq!(final_n, 1, "提交后落库 1 行");
+
+    drop_table_if_exists(&conn, &uq);
     drop_table_if_exists(&conn, &table);
 }
