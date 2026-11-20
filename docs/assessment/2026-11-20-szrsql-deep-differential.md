@@ -31,6 +31,20 @@
 3. sz-orm 侧门禁：fmt ✅（已格式化后复验 19+4）/ clippy -D warnings ✅ / G9 --strict **46/46 Safe** ✅ / G37 **0 命中** ✅。
 4. 后续：待 szrsql 上游修复后复跑本套件（SZ_ORM_SZRSQL_URL 指向重建的 HEAD 二进制），四项应转绿。
 
+## 三-A、复测（2026-11-21，上游回执 fd9c36e74 已合入 master 77af0b335）
+
+上游回执要点：SZ11/SZ3 已修复（附回归锁与差分证据）；SZ1/SZ4 请以 ≥ fd9c36e7 重建二进制复测。复测执行：pull master（77af0b335）→ release 重建 szrsql.exe（构建时间晚于修复提交）→ 6544 干净数据目录重跑全套件。
+
+| 项 | 复测结果 |
+|----|---------|
+| SZ11（LEFT JOIN COUNT） | ✅ **转绿**（修复确认） |
+| SZ3（FK CASCADE） | ✅ **转绿**（修复确认） |
+| SZ13/SZ12 | ✅ 通过（不回归） |
+| **SZ1（upsert EXCLUDED）** | ❌ **仍失败**——冲突更新不生效（[integration_szrsql_matrix.rs:783](packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs#L783)），上游修复未覆盖 |
+| **SZ4（CTE builder + 参数化）** | ❌ **仍失败**——`QueryError("protocol error: there is no parameter $1 in this plan: parameter substitution does not cover this statement form (M1 guard)")`：szrsql 对 WITH 子句 prepared 参数替换不支持（[integration_szrsql_matrix.rs:1020](packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs#L1020)），fd9c36e74 的 WITH+INSERT 支持未覆盖此形态 |
+
+套件复测终态：**21 passed / 2 failed**（SZ1/SZ4 上游缺陷继续留档，断言保持 PG 正确语义）。复测证据：/d/tmp/sz_retest.log。
+
 ## 四、登记
 
 - CHANGELOG [Unreleased] 条目随本批 commit 更新。
