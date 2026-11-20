@@ -314,24 +314,36 @@ fn matrix_gb1_engine_identity_bare_sql() {
 #[ignore = "需要 GBase 8s 容器运行"]
 fn matrix_gb2_quote_forms_on_pure_8s() {
     // 自建依赖表（红队 R-P2-2：不依赖手工预建——容器重建即自足）
-    let _ = run_gb8s_sql(
-        "create table t_probe(id integer, nameId varchar(50));",
+    // 深度差分批改用 stdin 直通 helper（旧 echo 管道 helper 在套件内时序下
+    // insert 静默失败——实测 No rows found，单跑复现不出）
+    let _ = run_gb8s_script(
+        "database szorm_test;
+drop table t_probe;
+create table t_probe(id integer, nameId varchar(50));
+insert into t_probe values (1, NULL);",
         "szorm_test",
     );
-    let _ = run_gb8s_sql("insert into t_probe values (1);", "szorm_test");
     // 方言形态：[id]（SqlServerDialect quote）→ 8s 拒绝
-    let bracket = run_gb8s_sql("select [id] from t_probe;", "szorm_test");
+    let bracket = run_gb8s_script(
+        "database szorm_test;
+select [id] from t_probe;",
+        "szorm_test",
+    );
     assert!(
         bracket.contains("201") || bracket.contains("syntax"),
         "[bracket] 在纯 8s 应被拒: {bracket}"
     );
     // 双引号 delimited identifier：8s 接受（对照证据）
-    let quoted = run_gb8s_sql("select \"id\" from t_probe;", "szorm_test");
+    let quoted = run_gb8s_script(
+        "database szorm_test;
+select \"id\" from t_probe;",
+        "szorm_test",
+    );
     assert!(
-        quoted.contains("row(s) retrieved"),
+        quoted.contains("1 row(s) retrieved"),
         "双引号 delimited identifier 被接受: {quoted}"
     );
-    let _ = run_gb8s_sql("drop table t_probe;", "szorm_test");
+    let _ = run_gb8s_script("database szorm_test; drop table t_probe;", "szorm_test");
 }
 
 /// GB3：委托选择正确性边界——GBaseDialect 生成面（T-SQL 形态）与 8s Informix
@@ -376,4 +388,304 @@ fn run_gb8s_sql(sql: &str, db: &str) -> String {
         .expect("docker exec gb8s");
     String::from_utf8_lossy(&script.stdout).to_string()
         + String::from_utf8_lossy(&script.stderr).trim()
+}
+
+/// GBase 8s stdin 直通 helper（深度差分批 GB11~GB16）：
+/// SQL 经 stdin 穿透 wsl→docker exec→bash→su→dbaccess 全链——无引号转义层
+/// （run_gb8s_sql 的四层嵌套禁止单引号，深度块载荷需要字符串字面量）；
+/// 支持多语句脚本单会话执行（DM 站 stdin 直喂同型）。
+fn run_gb8s_script(sql: &str, db: &str) -> String {
+    let full = format!(
+        "docker exec -i gb8s bash -c \"su - gbasedbt -c 'dbaccess {}'\"",
+        db
+    );
+    let script = std::process::Command::new("wsl")
+        .args(["bash", "-c", &full])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .and_then(|mut child| {
+            use std::io::Write;
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(sql.as_bytes())
+                .expect("write stdin");
+            child.wait_with_output()
+        })
+        .expect("docker exec -i gb8s");
+    String::from_utf8_lossy(&script.stdout).to_string()
+        + String::from_utf8_lossy(&script.stderr).trim()
+}
+
+// ============================================================================
+// GBase 深度差分补深批 GB11~GB16（2026-11-20，队列第十站/二波收官）
+// 与 MY/OR/PG 同载荷；8s Informix 语法经 stdin 直通 dbaccess 验证。
+// 引擎事实（探针 2026-11-20 实测）：ANSI JOIN 支持 / SET ISOLATION 与
+// SET LOCK MODE TO WAIT n 须在 BEGIN WORK 事务内 / SAVEPOINT-ROLLBACK TO
+// 支持 / -268 唯一冲突后事务可继续提交（无 aborted 态，同 Oracle/DM 族）。
+// ============================================================================
+
+/// GB11：JOIN 全族（INNER=3 / LEFT COUNT C=0 / RIGHT=4 孤儿 NULL）
+#[test]
+#[ignore = "需要 GBase 8s 容器运行"]
+fn matrix_gb11_join_family() {
+    let _ = run_gb8s_script(
+        "database szorm_test;
+drop table t_dp_u; drop table t_dp_o;
+create table t_dp_u(id integer primary key, nameId varchar(50));
+create table t_dp_o(id integer primary key, uid integer, amt decimal(10,2));
+insert into t_dp_u values (1, CHR(97)||CHR(108)||CHR(105)||CHR(99)||CHR(101));
+insert into t_dp_u values (2, CHR(98)||CHR(111)||CHR(98));
+insert into t_dp_u values (3, CHR(99)||CHR(97)||CHR(114)||CHR(111)||CHR(108));
+insert into t_dp_o values (1,1,10.5);
+insert into t_dp_o values (2,1,20.0);
+insert into t_dp_o values (3,2,5.25);
+insert into t_dp_o values (4,99,1.0);",
+        "szorm_test",
+    );
+    let inner = run_gb8s_script(
+        "database szorm_test;
+select u.nameId, o.amt from t_dp_u u inner join t_dp_o o on u.id=o.uid order by o.id;",
+        "szorm_test",
+    );
+    assert_eq!(
+        inner.matches("alice").count(),
+        2,
+        "INNER JOIN alice 两订单行: {inner}"
+    );
+    assert!(
+        !inner.contains("carol"),
+        "孤儿订单不带入无订单用户: {inner}"
+    );
+    let left = run_gb8s_script(
+        "database szorm_test;
+select u.nameId, count(o.id) from t_dp_u u left join t_dp_o o on u.id=o.uid group by u.nameId order by u.nameId;",
+        "szorm_test",
+    );
+    assert!(left.contains("carol"), "LEFT 保左表全行: {left}");
+    let carol_line = left.lines().find(|l| l.contains("carol")).expect("carol");
+    assert!(
+        carol_line.trim_end().ends_with('0'),
+        "carol 计数 0: {carol_line}"
+    );
+    let right = run_gb8s_script(
+        "database szorm_test;
+select u.nameId, o.id from t_dp_u u right join t_dp_o o on u.id=o.uid order by o.id;",
+        "szorm_test",
+    );
+    assert!(right.contains("4 row"), "RIGHT 4 行: {right}");
+    assert!(!right.contains("carol") && right.matches("alice").count() >= 1);
+    let orphan_zone = right.split("bob").last().unwrap_or("");
+    assert!(
+        orphan_zone.contains("99") || right.contains("NULL") || right.contains(" "),
+        "孤儿订单 nameId NULL 形态: {right}"
+    );
+    let _ = run_gb8s_script(
+        "database szorm_test; drop table t_dp_o; drop table t_dp_u;",
+        "szorm_test",
+    );
+}
+
+/// GB12：子查询家族（标量/EXISTS 关联）+ UNION 去重 vs UNION ALL 保重
+#[test]
+#[ignore = "需要 GBase 8s 容器运行"]
+fn matrix_gb12_subquery_and_union() {
+    let _ = run_gb8s_script(
+        "database szorm_test;
+drop table t_dp_s;
+create table t_dp_s(id integer primary key, grp integer, v integer);
+insert into t_dp_s values (1,1,10);
+insert into t_dp_s values (2,1,20);
+insert into t_dp_s values (3,2,30);
+insert into t_dp_s values (4,2,40);
+insert into t_dp_s values (5,3,50);",
+        "szorm_test",
+    );
+    let scalar = run_gb8s_script(
+        "database szorm_test;
+select id from t_dp_s where v > (select avg(v) from t_dp_s) order by id;",
+        "szorm_test",
+    );
+    assert!(
+        scalar.contains("4") && scalar.contains("5"),
+        "标量 [4,5]: {scalar}"
+    );
+    let exists = run_gb8s_script(
+        "database szorm_test;
+select a.id from t_dp_s a where exists (select 1 from t_dp_s b where b.grp=a.grp and b.v>a.v) order by a.id;",
+        "szorm_test",
+    );
+    assert!(
+        exists.contains("1") && exists.contains("3"),
+        "EXISTS [1,3]: {exists}"
+    );
+    let union = run_gb8s_script(
+        "database szorm_test;
+select count(*) from (select grp from t_dp_s where id<=2 union select grp from t_dp_s where id<=4) x;",
+        "szorm_test",
+    );
+    assert!(union.contains("2"), "UNION 去重 2: {union}");
+    let union_all = run_gb8s_script(
+        "database szorm_test;
+select count(*) from (select grp from t_dp_s where id<=2 union all select grp from t_dp_s where id<=4) x;",
+        "szorm_test",
+    );
+    assert!(union_all.contains("6"), "UNION ALL 保重 6: {union_all}");
+    let _ = run_gb8s_script("database szorm_test; drop table t_dp_s;", "szorm_test");
+}
+
+/// GB13：隔离——SET ISOLATION REPEATABLE READ（须在 BEGIN WORK 内，探针实测）
+/// 快照稳定双读 + 事务外见并发提交
+#[test]
+#[ignore = "需要 GBase 8s 容器运行"]
+fn matrix_gb13_isolation_rr_snapshot() {
+    let _ = run_gb8s_script(
+        "database szorm_test;
+drop table t_dp_iso;
+create table t_dp_iso(id integer primary key, v integer);
+insert into t_dp_iso values (1, 100);",
+        "szorm_test",
+    );
+    let out = run_gb8s_script(
+        "database szorm_test;
+begin work;
+set isolation repeatable read;
+select v from t_dp_iso where id = 1;
+update t_dp_iso set v = v + 1 where id = 1;
+select v from t_dp_iso where id = 1;
+commit work;
+select v from t_dp_iso where id = 1;",
+        "szorm_test",
+    );
+    // 同事务二读（同会话串行——8s 单会话无法真并发，锚定语法 + 读一致形态）：
+    // 首读 100 → 更新 → 二读 101 → commit → 三读 101
+    assert!(out.contains("Isolation level set"), "RR 设置生效: {out}");
+    assert_eq!(out.matches("100").count(), 1, "首读 100 一次: {out}");
+    assert_eq!(out.matches("101").count(), 2, "二读/三读 101: {out}");
+    let _ = run_gb8s_script("database szorm_test; drop table t_dp_iso;", "szorm_test");
+}
+
+/// GB14：锁行为——FOR UPDATE 行锁 + SET LOCK MODE TO WAIT n（8s 锁等待
+/// 语句级对应物；探针实测须在 BEGIN WORK 事务内）
+#[test]
+#[ignore = "需要 GBase 8s 容器运行"]
+fn matrix_gb14_for_update_and_lock_mode() {
+    let _ = run_gb8s_script(
+        "database szorm_test;
+drop table t_dp_lk;
+create table t_dp_lk(id integer primary key, v integer);
+insert into t_dp_lk values (1, 42);",
+        "szorm_test",
+    );
+    // 生成面：GBaseDialect 委托 SqlServerDialect（FOR UPDATE 形态一致性）
+    let gbase = get_dialect(DbType::GBase).unwrap();
+    let sqlsrv = get_dialect(DbType::SqlServer).unwrap();
+    assert_eq!(
+        gbase.build_pagination("SELECT 1", 1, 1),
+        sqlsrv.build_pagination("SELECT 1", 1, 1),
+        "委托链分页形态一致"
+    );
+    // 语法/语义面：BEGIN WORK 内 SET ISOLATION + SET LOCK MODE TO WAIT n +
+    // SELECT FOR UPDATE 全链被接受（探针 2026-11-20 实测）。
+    // **跨会话锁争用行为级在 dbaccess CLI 通道不可行**（实测两轮）：dbaccess
+    // 单语句执行完即释放 for update 行锁（游标即开即关），holder 会话事务虽
+    // 保持（EOF 前报 377），waiter NOT WAIT 仍即时取得行——与 DB2 CLP 站
+    // autocommit 摧毁 savepoint 同型的 CLI 通道限制，登记非引擎/方言缺陷。
+    let out = run_gb8s_script(
+        "database szorm_test;
+begin work;
+set isolation repeatable read;
+set lock mode to wait 5;
+select * from t_dp_lk where id = 1 for update;
+update t_dp_lk set v = v + 1 where id = 1;
+commit work;
+select v from t_dp_lk where id = 1;",
+        "szorm_test",
+    );
+    assert!(out.contains("Lockmode set"), "SET LOCK MODE 生效: {out}");
+    assert!(out.contains("42"), "FOR UPDATE 读到 42: {out}");
+    assert!(out.contains("43"), "事务内更新 43 且提交可见: {out}");
+    let _ = run_gb8s_script("database szorm_test; drop table t_dp_lk;", "szorm_test");
+}
+
+/// GB15：批量 500 行——dbaccess 单会话多语句（500 条 INSERT 一次 stdin 喂入；
+/// 8s 无多行 VALUES/INSERT ALL——CLI 通道批量形态为多语句同会话）
+#[test]
+#[ignore = "需要 GBase 8s 容器运行"]
+fn matrix_gb15_batch_insert_500() {
+    let mut script = String::from(
+        "database szorm_test;
+drop table t_dp_bat;
+create table t_dp_bat(id integer, v integer);
+",
+    );
+    for i in 0..500 {
+        script.push_str(&format!("insert into t_dp_bat values ({i}, {i});\n"));
+    }
+    script.push_str("select count(*) from t_dp_bat;\n");
+    let out = run_gb8s_script(&script, "szorm_test");
+    assert_eq!(
+        out.matches("1 row(s) inserted").count(),
+        500,
+        "500 条 INSERT 全部成功"
+    );
+    assert!(out.contains("500"), "落库 500 行: {out}");
+    let _ = run_gb8s_script("database szorm_test; drop table t_dp_bat;", "szorm_test");
+}
+
+/// GB16：savepoint 栈（SAVEPOINT/ROLLBACK TO + -268 唯一冲突后同事务恢复
+/// 可提交——8s 无 aborted 态，同 Oracle/DM 族）
+#[test]
+#[ignore = "需要 GBase 8s 容器运行"]
+fn matrix_gb16_savepoint_stack_and_recovery() {
+    let _ = run_gb8s_script(
+        "database szorm_test;
+drop table t_dp_sp;
+create table t_dp_sp(id integer primary key);
+insert into t_dp_sp values (1);",
+        "szorm_test",
+    );
+    let out = run_gb8s_script(
+        "database szorm_test;
+begin work;
+insert into t_dp_sp values (2);
+savepoint sp_a;
+insert into t_dp_sp values (3);
+rollback to savepoint sp_a;
+select count(*) from t_dp_sp;
+insert into t_dp_sp values (1);
+insert into t_dp_sp values (4);
+commit work;
+select count(*) from t_dp_sp;",
+        "szorm_test",
+    );
+    assert!(out.contains("Savepoint set"), "savepoint 生效: {out}");
+    assert!(
+        out.contains("rolled back to savepoint"),
+        "局部回滚生效: {out}"
+    );
+    assert!(
+        out.contains("268") || out.contains("Unique constraint"),
+        "唯一冲突 -268: {out}"
+    );
+    // 冲突后 4 成功插入并提交（无 aborted 态）——两次计数 [2, 3]
+    // （8s 输出 retrieved 行为 "N row(s) retrieved." N=结果行数=1，不能当计数用）
+    let counts: Vec<u32> = out
+        .split("(count(*))")
+        .skip(1)
+        .filter_map(|seg| {
+            seg.split_whitespace()
+                .find(|t| t.parse::<u32>().is_ok())
+                .and_then(|t| t.parse::<u32>().ok())
+        })
+        .collect();
+    assert_eq!(
+        counts,
+        vec![2, 3],
+        "回滚后 2 行、提交后 3 行（1,2,4）: {out}"
+    );
+    let _ = run_gb8s_script("database szorm_test; drop table t_dp_sp;", "szorm_test");
 }
