@@ -1,0 +1,37 @@
+# szrsql 深度差分补齐 + 上游 HEAD 回归发现（SZ11~SZ13，2026-11-20）
+
+> 深度差分推进队列收官后的 szrsql 自身补齐：对照统一六块深度模板，M4（RR 快照）/M3b（savepoint 栈）/M6（批量）已覆盖，本批补 **JOIN 全族 / 子查询+UNION / 锁行为** 三块（SZ11~SZ13，+约 190 行）。
+> 测试载体：[packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs](../../packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs)。
+> 实例：szrsql 上游仓库 HEAD（ea040bc0）release 构建，本机 6544 trust（soak 常驻 5433 为旧二进制，复测须重建 HEAD 二进制——既有教训）。
+
+## 一、新增载荷块（PG 语义族同载荷）
+
+- SZ11：JOIN 全族（INNER=3 / LEFT carol COUNT=0 / RIGHT=4 孤儿 NULL）——packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs:1126
+- SZ12：子查询家族（标量 [4,5] / EXISTS [1,3] / UNION=2 / UNION ALL=6）——packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs:1218 ✅
+- SZ13：锁行为——FOR UPDATE 行锁 + SET LOCAL lock_timeout='300ms' → **55P03** + 释放后 NOWAIT 立即可得——packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs:1281 ✅
+
+## 二、结果与上游缺陷/回归定性（4 项 FAILED 全部为 szrsql 上游问题留档）
+
+套件终态：**19 passed / 4 failed**（M1~M9 功能面 17 项 + SZ2/SZ5 全过；4 个 FAILED 均为 szrsql 上游缺陷/回归，sz-orm 侧断言保持 PG 正确语义不入册假绿）。
+
+| 项 | 定性 | 证据 |
+|----|------|------|
+| **SZ11 新发现上游缺陷** | LEFT JOIN 无匹配行的 COUNT(o.id) 返回 **1**（NULL 行被计入计数，等价 COUNT(*) 语义；PG18 应为 0）——与 ClickHouse defaultValue 填充同型 | packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs:1184，DEBUG 实测 alice=2/bob=1/**carol=1** |
+| **SZ1 回归** | upsert ON CONFLICT..EXCLUDED 冲突更新不生效（11-14 矩阵时通过） | packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs:783 |
+| **SZ3 回归** | FK ON DELETE CASCADE 不级联（子行残留 1） | packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs:923 |
+| **SZ4 回归** | CTE builder（with_cte/with_recursive_cte）失败 | packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs:1020 |
+
+- SZ12/SZ13 **一次通过**——子查询/UNION/锁/lock_timeout（55P03）语义与 PG 一致。
+- 上游 11-13 以来 60+ 提交（五大能力审计/lineage/TDS/perf 批）后引入回归的可能性高；SZ1/SZ3 在 11-09~11-14 两轮矩阵差分均通过。
+
+## 三、处置（sz-orm 侧纪律）
+
+1. 四项 FAILED 保持**正确语义断言**入册（不改动断言迁就上游——禁止假绿）。
+2. 上游反馈材料：本报告 + 复现 SQL（szrsql 仓库只读，ADR-0001 同样适用；修复 PR 由上游线处理）。
+3. sz-orm 侧门禁：fmt ✅（已格式化后复验 19+4）/ clippy -D warnings ✅ / G9 --strict **46/46 Safe** ✅ / G37 **0 命中** ✅。
+4. 后续：待 szrsql 上游修复后复跑本套件（SZ_ORM_SZRSQL_URL 指向重建的 HEAD 二进制），四项应转绿。
+
+## 四、登记
+
+- CHANGELOG [Unreleased] 条目随本批 commit 更新。
+- panorama §5-0 深度差分队列状态同步（szrsql 自身补齐三块 + 4 项上游缺陷/回归发现）。

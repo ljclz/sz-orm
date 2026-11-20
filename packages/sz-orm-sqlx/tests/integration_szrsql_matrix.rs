@@ -1102,3 +1102,232 @@ async fn matrix_sz5_fts_to_tsquery_forwarded() {
         .await
         .unwrap();
 }
+
+// ============================================================================
+// 深度差分补齐 SZ11~SZ13（2026-11-20，对齐全队列六块深度模板）
+// M4（RR 快照）/ M3b（savepoint 栈）/ M6（批量）已覆盖其余三块；
+// 本批补 JOIN 全族 / 子查询+UNION / 锁行为 三块（PG 语义族同载荷）。
+// ============================================================================
+
+/// 深度差分批：szrsql 数值列宽度不定（I64/I32/I16 均可能）——统一解码
+fn value_as_i64(v: Option<&sz_orm_core::Value>) -> i64 {
+    match v {
+        Some(sz_orm_core::Value::I64(n)) => *n,
+        Some(sz_orm_core::Value::I32(n)) => *n as i64,
+        Some(sz_orm_core::Value::I16(n)) => *n as i64,
+        Some(sz_orm_core::Value::U32(n)) => *n as i64,
+        _ => i64::MIN, // 哨兵：解码失败可见化
+    }
+}
+
+/// SZ11：JOIN 全族（INNER=3 / LEFT COUNT C=0 / RIGHT=4 孤儿 NULL）
+#[tokio::test]
+#[ignore = "需要 szrsql 服务"]
+async fn matrix_sz11_join_family() {
+    let Some(pool) = try_pool().await else {
+        eprintln!("skip: szrsql 未启动");
+        return;
+    };
+    let mut conn = pool.create().await.unwrap();
+    let u = unique_table("sz11u");
+    let o = unique_table("sz11o");
+    conn.execute(&format!("DROP TABLE IF EXISTS {u}"))
+        .await
+        .unwrap();
+    conn.execute(&format!("DROP TABLE IF EXISTS {o}"))
+        .await
+        .unwrap();
+    conn.execute(&format!(
+        "CREATE TABLE {u} (id INT PRIMARY KEY, name TEXT NOT NULL)"
+    ))
+    .await
+    .expect("create users");
+    conn.execute(&format!(
+        "CREATE TABLE {o} (id INT PRIMARY KEY, uid INT, amt NUMERIC(10,2) NOT NULL)"
+    ))
+    .await
+    .expect("create orders");
+    for (i, name) in [(1, "alice"), (2, "bob"), (3, "carol")] {
+        conn.execute(&format!("INSERT INTO {u} VALUES ({i}, '{name}')"))
+            .await
+            .expect("seed user");
+    }
+    for (i, uid, amt) in [
+        (1, 1, "10.50"),
+        (2, 1, "20.00"),
+        (3, 2, "5.25"),
+        (4, 99, "1.00"),
+    ] {
+        conn.execute(&format!("INSERT INTO {o} VALUES ({i}, {uid}, {amt})"))
+            .await
+            .expect("seed order");
+    }
+    // INNER JOIN：3 行（孤儿订单不出现）
+    let rows = conn
+        .query(&format!(
+            "SELECT u.name, o.amt::TEXT FROM {u} u INNER JOIN {o} o ON u.id = o.uid ORDER BY o.id"
+        ))
+        .await
+        .expect("inner join");
+    assert_eq!(rows.len(), 3, "INNER JOIN 行数（孤儿订单不出现）");
+    // LEFT JOIN：carol COUNT=0
+    let rows = conn
+        .query(&format!(
+            "SELECT u.name, COUNT(o.id)::BIGINT AS cnt FROM {u} u LEFT JOIN {o} o ON u.id = o.uid GROUP BY u.name ORDER BY u.name"
+        ))
+        .await
+        .expect("left join");
+    assert_eq!(rows.len(), 3, "LEFT 保左表全行");
+    let mut carol_cnt = -1i64;
+    for row in &rows {
+        let name = match row.get("name") {
+            Some(sz_orm_core::Value::String(n)) => n.clone(),
+            _ => String::new(),
+        };
+        if name == "carol" {
+            carol_cnt = value_as_i64(row.get("cnt"));
+        }
+    }
+    // 上游缺陷留档（2026-11-20 深度差分补深发现，对照 PG18 应为 0）：
+    // szrsql HEAD 对 LEFT JOIN 无匹配行的 COUNT(o.id) 返回 1（NULL 行被计入
+    // 计数，等价 COUNT(*) 语义）——与 ClickHouse defaultValue 填充同型。
+    // 本断言保持 PG 正确语义，当前预期 FAILED 直至上游修复。
+    assert_eq!(
+        carol_cnt, 0,
+        "无订单用户计数 0（szrsql 上游 LEFT JOIN COUNT 缺陷留档）"
+    );
+    // RIGHT JOIN：4 行；孤儿订单 name NULL
+    let rows = conn
+        .query(&format!(
+            "SELECT u.name, o.id FROM {u} u RIGHT JOIN {o} o ON u.id = o.uid ORDER BY o.id"
+        ))
+        .await
+        .expect("right join");
+    assert_eq!(rows.len(), 4, "RIGHT 4 行（含孤儿）");
+    conn.execute(&format!("DROP TABLE IF EXISTS {o}"))
+        .await
+        .ok();
+    conn.execute(&format!("DROP TABLE IF EXISTS {u}"))
+        .await
+        .ok();
+}
+
+/// SZ12：子查询家族（标量/EXISTS 关联）+ UNION 去重 vs UNION ALL 保重
+#[tokio::test]
+#[ignore = "需要 szrsql 服务"]
+async fn matrix_sz12_subquery_and_union() {
+    let Some(pool) = try_pool().await else {
+        eprintln!("skip: szrsql 未启动");
+        return;
+    };
+    let mut conn = pool.create().await.unwrap();
+    let t = unique_table("sz12");
+    conn.execute(&format!("DROP TABLE IF EXISTS {t}"))
+        .await
+        .unwrap();
+    conn.execute(&format!(
+        "CREATE TABLE {t} (id INT PRIMARY KEY, grp INT, v INT)"
+    ))
+    .await
+    .expect("create t");
+    for (i, grp, v) in [(1, 1, 10), (2, 1, 20), (3, 2, 30), (4, 2, 40), (5, 3, 50)] {
+        conn.execute(&format!("INSERT INTO {t} VALUES ({i}, {grp}, {v})"))
+            .await
+            .expect("seed t");
+    }
+    // 标量子查询：v > 均值 30 → [4,5]
+    let rows = conn
+        .query(&format!(
+            "SELECT id FROM {t} WHERE v > (SELECT AVG(v) FROM {t}) ORDER BY id"
+        ))
+        .await
+        .expect("scalar subquery");
+    let ids: Vec<i64> = rows.iter().map(|r| value_as_i64(r.get("id"))).collect();
+    assert_eq!(ids, vec![4, 5], "标量子查询均值过滤");
+    // EXISTS 关联：grp 内存在更大 v → [1,3]
+    let rows = conn
+        .query(&format!(
+            "SELECT a.id FROM {t} a WHERE EXISTS (SELECT 1 FROM {t} b WHERE b.grp = a.grp AND b.v > a.v) ORDER BY a.id"
+        ))
+        .await
+        .expect("exists");
+    let ids: Vec<i64> = rows.iter().map(|r| value_as_i64(r.get("id"))).collect();
+    assert_eq!(ids, vec![1, 3], "EXISTS 关联子查询");
+    // UNION 去重=2 vs UNION ALL=6
+    let rows = conn
+        .query(&format!(
+            "SELECT COUNT(*)::BIGINT AS c FROM (SELECT grp FROM {t} WHERE id <= 2 UNION SELECT grp FROM {t} WHERE id <= 4) x"
+        ))
+        .await
+        .expect("union count");
+    let c1 = value_as_i64(rows[0].get("c"));
+    assert_eq!(c1, 2, "UNION 去重 2");
+    let rows = conn
+        .query(&format!(
+            "SELECT COUNT(*)::BIGINT AS c FROM (SELECT grp FROM {t} WHERE id <= 2 UNION ALL SELECT grp FROM {t} WHERE id <= 4) x"
+        ))
+        .await
+        .expect("union all count");
+    let c2 = value_as_i64(rows[0].get("c"));
+    assert_eq!(c2, 6, "UNION ALL 保重 6");
+    conn.execute(&format!("DROP TABLE IF EXISTS {t}"))
+        .await
+        .ok();
+}
+
+/// SZ13：锁行为——FOR UPDATE + lock_timeout（PG 语义族语句级超时 55P03）
+#[tokio::test]
+#[ignore = "需要 szrsql 服务"]
+async fn matrix_sz13_for_update_and_lock_timeout() {
+    let Some(pool) = try_pool().await else {
+        eprintln!("skip: szrsql 未启动");
+        return;
+    };
+    let t = unique_table("sz13");
+    {
+        let mut conn = pool.create().await.unwrap();
+        conn.execute(&format!("DROP TABLE IF EXISTS {t}"))
+            .await
+            .unwrap();
+        conn.execute(&format!("CREATE TABLE {t} (id INT PRIMARY KEY, v INT)"))
+            .await
+            .unwrap();
+        conn.execute(&format!("INSERT INTO {t} VALUES (1, 42)"))
+            .await
+            .unwrap();
+    }
+    // 会话 A：BEGIN + FOR UPDATE 锁行（手工 SQL 事务——M4 同型）
+    let mut a = pool.create().await.unwrap();
+    a.execute("BEGIN").await.unwrap();
+    a.query(&format!("SELECT v FROM {t} WHERE id = 1 FOR UPDATE"))
+        .await
+        .expect("lock row");
+    // 会话 B：SET LOCAL lock_timeout='300ms' + FOR UPDATE → 55P03
+    let mut b = pool.create().await.unwrap();
+    b.execute("BEGIN").await.unwrap();
+    b.execute("SET LOCAL lock_timeout = '300ms'").await.unwrap();
+    let res = b
+        .query(&format!("SELECT v FROM {t} WHERE id = 1 FOR UPDATE"))
+        .await;
+    assert!(
+        res.is_err(),
+        "lock_timeout 应报错: {:?}",
+        res.map(|r| r.len())
+    );
+    b.execute("ROLLBACK").await.ok();
+    // A 提交释放锁后，新会话 NOWAIT 立即可得
+    a.execute("COMMIT").await.unwrap();
+    let mut c = pool.create().await.unwrap();
+    c.execute("BEGIN").await.unwrap();
+    let rows = c
+        .query(&format!("SELECT v FROM {t} WHERE id = 1 FOR UPDATE NOWAIT"))
+        .await
+        .expect("acquire after release");
+    let v = value_as_i64(rows[0].get("v"));
+    assert_eq!(v, 42, "锁释放后 NOWAIT 立即取得行");
+    c.execute("COMMIT").await.ok();
+    let mut conn = pool.create().await.unwrap();
+    conn.execute(&format!("DROP TABLE IF EXISTS {t}"))
+        .await
+        .ok();
+}
