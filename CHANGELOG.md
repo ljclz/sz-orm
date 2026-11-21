@@ -9,6 +9,10 @@
 
 ## [Unreleased]
 
+- (空——下一批从这里登记)
+
+## [10.13.5] - 2026-11-21
+
 - test(sz-orm-sqlx): szrsql 终态转绿复测（master tip `6ed44c94f`，隔离 worktree 重建二进制）——**SZ1（DROP TABLE 同步失效 fast_path_table_cache）/SZ4（扩展协议参数替换全量递归补齐 With/CTE/Aggregate/Sort/Limit/SetOp/Join(LATERAL) 等）修复确认，套件 23/23 全绿零留档**；**提交归属勘误**：两个缺陷实际修复落在 `53607d467`（回执误归 `64804714f`——git --stat 核实该提交未触碰 executor.rs，以其终态 `ac1d00852` 构建复测仍 21/2）；配套零回归 `integration_szrsql` 8/8 + `kill_recover` 1/1；SZ11 留档注释/M4 陈旧断言消息/M5b 注释同步更新为已修复口径（报告 §三-D 终态节，audit-verify 7 通过 0 失败，证据 /d/tmp/sz_final_flip_20261121.log；构建坑：本机后台 shell 长构建静默终止 exit 127——跨仓库长构建须前台）
 - test(sz-orm-sqlx): szrsql 深度差分补齐 SZ11~SZ13 + **上游 HEAD 回归 4 项发现**（报告 `docs/assessment/2026-11-20-szrsql-deep-differential.md`，audit-verify 7 通过 0 失败）：对齐六块深度模板补 JOIN 全族/子查询+UNION/锁行为（lock_timeout 300ms → 55P03 一次通过）；**SZ11 新发现上游缺陷——LEFT JOIN 无匹配行 COUNT(o.id)=1（NULL 行计入计数，PG 应 0，与 ClickHouse defaultValue 同型）**；**SZ1/SZ3/SZ4 上游 HEAD 回归**（upsert EXCLUDED 不生效/FK CASCADE 不级联/CTE builder 失败——11-14 矩阵时均通过，上游 11-13 以来 60+ 提交后引入）；套件 **19 passed / 4 failed**（FAILED 全部为上游缺陷/回归正确语义断言留档，禁止假绿）；实例为 szrsql HEAD（ea040bc0）release 重建 @6544（soak 5433 旧二进制不适用——复测须重建 HEAD 二进制教训再证）
 - test(sz-orm-sqlx): szrsql 上游回执复测（≥ fd9c36e7/master 77af0b335 重建二进制）——**SZ11（LEFT JOIN COUNT）/SZ3（FK CASCADE）修复确认转绿**；**SZ1（upsert EXCLUDED 冲突更新不生效）/SZ4（CTE + prepared 参数替换报 M1 guard）上游修复未覆盖继续留档**；套件复测终态 **21 passed / 2 failed**（断言保持 PG 正确语义）；复测证据 /d/tmp/sz_retest.log，报告复测章节已更新
