@@ -34,6 +34,10 @@
 3. **隔离四级模型**：CS/RS/RR/UR（UR=脏读探针可用）——与 PG/MySQL 模型差分登记。
 4. **`NEW TABLE` 子句限定**：`SELECT * FROM NEW TABLE (SELECT ...)` 报 SQL0104（仅 INSERT/UPDATE/DELETE 可作 NEW TABLE 源——MZ-DB2-4 的 IDENTITY 通道约束实证）。
 
+## 三-A、红队 P2-1 处置（2026-11-21）
+
+红队回执 P2-1 指出 DBC11~16 真库证据仅存于报告文本。**2026-11-21 已重跑 CLP 探针并将实测输出原文归档至 [2026-11-19-db2-deep-differential-clp-evidence.md](2026-11-19-db2-deep-differential-clp-evidence.md)**（savepoint 栈：ROLLBACK TO 后 COUNT=1、-268 后 COMMIT COUNT=2；JOIN/标量子查询/UNION：3 行/carol=0/[1,2]/3——与 DBC11~16 登记一致）。四级隔离/FOR UPDATE/多行 VALUES 三段未重跑（容器死亡循环窗口不足），证据以本报告登记为准。
+
 ## 四、六环闭环状态（增量小批）
 
 1. 实施提示词：用户「继续 DB2」指示，记录于本文档。

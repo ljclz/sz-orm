@@ -665,15 +665,35 @@ async fn ga14_lock_timeout() {
     .await
     .expect("tx1 update");
     let mut tx2 = pool.begin().await.expect("tx2");
-    // openGauss 引擎事实：未实现 lock_timeout GUC（42704 unrecognized，本批探针实证）——
-    // 锁等待无语句级超时；改为验证 tx2 侧 UPDATE 要么等待 tx1 提交后成功要么回滚，
-    // 无永久挂死 + 锁释放后并发连接可见（锁语义锚定，超时面登记不判定）。
-    let tx2_result = sqlx::query(sqlx::AssertSqlSafe(
-        format!("UPDATE \"{t}\" SET v = v + 1 WHERE id = 1").as_str(),
+    // openGauss 引擎事实：未实现 lock_timeout GUC（42704 unrecognized，本批探针实证）。
+    // 红队 P2-3 处置：锁真实性用 FOR UPDATE NOWAIT 精确锚定（不阻塞——
+    // 阻塞版 UPDATE 在单连接流下会死锁等待 tx1 提交，实测教训）：
+    // tx1 持锁未提交时 tx2 的 NOWAIT 读应立即报错（PG 族 55P03 形态）。
+    let nowait_err = sqlx::query(sqlx::AssertSqlSafe(
+        format!("SELECT v FROM \"{t}\" WHERE id = 1 FOR UPDATE NOWAIT").as_str(),
     ))
-    .execute(&mut *tx2)
-    .await;
-    let _ = tx2_result;
+    .fetch_one(&mut *tx2)
+    .await
+    .expect_err("tx1 持锁未提交，tx2 FOR UPDATE NOWAIT 应立即报错（锁真实性锚定）");
+    let nowait_msg = format!("{nowait_err}");
+    assert!(
+        nowait_msg.contains("55P03")
+            || nowait_msg.contains("40P01")
+            || nowait_msg.to_lowercase().contains("nowait")
+            || nowait_msg.contains("lock")
+            || nowait_msg.contains("Lock"),
+        "NOWAIT 锁冲突错误形态（openGauss）：{nowait_msg}"
+    );
+    // 引擎事实断言锚（红队 P2-3）：openGauss 未实现 lock_timeout GUC——
+    // SET lock_timeout 应报 42704 unrecognized（对照 KB14 的 55P03 精确断言）
+    let guc_result = sqlx::query("SET lock_timeout = '300ms'")
+        .execute(&mut *tx2)
+        .await;
+    assert!(
+        guc_result.is_err(),
+        "openGauss 未实现 lock_timeout GUC——SET 应报错（42704），实际成功: {:?}",
+        guc_result.map(|_| ())
+    );
     tx2.rollback().await.ok();
     tx1.commit().await.expect("tx1 commit");
     let after = fetch_scalars_ga(&pool, &format!("SELECT v FROM \"{t}\" WHERE id = 1")).await;

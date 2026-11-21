@@ -18,7 +18,7 @@
 
 | 块 | 结果 | 证据 |
 |----|------|------|
-| TDB11~TDB16 | **全部通过** | `cargo test -p sz-orm-core --test integration_tidb -- --ignored` **13/13 全绿**（0.55s；9→13） |
+| TDB11~TDB16 | **全部通过** | `cargo test -p sz-orm-core --test integration_tidb -- --ignored` **13/13 全绿**（0.55s；7→13——红队 P3 基线勘误：TDB 批前套件实为 7 项非 9 项） |
 
 **sz-orm 方言缺口：0 处**（六块全部真库通过；与 MY11~MY16 同载荷同期望——TiDB MySQL 协议族行为级一致性在深度块层面再证；TiDB 引擎特有面——SI 快照从首次读建立、悲观事务 FOR UPDATE——均正确落地）。
 
