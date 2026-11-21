@@ -33,7 +33,7 @@
 2. **lock_timeout GUC 未实现**（42704 unrecognized configuration parameter）：锁等待无语句级超时——MZ 批「SHOW extended protocol 空返回」同族 GUC 缺口；锁语义经锁释放锚定验证。
 3. **openGauss 默认隔离 RC**（同 PG 非 MySQL RR）——显式 `BEGIN ISOLATION LEVEL REPEATABLE READ` 语法兼容生效。
 4. **ga14 120s 耗时说明**：tx2 无超时等待 tx1（120s 内 tx1 持锁后 commit 释放）——套件耗时非挂死。
-5. **连接**：`postgres://gaussdb:test123%40Enmo@127.0.0.1:15433/postgres`（密码含 @ 须 URL 编码 %40——与 OC 批 root%40 同坑）。
+5. **连接**：`postgres://<user>:<pw>@127.0.0.1:15433/postgres`（密码含 @ 须 URL 编码 %40——与 OC 批 root%40 同坑）。
 
 ## 四、六环闭环状态（增量小批）
 

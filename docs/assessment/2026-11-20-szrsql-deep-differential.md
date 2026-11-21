@@ -40,8 +40,8 @@
 | SZ11（LEFT JOIN COUNT） | ✅ **转绿**（修复确认） |
 | SZ3（FK CASCADE） | ✅ **转绿**（修复确认） |
 | SZ13/SZ12 | ✅ 通过（不回归） |
-| **SZ1（upsert EXCLUDED）** | ❌ **仍失败**——冲突更新不生效（[integration_szrsql_matrix.rs:783](packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs#L783)）；独立探针定性：简单协议下通过、**扩展协议 prepared 路径失败 + DROP TABLE 延迟可见性缺陷复合**（见 §三-B） |
-| **SZ4（CTE builder + 参数化）** | ❌ **仍失败**——`QueryError("protocol error: there is no parameter $1 in this plan: parameter substitution does not cover this statement form (M1 guard)")`：szrsql 扩展协议对 WITH 子句 prepared 参数替换不支持（[integration_szrsql_matrix.rs:1020](packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs#L1020)）；简单协议同形态通过（见 §三-B） |
+| **SZ1（upsert EXCLUDED）** | ❌ **仍失败**——冲突更新不生效（[integration_szrsql_matrix.rs:783](../../packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs#L783)）；独立探针定性：简单协议下通过、**扩展协议 prepared 路径失败 + DROP TABLE 延迟可见性缺陷复合**（见 §三-B） |
+| **SZ4（CTE builder + 参数化）** | ❌ **仍失败**——`QueryError("protocol error: there is no parameter $1 in this plan: parameter substitution does not cover this statement form (M1 guard)")`：szrsql 扩展协议对 WITH 子句 prepared 参数替换不支持（[integration_szrsql_matrix.rs:1020](../../packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs#L1020)）；简单协议同形态通过（见 §三-B） |
 
 套件复测终态：**21 passed / 2 failed**（SZ1/SZ4 上游缺陷继续留档，断言保持 PG 正确语义）。复测证据：/d/tmp/sz_retest.log。
 

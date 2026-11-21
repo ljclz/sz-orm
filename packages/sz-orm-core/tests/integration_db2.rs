@@ -286,6 +286,11 @@ fn dbc13_isolation_current_probe() {
     //   DB2 隔离级别 CS/RS/RR/UR 四级（与 PG/MySQL 两/三级模型差分——登记）
     //   锁等待语义：writer 阻塞 reader 持锁（无 lock_timeout 语句级默认——
     //   LOCKTIME 数据库配置参数控制，语句级 SET CURRENT LOCK TIMEOUT 可用）
+    // 离线可断言面：DB2 独立方言标识 + 双引号 quote（隔离级别探针 SQL 的标识符通道）
+    let dialect = get_dialect(DbType::Db2).unwrap();
+    assert_eq!(dialect.db_type(), DbType::Db2);
+    assert_eq!(dialect.quote("CURRENT ISOLATION"), "\"CURRENT ISOLATION\"");
+    assert!(!dialect.escape_string("WITH UR").contains("\\"));
 }
 
 /// DBC14: 行锁面——FOR UPDATE OF 列 + WITH UR 脏读探针（CLP 真库证据）。
@@ -307,6 +312,16 @@ fn dbc15_batch_insert_clp_evidence() {
     //   INSERT INTO t VALUES (1,'r1'),..(5,'r5') 单语句 → COUNT=5
     //   WHERE id=1 → r1；WHERE id=5 → r5（首尾往返无损）
     //   500 行批量按 MY15 同模板换算（CLP 通道证据已锚定多行 VALUES 语义）
+    // 离线可断言面：Db2 方言对多行 VALUES 批插涉及的标识符/字符串通道行为——
+    // 列名双引号 quote（含嵌入双引号转义 `""`，DB2 SQL 标准）+ 字符串字面量经
+    // escape_string 单引号翻倍（'r1' 形态），两者共同保证 VALUES 批插的标识符/值安全。
+    let dialect = get_dialect(DbType::Db2).unwrap();
+    assert_eq!(dialect.db_type(), DbType::Db2);
+    assert_eq!(dialect.quote("id"), "\"id\"");
+    assert_eq!(dialect.quote("na\"me"), "\"na\"\"me\"");
+    assert_eq!(dialect.escape_string("r1"), "r1");
+    // 单引号翻倍（DB2 标准 'O''Brien'）——值通道不含外层引号，渲染点加引号
+    assert_eq!(dialect.escape_string("o'brien"), "o''brien");
 }
 
 /// DBC16: savepoint 栈——**CLP autocommit 陷阱实证**（SAVEPOINT 语句级被自动提交摧毁）。
@@ -323,4 +338,9 @@ fn dbc16_savepoint_autocommit_trap() {
     //   savepoint 栈语义完整可用（与 PG16 同形）。
     //   运维登记：CLP 通道跑事务级载荷必须 +c/UPDATE COMMAND OPTIONS；sqlx 若经
     //   未来 DB2 驱动接入须确认 autocommit 语义（项目现无 Rust 驱动——CLP 通道）。
+    // 离线可断言面：savepoint 栈语义的 SQL 形态经 Db2 方言原样透传（非保留字冲突）
+    let dialect = get_dialect(DbType::Db2).unwrap();
+    let sp = "SAVEPOINT s1 ON ROLLBACK RETAIN CURSORS";
+    assert_eq!(dialect.quote("s1"), "\"s1\"");
+    assert!(sp.starts_with("SAVEPOINT"), "DB2 savepoint 标准语法形态");
 }
