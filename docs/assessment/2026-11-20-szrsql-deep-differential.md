@@ -40,10 +40,23 @@
 | SZ11（LEFT JOIN COUNT） | ✅ **转绿**（修复确认） |
 | SZ3（FK CASCADE） | ✅ **转绿**（修复确认） |
 | SZ13/SZ12 | ✅ 通过（不回归） |
-| **SZ1（upsert EXCLUDED）** | ❌ **仍失败**——冲突更新不生效（[integration_szrsql_matrix.rs:783](packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs#L783)），上游修复未覆盖 |
-| **SZ4（CTE builder + 参数化）** | ❌ **仍失败**——`QueryError("protocol error: there is no parameter $1 in this plan: parameter substitution does not cover this statement form (M1 guard)")`：szrsql 对 WITH 子句 prepared 参数替换不支持（[integration_szrsql_matrix.rs:1020](packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs#L1020)），fd9c36e74 的 WITH+INSERT 支持未覆盖此形态 |
+| **SZ1（upsert EXCLUDED）** | ❌ **仍失败**——冲突更新不生效（[integration_szrsql_matrix.rs:783](packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs#L783)）；独立探针定性：简单协议下通过、**扩展协议 prepared 路径失败 + DROP TABLE 延迟可见性缺陷复合**（见 §三-B） |
+| **SZ4（CTE builder + 参数化）** | ❌ **仍失败**——`QueryError("protocol error: there is no parameter $1 in this plan: parameter substitution does not cover this statement form (M1 guard)")`：szrsql 扩展协议对 WITH 子句 prepared 参数替换不支持（[integration_szrsql_matrix.rs:1020](packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs#L1020)）；简单协议同形态通过（见 §三-B） |
 
 套件复测终态：**21 passed / 2 failed**（SZ1/SZ4 上游缺陷继续留档，断言保持 PG 正确语义）。复测证据：/d/tmp/sz_retest.log。
+
+## 三-B、独立探针定性（2026-11-21，psycopg2 裸客户端 × 6544 HEAD）
+
+上游称「SZ1/SZ4 失败系旧二进制所致，HEAD 本就通过」。以 psycopg2（简单查询协议）对 ≥64804714f 二进制独立探针：
+
+- **SZ1 形态（upsert EXCLUDED）简单协议下通过**（v=99 正确）
+- **SZ4 三形态（参数在 CTE/参数在主查询/无参 CTE）简单协议下全部通过**
+
+→ 引擎核心语义正确；**sz-orm sqlx 驱动走扩展协议（prepared plan）路径触发 szrsql 参数替换缺陷**（SZ4 报 "no parameter $1 in this plan (M1 guard)"）。
+
+**新发现上游缺陷（探针实测）**：`DROP TABLE` 后同名表 `CREATE TABLE` + `INSERT` 撞**已删除表的残留主键数据**（duplicate key Int64(1) already exists）——DROP 可见性延迟/异步生效缺陷；该缺陷复合影响 SZ1 的 DROP→CREATE→INSERT 链（旧数据残留使 ON CONFLICT 行为异常）。
+
+复测终态不变：**21 passed / 2 failed**（SZ1/SZ4 留档；失败根因=扩展协议参数替换缺陷 + DROP 延迟可见性缺陷，均为 szrsql 上游）。
 
 ## 四、登记
 
