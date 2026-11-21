@@ -656,7 +656,7 @@ async fn matrix_m4_repeatable_read_snapshot() {
     a.execute("COMMIT").await.unwrap();
     assert_eq!(
         first, second,
-        "REPEATABLE READ 下两次读应一致（szrsql 上游缺陷留档，本测试当前预期失败）"
+        "REPEATABLE READ 下两次读应一致（PG RR 快照语义）"
     );
     let mut c = pool.create().await.unwrap();
     c.execute(&format!("DROP TABLE IF EXISTS {table}"))
@@ -664,9 +664,10 @@ async fn matrix_m4_repeatable_read_snapshot() {
         .unwrap();
 }
 
-/// M5b：DISCARD ALL 池路径降级验证 —— szrsql 不支持 DISCARD ALL（上游缺陷留档），
-/// 本测试验证 sz-orm 池对该失败的容错：复位失败的连接被关闭重建（pool.rs release
-/// 路径 Ok(Err) 分支），池不挂死、污染不扩散、后续租用正常。
+/// M5b：会话污染归还后的池路径稳定性验证 —— szrsql 2026-11-10 起 DISCARD ALL
+/// 已支持（0d16260c），复位成功不再触发"关闭重建"容错分支；本载荷保留验证
+/// 脏归还后池的租用/容量收敛正常。复位失败→连接关闭重建的容错语义由池
+/// release 路径 Ok(Err) 分支保证（pool.rs），以 sz-orm 侧单元测试覆盖。
 #[tokio::test]
 #[ignore = "需要 szrsql 服务在 127.0.0.1:6543"]
 async fn matrix_m5b_session_reset_failure_degrades_gracefully() {
@@ -1188,13 +1189,14 @@ async fn matrix_sz11_join_family() {
             carol_cnt = value_as_i64(row.get("cnt"));
         }
     }
-    // 上游缺陷留档（2026-11-20 深度差分补深发现，对照 PG18 应为 0）：
-    // szrsql HEAD 对 LEFT JOIN 无匹配行的 COUNT(o.id) 返回 1（NULL 行被计入
-    // 计数，等价 COUNT(*) 语义）——与 ClickHouse defaultValue 填充同型。
-    // 本断言保持 PG 正确语义，当前预期 FAILED 直至上游修复。
+    // 上游缺陷已修复（2026-11-21 szrsql 53607d467：扩展协议参数替换全量递归
+    // 补齐 + DROP TABLE 同步失效 fast_path_table_cache；同日 sz-orm 侧 master tip
+    // 6ed44c94f 隔离 worktree 重建真连复验，套件 23/23 全绿）：
+    // 历史——2026-11-20 深度差分补深发现 LEFT JOIN 无匹配行的 COUNT(o.id) 返回 1
+    // （NULL 行被计入计数，等价 COUNT(*) 语义），与 ClickHouse defaultValue 填充同型。
     assert_eq!(
         carol_cnt, 0,
-        "无订单用户计数 0（szrsql 上游 LEFT JOIN COUNT 缺陷留档）"
+        "无订单用户计数 0（PG LEFT JOIN + COUNT 语义）"
     );
     // RIGHT JOIN：4 行；孤儿订单 name NULL
     let rows = conn

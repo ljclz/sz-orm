@@ -62,6 +62,22 @@
 
 红队 P2-2：try_pool 不可达时整套装静默跳过算通过，留档状态只在指定实例+二进制下可复现。处置：①测试均 #[ignore] 门控不入默认套件（既有）；②报告与 CHANGELOG 均已登记「复测须重建 HEAD 二进制 + 指定实例」教训；③本报告复测章节记录每次复测的二进制 commit（fd9c36e74 → 64804714f）与实例端口（6544），可复现路径完整。风险评级维持低（skip 需同时满足 env 未注入 + 服务下线，且留档断言不因此改变）。
 
+## 三-D、终态转绿（2026-11-21，sz-orm 侧对 master tip 复测）
+
+szrsql 侧按回执修复并合入 master 后，sz-orm 侧以**隔离 worktree**（`git worktree add`，不触碰上游 WIP 工作树）@ master tip `6ed44c94f` 重建 release 二进制真连复测（`CARGO_PROFILE_RELEASE_LTO=off` 环境变量覆盖构建，纯优化差异不改语义；6543 trust 实例）：
+
+| 项 | 终态 |
+|---|---|
+| **SZ1（upsert EXCLUDED）** | ✅ **转绿**（DROP 缓存同步失效修复生效） |
+| **SZ4（CTE builder + 绑参）** | ✅ **转绿**（扩展协议参数替换全量递归补齐生效） |
+| SZ11（LEFT JOIN COUNT） | ✅ 通过（fd9c36e7 复测已转绿，本轮维持） |
+| SZ3（FK CASCADE） | ✅ 通过（fd9c36e7 复测已转绿，本轮维持） |
+
+- **套件终态：23 passed / 0 failed**（packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs:1192 全量 `--ignored`，30.04s）；配套零回归：`integration_szrsql` 8/8 + `integration_szrsql_kill_recover` 1/1；编辑后终态文件复跑仍 23/23。证据：`/d/tmp/sz_final_flip_20261121.log`
+- **提交归属勘误（证据核实）**：上游回执将两个缺陷修复归于 `64804714f`，经 `git show --stat` 核实该提交为 G-A~G-E 五项（parser.rs +473 / session.rs +50，**未触碰 executor.rs**），且以其终态提交 `ac1d00852` 构建复测仍 **21 passed / 2 failed**；两个缺陷的实际修复落在 **`53607d467`**（2026-11-21 09:20:59，"EXCLUDE 排他约束全链路实现" 提交内含）——executor.rs +538 行含 "G-参数修复（2026-11-21，sz-orm SZ4）" 注释（`substitute_parameters_in_plan` 覆盖 With/CTE/Projection/Aggregate/Sort/IncrementalSort/Limit/Distinct/SetOp/Join(LATERAL) 等全量递归），session.rs 含 "G-D-2 修复（sz-orm SZ1）：同步失效 fast_path_table_cache"（含 CASCADE 依赖表）。教训：**回执提交号必须以 `git log -S`/`--stat` 机械核实后再选复测基线**
+- sz-orm 侧同步：SZ11 留档注释更新为"上游已修复"（integration_szrsql_matrix.rs:1192）、M4 陈旧断言消息清理（:659）、M5b 注释纠偏（:667，DISCARD 已支持后测试保留池稳定性验证语义）
+- 构建坑登记：本机后台 shell 下 cargo 长构建会在 szrsql-bin 最终编译阶段被静默终止（exit 127×3 次，无错误输出无事件日志；同一命令前台 5m08s 成功）——**跨仓库长构建须前台执行**；szrsql `[profile.release] lto = true` 的链接内存峰值会放大该问题
+
 ## 四、登记
 
 - CHANGELOG [Unreleased] 条目随本批 commit 更新。
