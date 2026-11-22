@@ -78,7 +78,7 @@ impl SqlNormalizer {
     }
 
     fn extract_tables_from_stmt(stmt: &Statement, tables: &mut Vec<String>) {
-        use sqlparser::ast::SetExpr;
+        use sqlparser::ast::{FromTable, SetExpr};
 
         match stmt {
             Statement::Query(query) => {
@@ -91,11 +91,31 @@ impl SqlNormalizer {
                     }
                 }
             }
-            Statement::Insert(_) => {}
+            Statement::Insert(insert) => {
+                // INSERT 的目标表在 table_name（sqlparser 0.47），此前该臂为空导致
+                // 引号/连字符表名落入字符串兜底而提取失败（2026-11-22 修复）
+                let full_name = insert
+                    .table_name
+                    .0
+                    .iter()
+                    .map(|i| i.value.clone())
+                    .collect::<Vec<_>>()
+                    .join(".");
+                tables.push(full_name);
+            }
             Statement::Update { table, .. } => {
                 Self::extract_table_factor(&table.relation, tables);
             }
             Statement::Delete(delete) => {
+                // sqlparser 0.47：标准 DELETE 的表名在 from 子句；tables 字段仅
+                // MySQL 多表删除形态（DELETE t1, t2 FROM ...）填充。两条通道都取。
+                match &delete.from {
+                    FromTable::WithFromKeyword(twjs) | FromTable::WithoutKeyword(twjs) => {
+                        for twj in twjs {
+                            Self::extract_table_factor(&twj.relation, tables);
+                        }
+                    }
+                }
                 for table_name in &delete.tables {
                     let full_name = table_name
                         .0
@@ -1083,6 +1103,29 @@ mod tests {
             tables.iter().any(|t| t.contains("products")),
             "应包含 products 表，实际: {:?}",
             tables
+        );
+    }
+
+    #[test]
+    fn test_extract_tables_delete_quoted_hyphen() {
+        // 真实缺陷证明（2026-11-22）：标准 DELETE FROM "my-table" 的表名在 delete.from
+        // （sqlparser 0.47 的 delete.tables 仅 MySQL 多表删除形态填充，标准语法恒空），
+        // 字符串兜底遇引号停止取字符 → extract_tables 返回空 → 表级失效索引失效
+        let sql = "DELETE FROM \"my-table\" WHERE id = 1";
+        assert_eq!(
+            SqlNormalizer::extract_tables(sql),
+            vec!["my-table".to_string()],
+            "DELETE 引号/连字符表名必须从 AST from 子句提取"
+        );
+    }
+
+    #[test]
+    fn test_extract_tables_insert_quoted() {
+        // 同族缺陷：Insert 臂为空 {}，INSERT INTO "my-table" 走字符串兜底同样失效
+        let sql = "INSERT INTO \"my-table\" (id) VALUES (1)";
+        assert_eq!(
+            SqlNormalizer::extract_tables(sql),
+            vec!["my-table".to_string()]
         );
     }
 
