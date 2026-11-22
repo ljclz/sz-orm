@@ -1726,6 +1726,512 @@ mod tests {
         cache.invalidate_all();
         assert_eq!(cache.size(), 0);
     }
+
+    // ─── mvk 批（2026-11-22）：plan_cache 变异 missed 盲区修复 ─────
+    // 目标：D:/tmp/mut-plancache2 missed 清单（当轮 36 条 + 旧轮残留）。
+    // 手法参照 packages/sz-orm-sqlx/src/slow_query_guard.rs 2026-11-17 批：
+    // 精确输出断言 / 比较算子两侧边界 / 算术突变异可观察输入。
+
+    #[test]
+    fn mvk_extract_tables_select_quoted_hyphen_ident_ast_only() {
+        // 表名带双引号且含 '-'：字符串兜底扫描（extract_tables_from_str）遇 `"` 即停，
+        // 提不出该表——只有 Statement::Query match arm（AST 路径）可达，删臂即红。
+        let tables = SqlNormalizer::extract_tables("SELECT * FROM \"tbl-a\"");
+        assert_eq!(tables, ["tbl-a"], "AST 路径应提取带引号连字符表名");
+    }
+
+    #[test]
+    fn mvk_extract_tables_update_quoted_hyphen_ident_ast_only() {
+        // 删除 Statement::Update match arm 后 tables 为空 → 本断言红。
+        let tables = SqlNormalizer::extract_tables("UPDATE \"tbl-b\" SET name = 'x'");
+        assert_eq!(tables, ["tbl-b"], "UPDATE 的 AST 表提取应可达");
+    }
+
+    #[test]
+    fn mvk_entry_sql_normalized_len_counts_tables() {
+        // sql_normalized_len 第二个 `+`→`-` 突变：0+0-11 将 usize 下溢 panic → 杀灭。
+        let entry = PlanCacheEntry {
+            ast: None,
+            analysis: None,
+            created_at: Instant::now(),
+            tables: vec!["users".to_string(), "orders".to_string()],
+            ttl: None,
+        };
+        assert_eq!(entry.sql_normalized_len(), 11, "users(5) + orders(6)");
+    }
+
+    #[test]
+    fn mvk_lru_eviction_exact_size_count_and_remiss() {
+        // LruOrder64::link_tail 置 () 突变：链表永不挂链 → lru_key 恒 None →
+        // 淘汰失效（size 3 / evictions 0 / a 不 re-miss），三处均可观察。
+        let cache = PlanCache::new(2, None);
+        cache.get_or_parse("SELECT * FROM a").expect("parse");
+        cache.get_or_parse("SELECT * FROM b").expect("parse");
+        cache.get_or_parse("SELECT * FROM c").expect("parse");
+        assert_eq!(cache.size(), 2, "max_size=2 溢出后应恰好 2 条");
+        assert_eq!(cache.stats().evictions, 1, "溢出 1 条应恰好淘汰 1 次");
+        cache.get_or_parse("SELECT * FROM a").expect("parse");
+        assert_eq!(
+            cache.stats().parse_misses, 4,
+            "a/b/c 各 miss 1 次 + a 被淘汰后 re-miss 1 次"
+        );
+    }
+
+    #[test]
+    fn mvk_plan_evict_expired_due_interval_returns_count() {
+        // evict_interval=0 → should_ttl_evict 恒真；`!` 被删后走提前 return 0 → 杀灭。
+        let cache = PlanCache::new_with_evictors(
+            64,
+            Some(Duration::from_millis(20)),
+            TtlEvictConfig {
+                default_ttl: Duration::from_secs(300),
+                evict_interval: Duration::ZERO,
+            },
+            SizeLimitConfig::default(),
+        );
+        cache.get_or_parse("SELECT * FROM users").expect("parse");
+        std::thread::sleep(Duration::from_millis(60));
+        assert_eq!(cache.evict_expired(), 1, "到期应主动淘汰 1 条过期条目");
+        assert_eq!(cache.eviction_count(), 1);
+    }
+
+    #[test]
+    fn mvk_plan_evict_expired_before_interval_skips_scan() {
+        // evict_interval=100s 未到期 → 应返回 0；should_evict→true 突变会扫出
+        // 过期条目返回 1，`!` 删除突变同样返回 1 → 一条断言双杀。
+        let cache = PlanCache::new_with_evictors(
+            64,
+            Some(Duration::from_millis(20)),
+            TtlEvictConfig {
+                default_ttl: Duration::from_secs(300),
+                evict_interval: Duration::from_secs(100),
+            },
+            SizeLimitConfig::default(),
+        );
+        cache.get_or_parse("SELECT * FROM users").expect("parse");
+        std::thread::sleep(Duration::from_millis(60));
+        assert_eq!(cache.evict_expired(), 0, "未到淘汰周期不应扫描");
+    }
+
+    #[test]
+    fn mvk_invalidate_table_cross_index_cleanup_exact() {
+        // retain 中 `!` 删除突变：users 失效后 orders 索引被改成只剩 [h1, h2]（h3 丢失），
+        // 第二次 invalidate_table("orders") 返回 2 而非 1 → 杀灭。
+        let cache = PlanCache::new(100, None);
+        cache
+            .get_or_parse("SELECT * FROM users JOIN orders ON users.id = orders.uid")
+            .expect("parse");
+        cache
+            .get_or_parse("SELECT u.name FROM users u JOIN orders o ON u.id = o.uid")
+            .expect("parse");
+        cache.get_or_parse("SELECT * FROM orders").expect("parse");
+        assert_eq!(cache.invalidate_table("users"), 2);
+        assert_eq!(cache.size(), 1, "应只剩 orders 单表条目");
+        assert_eq!(
+            cache.invalidate_table("orders"),
+            1,
+            "交叉索引清理后 orders 应只剩 1 条"
+        );
+        assert_eq!(cache.size(), 0);
+    }
+
+    #[test]
+    fn mvk_adjust_capacity_expand_exact_value() {
+        // `*`→`+`：100+3/2=101；`/`→`*`：100*3*2=600→min(400)=400；精确钉死 150 双杀。
+        let mut cache = PlanCache::new(100, None);
+        let sql = "SELECT * FROM users";
+        cache.get_or_parse(sql).expect("parse");
+        for _ in 0..5 {
+            cache.get_or_parse(sql).expect("parse");
+        }
+        assert!(cache.adjust_capacity(), "命中率 5/6≈0.833>0.8 应扩容");
+        assert_eq!(cache.capacity(), 150, "100*3/2 = 150");
+    }
+
+    #[test]
+    fn mvk_adjust_capacity_shrink_exact_value() {
+        // 缩容精确值：100*2/3 = 66（min_capacity=25 不触底）。
+        let mut cache = PlanCache::new(100, None);
+        for i in 1..=10u32 {
+            cache
+                .get_or_parse(&format!("SELECT * FROM t{i}"))
+                .expect("parse");
+        }
+        assert!(cache.adjust_capacity(), "命中率 0<0.3 应缩容");
+        assert_eq!(cache.capacity(), 66, "100*2/3 = 66");
+    }
+
+    #[test]
+    fn mvk_adjust_capacity_rate_exactly_08_stays() {
+        // 4 hits/5 total = 0.8：`>`→`==` 突变会在恰 0.8 时误扩容 → 杀灭。
+        let mut cache = PlanCache::new(100, None);
+        let sql = "SELECT * FROM users";
+        for _ in 0..5 {
+            cache.get_or_parse(sql).expect("parse");
+        }
+        assert!(!cache.adjust_capacity(), "命中率恰 0.8 不应扩容");
+        assert_eq!(cache.capacity(), 100);
+    }
+
+    #[test]
+    fn mvk_adaptive_adapt_avg_exactly_085_no_change() {
+        // `<`→`<=` 突变在 avg==0.85 时误扩容（10→15）→ 杀灭；
+        // 单样本 0.85 与字面量逐位相同，比较确定性成立。
+        let mut acc = AdaptiveCacheCapacity::new(10, 1000);
+        acc.record_hit_rate(0.85);
+        assert!(!acc.adapt(), "avg 恰 0.85 不应调整");
+        assert_eq!(acc.current(), 10);
+    }
+
+    #[test]
+    fn mvk_ttl_evictor_config_getters_and_gate() {
+        // default_ttl/evict_interval → Default::default() 突变返回 0s → 杀灭；
+        // should_evict→true 突变在刚创建时误报到期 → 杀灭。
+        let evictor = TtlEvictor::new(TtlEvictConfig {
+            default_ttl: Duration::from_secs(77),
+            evict_interval: Duration::from_secs(88),
+        });
+        assert_eq!(evictor.default_ttl(), Duration::from_secs(77));
+        assert_eq!(evictor.evict_interval(), Duration::from_secs(88));
+        assert!(!evictor.should_evict(), "刚创建不应到达淘汰周期");
+    }
+
+    #[test]
+    fn mvk_size_limit_evictor_selects_min_weight_and_boundaries() {
+        // select_evict_candidate→Some(0)/Some(1) 突变：0/1 均不在权重表 → 杀灭。
+        let evictor = SizeLimitEvictor::new(SizeLimitConfig {
+            max_entries: 10,
+            max_memory_bytes: 1000,
+        });
+        let mut weights = HashMap::new();
+        weights.insert(7u64, EvictWeight::new(5, 1.0, 10_000)); // 5*10 + 1.0*100 + 10000/1024=9 → 159
+        weights.insert(9u64, EvictWeight::new(0, 0.0, 0)); // 0
+        assert_eq!(
+            evictor.select_evict_candidate(&weights),
+            Some(9),
+            "权重最低的 9 应中选"
+        );
+        assert!(!evictor.is_over_limit(10, 1000), "恰在限额上不应报超限");
+        assert!(evictor.is_over_limit(11, 0), "条目数超限");
+        assert!(evictor.is_over_limit(0, 1001), "内存超限");
+        assert_eq!(evictor.max_entries(), 10);
+        assert_eq!(evictor.max_memory_bytes(), 1000);
+    }
+
+    #[test]
+    fn mvk_evict_weight_composite_score_exact() {
+        // 精确钉死 30+50+2=82：*→/ / *→+ / /→% / /→* / +→- 全部偏离 → 杀灭。
+        let w = EvictWeight::new(3, 0.5, 2048);
+        assert_eq!(w.composite_score(), 82, "3*10 + 0.5*100 + 2048/1024");
+    }
+
+    #[test]
+    fn mvk_evict_weight_clamp_and_zero() {
+        let w0 = EvictWeight::new(0, 0.0, 0);
+        assert_eq!(w0.composite_score(), 0);
+        let wbig = EvictWeight::new(0, 1.7, 1023);
+        assert_eq!(wbig.ttl_remaining_ratio, 1.0, "1.7 应被钳到 1.0");
+        assert_eq!(wbig.composite_score(), 100, "1.0*100 + 1023/1024=0");
+        let wneg = EvictWeight::new(0, -0.3, 0);
+        assert_eq!(wneg.ttl_remaining_ratio, 0.0, "负值应被钳到 0.0");
+        assert_eq!(wneg.composite_score(), 0);
+    }
+
+    #[test]
+    fn mvk_multi_strategy_evict_ttl_expired_first() {
+        // evict→vec![] 突变：TTL 过期优先路径应返回 [11] → 杀灭。
+        let evictor = MultiStrategyEvictor::new(
+            TtlEvictConfig {
+                default_ttl: Duration::from_secs(300),
+                evict_interval: Duration::from_secs(60),
+            },
+            SizeLimitConfig::default(),
+        );
+        let mut entries = HashMap::new();
+        entries.insert(
+            11u64,
+            PlanCacheEntry {
+                ast: None,
+                analysis: None,
+                created_at: Instant::now(),
+                tables: vec![],
+                ttl: Some(Duration::from_nanos(1)),
+            },
+        );
+        std::thread::sleep(Duration::from_millis(5));
+        assert_eq!(evictor.evict(&entries, 1, 100), [11u64], "TTL 过期条目应优先淘汰");
+    }
+
+    #[test]
+    fn mvk_multi_strategy_evict_empty_cache_no_lfu_candidate() {
+        // `entry_count > 0` 的 `>`→`>=` 突变：空缓存也进 LFU 候选返回 [42] → 杀灭。
+        let evictor = MultiStrategyEvictor::new(TtlEvictConfig::default(), SizeLimitConfig::default());
+        evictor.access("42");
+        let empty: HashMap<u64, PlanCacheEntry> = HashMap::new();
+        let evicted = evictor.evict(&empty, 0, 0);
+        assert!(evicted.is_empty(), "entry_count=0 不应产生 LFU 候选");
+    }
+
+    #[test]
+    fn mvk_analyzer_no_issue_at_or_above_half() {
+        let a = HitRateAnalyzer::new();
+        assert_eq!(
+            a.analyze(0.5, 1000, 10, 100),
+            HitRateIssue::NoIssue,
+            "命中率恰 0.5 应无问题"
+        );
+        assert_eq!(a.analyze(0.9, 0, 10, 1), HitRateIssue::NoIssue);
+    }
+
+    #[test]
+    fn mvk_analyzer_sql_not_normalized_positive() {
+        let a = HitRateAnalyzer::new();
+        assert_eq!(
+            a.analyze(0.2, 0, 5, 11),
+            HitRateIssue::SqlNotNormalized,
+            "11 > 5*2 应判 SQL 未归一化"
+        );
+    }
+
+    #[test]
+    fn mvk_analyzer_unique_exactly_double_size_falls_through() {
+        // unique == cache_size*2 边界：`>`→`>=` 突变误判 SqlNotNormalized → 杀灭。
+        let a = HitRateAnalyzer::new();
+        assert_eq!(
+            a.analyze(0.2, 0, 5, 10),
+            HitRateIssue::CapacityInsufficient,
+            "10 > 10 不成立，应落容量不足"
+        );
+    }
+
+    #[test]
+    fn mvk_analyzer_unique_below_double_size_falls_through() {
+        // `>`→`<` 突变在 unique < 2*size 时误判 SqlNotNormalized → 杀灭。
+        let a = HitRateAnalyzer::new();
+        assert_eq!(a.analyze(0.2, 0, 5, 4), HitRateIssue::CapacityInsufficient);
+    }
+
+    #[test]
+    fn mvk_analyzer_unique_between_bounds_falls_through() {
+        // `*`→`+` 突变把阈值改成 size+2=12：13>12 会误判 SqlNotNormalized → 杀灭。
+        let a = HitRateAnalyzer::new();
+        assert_eq!(
+            a.analyze(0.2, 0, 10, 13),
+            HitRateIssue::CapacityInsufficient,
+            "13 <= 20 应落容量不足"
+        );
+    }
+
+    #[test]
+    fn mvk_analyzer_eviction_at_100_boundary_not_aggressive() {
+        // eviction==100 边界：`>`→`==` 与 `>`→`>=` 均在 100 误判，`&&`→`||` 亦被触发 → 三杀。
+        let a = HitRateAnalyzer::new();
+        assert_eq!(
+            a.analyze(0.2, 100, 50, 1),
+            HitRateIssue::CapacityInsufficient
+        );
+    }
+
+    #[test]
+    fn mvk_analyzer_eviction_below_100_not_aggressive() {
+        // 第一个 `>` 的 `<` 突变：50<100 && 50>10 会误判 EvictionTooAggressive → 杀灭。
+        let a = HitRateAnalyzer::new();
+        assert_eq!(a.analyze(0.2, 50, 10, 1), HitRateIssue::CapacityInsufficient);
+    }
+
+    #[test]
+    fn mvk_analyzer_eviction_within_cache_size_not_aggressive() {
+        // `&&`→`||` 独立杀灭：200>100 为真但 200<=500，误用 || 会误判 → 杀灭。
+        let a = HitRateAnalyzer::new();
+        assert_eq!(
+            a.analyze(0.2, 200, 500, 1),
+            HitRateIssue::CapacityInsufficient
+        );
+    }
+
+    #[test]
+    fn mvk_analyzer_eviction_equal_cache_size_not_aggressive() {
+        // 第二个 `>`（eviction > cache_size）的 `==`/`>=` 突变在 150==150 误判 → 杀灭。
+        let a = HitRateAnalyzer::new();
+        assert_eq!(
+            a.analyze(0.2, 150, 150, 1),
+            HitRateIssue::CapacityInsufficient
+        );
+    }
+
+    #[test]
+    fn mvk_analyzer_eviction_below_cache_size_not_aggressive() {
+        // 第二个 `>` 的 `<` 突变在 150<500 误判 EvictionTooAggressive → 杀灭。
+        let a = HitRateAnalyzer::new();
+        assert_eq!(
+            a.analyze(0.2, 150, 500, 1),
+            HitRateIssue::CapacityInsufficient
+        );
+    }
+
+    #[test]
+    fn mvk_analyzer_eviction_aggressive_positive() {
+        let a = HitRateAnalyzer::new();
+        assert_eq!(
+            a.analyze(0.2, 200, 100, 1),
+            HitRateIssue::EvictionTooAggressive,
+            "200>100 且 200>100 应判淘汰过激"
+        );
+        assert_eq!(
+            a.analyze(0.2, 0, 100, 50),
+            HitRateIssue::CapacityInsufficient,
+            "无淘汰应判容量不足"
+        );
+    }
+
+    #[test]
+    fn mvk_tuner_maps_issues_to_actions() {
+        // tune→None 突变：四个分支逐一钉死 → 杀灭。
+        let t = HitRateTuner::new();
+        assert_eq!(
+            t.tune(&HitRateIssue::CapacityInsufficient, 64),
+            Some(TuningAction::ExpandCapacity { from: 64, to: 128 })
+        );
+        assert_eq!(
+            t.tune(&HitRateIssue::EvictionTooAggressive, 64),
+            Some(TuningAction::AdjustStrategy {
+                from: "LFU".to_string(),
+                to: "LRU".to_string()
+            })
+        );
+        assert_eq!(
+            t.tune(&HitRateIssue::SqlNotNormalized, 64),
+            Some(TuningAction::OptimizeNormalization)
+        );
+        assert_eq!(t.tune(&HitRateIssue::NoIssue, 64), None);
+    }
+
+    #[test]
+    fn mvk_monitor_check_and_tune_expands_after_cold_start() {
+        // check_and_tune→None 与 end_cold_start→() 突变：均返回 None → 双杀。
+        let monitor = HitRateMonitor::new(HitRateTuningConfig::default());
+        monitor.record_hit_rate(0.2);
+        monitor.end_cold_start();
+        assert_eq!(
+            monitor.check_and_tune(0, 100, 10),
+            Some(TuningAction::ExpandCapacity { from: 100, to: 200 })
+        );
+    }
+
+    #[test]
+    fn mvk_monitor_no_tune_when_rate_meets_threshold() {
+        let monitor = HitRateMonitor::new(HitRateTuningConfig::default());
+        monitor.record_hit_rate(0.9);
+        monitor.end_cold_start();
+        assert_eq!(
+            monitor.check_and_tune(5000, 10, 1),
+            None,
+            "0.9 >= 0.5 不应调优"
+        );
+    }
+
+    #[test]
+    fn mvk_monitor_threshold_boundary_exact_no_tune() {
+        // `>=`→`<` 突变：avg 恰等于阈值 0.3 时误进入分析链返回 Some → 杀灭。
+        let monitor = HitRateMonitor::new(HitRateTuningConfig {
+            low_hit_threshold: 0.3,
+            monitor_window: Duration::from_secs(60),
+            cold_start_exempt_duration: Duration::from_secs(300),
+        });
+        monitor.record_hit_rate(0.3);
+        monitor.end_cold_start();
+        assert_eq!(
+            monitor.check_and_tune(0, 100, 10),
+            None,
+            "命中率恰等于阈值不应调优"
+        );
+    }
+
+    #[test]
+    fn mvk_monitor_cold_start_gate_and_release() {
+        // is_cold_start→false 突变：新建监控器应处于冷启动；
+        // is_cold_start→true 与 end_cold_start→() 突变：强制结束后应脱离冷启动 → 三杀。
+        let monitor = HitRateMonitor::new(HitRateTuningConfig {
+            low_hit_threshold: 0.5,
+            monitor_window: Duration::from_secs(60),
+            cold_start_exempt_duration: Duration::from_secs(1000),
+        });
+        monitor.record_hit_rate(0.1);
+        assert!(monitor.is_cold_start(), "豁免期内应处于冷启动");
+        assert_eq!(monitor.check_and_tune(0, 100, 10), None, "冷启动期内不调优");
+        monitor.end_cold_start();
+        assert!(!monitor.is_cold_start(), "强制结束后应脱离冷启动");
+        assert!(
+            monitor.check_and_tune(0, 100, 10).is_some(),
+            "脱离冷启动后低命中率应触发调优"
+        );
+    }
+
+    #[test]
+    fn mvk_monitor_zero_window_keeps_latest_sample() {
+        // monitor_window=0：cutoff == now（同一变量值），刚写入样本恰在保留边界；
+        // `<`→`<=` 突变会把自己也弹出（历史恒空）→ 杀灭；history_len→0 突变同被杀。
+        let monitor = HitRateMonitor::new(HitRateTuningConfig {
+            low_hit_threshold: 0.5,
+            monitor_window: Duration::ZERO,
+            cold_start_exempt_duration: Duration::from_secs(300),
+        });
+        monitor.record_hit_rate(0.4);
+        assert_eq!(monitor.history_len(), 1, "窗口 0 时新样本自身应保留");
+        for _ in 0..5 {
+            monitor.record_hit_rate(0.4);
+        }
+        assert!(
+            monitor.history_len() >= 1,
+            "窗口 0 时至少应保留最新样本"
+        );
+        assert!(
+            (monitor.current_hit_rate() - 0.4).abs() < 1e-9,
+            "窗口 0 下历史均值应恒为最新样本值"
+        );
+    }
+
+    #[test]
+    fn mvk_monitor_history_len_counts_samples() {
+        let monitor = HitRateMonitor::new(HitRateTuningConfig::default());
+        monitor.record_hit_rate(0.3);
+        monitor.record_hit_rate(0.5);
+        monitor.record_hit_rate(0.7);
+        assert_eq!(monitor.history_len(), 3, "窗口内样本应全数保留");
+        assert!((monitor.current_hit_rate() - 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn mvk_monitor_cold_start_expires_naturally() {
+        // 行为面：2ms 豁免期应自然到期（自旋等待过渡，5s 死线兜底防挂死）。
+        let monitor = HitRateMonitor::new(HitRateTuningConfig {
+            low_hit_threshold: 0.5,
+            monitor_window: Duration::from_secs(60),
+            cold_start_exempt_duration: Duration::from_millis(2),
+        });
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while monitor.is_cold_start() {
+            assert!(Instant::now() < deadline, "冷启动豁免期应按时结束");
+        }
+        assert!(!monitor.is_cold_start());
+        monitor.record_hit_rate(0.1);
+        assert!(
+            monitor.check_and_tune(0, 100, 10).is_some(),
+            "冷启动结束后低命中率应触发调优"
+        );
+    }
+
+    #[test]
+    fn mvk_hot_sql_history_add_appends() {
+        // add→() 突变：列表不增长 → 杀灭。
+        let mut h = HotSqlHistory::new();
+        assert!(h.is_empty());
+        h.add("SELECT * FROM users", 5);
+        h.add("SELECT * FROM orders", 3);
+        assert_eq!(h.len(), 2);
+        assert_eq!(h.hot_sqls, ["SELECT * FROM users", "SELECT * FROM orders"]);
+        assert_eq!(h.access_freqs, [5u64, 3]);
+    }
 }
 /// LRU-K 替换器：基于最近 K 次访问时间戳淘汰最久未访问的键
 #[derive(Debug, Clone)]
