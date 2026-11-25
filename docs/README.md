@@ -44,9 +44,9 @@
 
 | 文档 | 说明 |
 |------|------|
-| [migration/diesel_to_sz_orm.md](migration/diesel_to_sz_orm.md) | Diesel → SZ-ORM（概念映射 + API 对照 + 示例 + 陷阱） |
-| [migration/seaorm_to_sz_orm.md](migration/seaorm_to_sz_orm.md) | SeaORM → SZ-ORM |
-| [migration/sqlx_to_sz_orm.md](migration/sqlx_to_sz_orm.md) | SQLx → SZ-ORM |
+| [migration-guide-diesel.md](migration-guide-diesel.md) | Diesel → SZ-ORM（概念映射 + API 对照 + 示例 + 陷阱） |
+| [migration-guide-seaorm.md](migration-guide-seaorm.md) | SeaORM → SZ-ORM |
+| [migration-guide-sqlx.md](migration-guide-sqlx.md) | SQLx → SZ-ORM |
 
 ### 5. 架构决策记录（ADR）
 
@@ -79,9 +79,9 @@
 | [query_builder_selection_guide.md](query_builder_selection_guide.md) | QueryBuilder 选择指南（typed DSL vs &str API） |
 | [result_map_macro_evaluation.md](result_map_macro_evaluation.md) | result_map 宏生成评估 |
 | [v3.3.0-upgrade-guide.md](v3.3.0-upgrade-guide.md) | v3.3.0 升级指南 |
-| [migration/diesel_to_sz_orm.md](migration/diesel_to_sz_orm.md) | Diesel → SZ-ORM 迁移指南 |
-| [migration/seaorm_to_sz_orm.md](migration/seaorm_to_sz_orm.md) | SeaORM → SZ-ORM 迁移指南 |
-| [migration/sqlx_to_sz_orm.md](migration/sqlx_to_sz_orm.md) | SQLx → SZ-ORM 迁移指南 |
+| [migration-guide-diesel.md](migration-guide-diesel.md) | Diesel → SZ-ORM 迁移指南 |
+| [migration-guide-seaorm.md](migration-guide-seaorm.md) | SeaORM → SZ-ORM 迁移指南 |
+| [migration-guide-sqlx.md](migration-guide-sqlx.md) | SQLx → SZ-ORM 迁移指南 |
 
 ## 版本历程
 
