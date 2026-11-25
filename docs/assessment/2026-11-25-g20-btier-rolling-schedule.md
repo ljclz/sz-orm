@@ -1,0 +1,64 @@
+# G20 变异覆盖 B 层滚动排期（2026-11-25）
+
+> 依据 AGENTS.md 门禁 20 三口径（2026-11-16 重定义）：A=发布 diff 变异（主门禁，分钟级）；
+> B=模块滚动全量（数小时/批）；C=全包全量（仅 sqlx 可行，43.9% 基线）。
+> 本文档是 B 层滚动排期与执行记录，属排期文档而非评测报告；杀率数据均来自实测输出。
+
+## 一、已完成基线（历史实测）
+
+| 对象 | 杀率 | 日期 | 备注 |
+|------|------|------|------|
+| sqlx 全包全量（C 层） | 43.9%（887 变异体，94min） | 2026-11-16 | runner 实测；core 11725 变异体禁用单次全量 |
+| plan_cache.rs（B 层首批） | 78.8%（160/372 viable） | 2026-11-16~18 | 达标（≥70%）；初期 91.7% 系局部值，随 MultiStrategyEvictor missed 回落 |
+| slow_query_guard | 94.4%（59C+8T/71） | 2026-11-16 | 盲区修复批针对性单测后 |
+| 2026-11-25 本会话前 | dialect / query / pool | — | 门禁 20 `--modules dialect,query,pool` 滚动队列在册，本轮未重跑 |
+
+## 二、待滚动大模块排期（dialect/query/pool 之外，按行数与风险排序）
+
+| 批次 | 模块 | 行数 | 优先理由 | 状态 |
+|------|------|------|----------|------|
+| B2 | l2_cache.rs | 4058 | 缓存核心，击穿/穿透/失效路径多 | 待跑 |
+| B3 | typed_ast.rs | 3709 | SQL 生成正确性核心（Concat 等历史缺陷区） | 待跑 |
+| B4 | result_map.rs | 2759 | 结果集映射，数据正确性面 | 待跑 |
+| B5 | migration.rs | 2646 | DDL/迁移，schema 破坏风险 | 待跑 |
+| B6 | tenant_quota_rls.rs | 2398 | 租户隔离/配额，安全面 | 待跑 |
+| B7 | model.rs | 2395 | 模型层公共路径 | 待跑 |
+| B8 | repository.rs | 2361 | 仓储层公共路径 | 待跑 |
+| B9 | transaction.rs | 2154 | 事务语义（隔离/回滚/savepoint） | 待跑 |
+| B10 | hooks.rs + entity_graph.rs | 2075+2072 | 钩子链与实体图 | 待跑 |
+| B11 | value.rs + pool_elastic.rs | 1846+1802 | 值通道与弹性池 | 待跑 |
+| B12 | hydration_plugin.rs + accessors.rs | 1950+2089 | 水合插件与访问器 | 待跑 |
+
+执行节奏：每批一个模块；`--jobs 2`（Windows tmp 竞态教训，-j8 必死）；独立
+`CARGO_TARGET_DIR`（如 `D:/cargo-target-mut-b2`，与并行会话隔离，link.exe 1104 互杀教训）；
+ Pass 线沿用 A 层主门禁 **≥70%**（低于即补针对性测试后复跑）。
+
+## 三、本轮实际执行记录（试点：retry.rs，214 行）
+
+- 命令：`cargo mutants --file packages/sz-orm-core/src/retry.rs --jobs 2 --no-shuffle -v`，
+  `CARGO_TARGET_DIR=D:/cargo-target-mut-bt0`，cargo-mutants 27.1.0，隔离 detached worktree。
+- 首次尝试直接在主工作区运行失败：cargo-mutants 拷贝工作区到 tmp 时撞上
+  `.mimosa/hook-state` 扫描器会话状态文件的并发删除（os error 2）——**教训：变异跑须在
+  干净 worktree 进行，避开并行扫描器/压测进程的动态文件**。
+- 结果（18 变异体，总耗时 2h）：**10 caught / 5 missed / 3 unviable，
+  viable 杀率 10/15 = 66.7%**，未达 70% Pass 线。
+- 单变异体成本实测：build 131~426s + test 34~761s（每变异体跑全量 3333 项 lib 套件，
+  慢臂均为含 sleep/时序的池/重试用例）——**印证 B 层大模块（千行级、百余变异体）
+  单批需数小时专窗，且须避开宿主高负载时段**。
+- missed 5 项定位（均在 `RetryPolicy::delay` 抖动臂与 `rand_simple`）：
+  `0.5+rand→0.5*rand`、`乘→加`、`rand_simple→0.0`、`rand_simple→-1.0`、`/→%`。
+  已按变异形态定向补测 `test_retry_policy_delay_jitter_bounds_and_spread`
+  （[packages/sz-orm-core/src/retry.rs:131](../../packages/sz-orm-core/src/retry.rs#L131)：
+  200 样本逐条断言 [500,1500) 界 + min<1000 + 散布>0，逐条对应杀灭上述 5 形态），
+  retry 模块 21/21 通过；**变异复跑验证留待 B2 批窗口**（单轮 2h，本会话不重跑）。
+- 试点结论：流程跑通（含失败重启），小模块全文件轮约 2h；B2 起按 §二 排期执行，
+  每批一个模块、`--jobs 2`、独立 target、干净 worktree、Pass 线 70%。
+
+## 四、坑位纪律（历史教训固化）
+
+1. cargo-mutants Windows tmp 竞态：必须 `--jobs 2`。
+2. 独立 `CARGO_TARGET_DIR`：并行变异跑共享 target 会 link.exe 1104 互杀。
+3. feature 门控模块须 `-- --features <feat>` 透传，否则全 missed 假象。
+4. 增量缓存假 MISSED：touch 重编译 + 手动应用突变实证可杀后再计杀率。
+5. 中断后必须 `grep -rln "changed by cargo-mutants"` 检查残留并 `git checkout` 恢复。
+6. 跨包核心逻辑需 `--test-package` 消除变异盲区（如 pool 回归测试在 sz-orm-sqlx）。

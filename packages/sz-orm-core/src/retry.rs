@@ -126,6 +126,39 @@ mod tests {
         assert_eq!(d, Duration::from_millis(50));
     }
 
+    #[test]
+    fn test_retry_policy_delay_jitter_bounds_and_spread() {
+        // 抖动语义钉死：jitter=true 时 delay ∈ [0.5d, 1.5d) 且样本有散布。
+        // initial=1000ms、retry=0 → d=1000ms。定向杀灭变异体：
+        // 0.5+rand→0.5*rand（全 <500）、乘→加（全 ≥1000）、rand_simple→0.0（无散布）、
+        // rand_simple→-1.0（越下界）、/→%（越上界）。
+        let p = RetryPolicy {
+            initial_delay: Duration::from_millis(1000),
+            max_delay: Duration::from_secs(10),
+            jitter: true,
+            ..Default::default()
+        };
+        let mut min = u64::MAX;
+        let mut max = 0u64;
+        for _ in 0..200 {
+            let ms = p.delay(0).as_millis() as u64;
+            assert!(
+                (500..1500).contains(&ms),
+                "jitter 延迟应落在 [500, 1500) ms，实测 {ms}ms"
+            );
+            min = min.min(ms);
+            max = max.max(ms);
+        }
+        assert!(
+            min < 1000,
+            "应有样本低于基准 1000ms（下抖动生效），实测 min={min}ms"
+        );
+        assert!(
+            max > min,
+            "样本应有散布（rand_simple 非常量），min={min}ms max={max}ms"
+        );
+    }
+
     #[tokio::test]
     async fn test_retry_succeeds_first_attempt() {
         let policy = RetryPolicy::default();
