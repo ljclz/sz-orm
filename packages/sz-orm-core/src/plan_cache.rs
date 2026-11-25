@@ -1815,7 +1815,8 @@ mod tests {
         assert_eq!(cache.stats().evictions, 1, "溢出 1 条应恰好淘汰 1 次");
         cache.get_or_parse("SELECT * FROM a").expect("parse");
         assert_eq!(
-            cache.stats().parse_misses, 4,
+            cache.stats().parse_misses,
+            4,
             "a/b/c 各 miss 1 次 + a 被淘汰后 re-miss 1 次"
         );
     }
@@ -2002,13 +2003,18 @@ mod tests {
             },
         );
         std::thread::sleep(Duration::from_millis(5));
-        assert_eq!(evictor.evict(&entries, 1, 100), [11u64], "TTL 过期条目应优先淘汰");
+        assert_eq!(
+            evictor.evict(&entries, 1, 100),
+            [11u64],
+            "TTL 过期条目应优先淘汰"
+        );
     }
 
     #[test]
     fn mvk_multi_strategy_evict_empty_cache_no_lfu_candidate() {
         // `entry_count > 0` 的 `>`→`>=` 突变：空缓存也进 LFU 候选返回 [42] → 杀灭。
-        let evictor = MultiStrategyEvictor::new(TtlEvictConfig::default(), SizeLimitConfig::default());
+        let evictor =
+            MultiStrategyEvictor::new(TtlEvictConfig::default(), SizeLimitConfig::default());
         evictor.access("42");
         let empty: HashMap<u64, PlanCacheEntry> = HashMap::new();
         let evicted = evictor.evict(&empty, 0, 0);
@@ -2079,7 +2085,10 @@ mod tests {
     fn mvk_analyzer_eviction_below_100_not_aggressive() {
         // 第一个 `>` 的 `<` 突变：50<100 && 50>10 会误判 EvictionTooAggressive → 杀灭。
         let a = HitRateAnalyzer::new();
-        assert_eq!(a.analyze(0.2, 50, 10, 1), HitRateIssue::CapacityInsufficient);
+        assert_eq!(
+            a.analyze(0.2, 50, 10, 1),
+            HitRateIssue::CapacityInsufficient
+        );
     }
 
     #[test]
@@ -2224,10 +2233,7 @@ mod tests {
         for _ in 0..5 {
             monitor.record_hit_rate(0.4);
         }
-        assert!(
-            monitor.history_len() >= 1,
-            "窗口 0 时至少应保留最新样本"
-        );
+        assert!(monitor.history_len() >= 1, "窗口 0 时至少应保留最新样本");
         assert!(
             (monitor.current_hit_rate() - 0.4).abs() < 1e-9,
             "窗口 0 下历史均值应恒为最新样本值"
