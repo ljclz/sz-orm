@@ -133,6 +133,18 @@ rules:
       - "docs/sz-orm-engineering-practices.md"
     doc_anchor: "依赖"
 
+  - id: 11
+    name: knowledge-map
+    description: workspace 成员/内部依赖/DbType 方言/ADR 变更 → 知识图谱必须重新生成（JSON 新鲜度由 G12 兜底，本规则提醒同步人读版）
+    code_patterns:
+      - "Cargo.toml"
+      - "packages/*/Cargo.toml"
+      - "packages/sz-orm-core/src/db_type.rs"
+      - "docs/adr/*.md"
+    affected_docs:
+      - "docs/knowledge-map.md"
+    doc_anchor: "知识图谱"
+
 # 全局配置
 config:
   # 跳过标记（在受影响文档任意行出现即跳过该文档检查）

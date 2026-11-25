@@ -207,6 +207,27 @@ def main():
             if not check_field(name, actual, doc_value, filepath, False):
                 all_ok = False
 
+    # 知识图谱新鲜度检查（2026-11-25 文档治理）：
+    # docs/knowledge-map.json 是生成物（数据源：Cargo members/内部依赖、DbType 方言、
+    # AGENTS 门禁表、docs/adr）。任一数据源变化而未重新生成即红牌，防止知识图谱腐烂。
+    km_path = ROOT / "docs" / "knowledge-map.json"
+    gen_path = ROOT / "scripts" / "generate-knowledge-map-json.py"
+    if km_path.exists() and gen_path.exists():
+        import subprocess
+        proc = subprocess.run(
+            [sys.executable, str(gen_path), "--check"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(ROOT),
+        )
+        if proc.returncode != 0:
+            all_ok = False
+            print(f"\n  {RED}[FAIL]{RESET} 知识图谱过期：docs/knowledge-map.json 与仓库实况不一致")
+            for line in proc.stdout.splitlines():
+                print(f"    {line}")
+            print(f"    修复: 运行 'python scripts/generate-knowledge-map-json.py' 重新生成")
+        else:
+            print(f"  {GREEN}[OK]{RESET} 知识图谱新鲜度：docs/knowledge-map.json 与仓库实况一致")
+
     # ---- 汇总 ----
     print(f"\n{'=' * 50}")
     if all_ok:
