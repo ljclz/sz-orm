@@ -1,6 +1,7 @@
 # sz-orm 知识图谱（Knowledge Map）
 
 > **用途**：任何 AI 或新成员读完本文档，即可对 sz-orm 建立最深入、真实、全盘的认知，并知道"下一步读什么、跑什么、改什么、验什么"。
+> **机器可读版**：[docs/knowledge-map.json](knowledge-map.json)（节点/边数组，由 `scripts/generate-knowledge-map-json.py` 从 Cargo.toml/db_type.rs/AGENTS.md/adr 目录自动生成，版本变更后重新生成即可）。
 > **维护规则**：本图随版本演进更新（当前同步至 workspace **10.13.5**）；数字一律以门禁实测为准，禁止手写。生成于 2026-11-25，依据：全量文档盘点（1501 份 md 引用图）、13 站深度差分、37 道门禁实测、多轮角色化评测。
 
 ---

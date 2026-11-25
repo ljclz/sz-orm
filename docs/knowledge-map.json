@@ -1,0 +1,2198 @@
+{
+ "schema": "sz-orm.knowledge-map/1.0",
+ "generated_for_version": "10.13.5",
+ "node_count": 184,
+ "edge_count": 212,
+ "node_types": [
+  "adr",
+  "crate",
+  "deep_differential",
+  "dialect",
+  "doc",
+  "gate",
+  "project",
+  "tool"
+ ],
+ "edge_types": [
+  "checks",
+  "contains",
+  "decides",
+  "documents",
+  "implemented_in",
+  "supports",
+  "verifies",
+  "verifies_or_builds"
+ ],
+ "nodes": [
+  {
+   "id": "project:sz-orm",
+   "type": "project",
+   "label": "sz-orm（鲜视达 ORM）",
+   "version": "10.13.5",
+   "workspace_members": 72,
+   "description": "纯 Rust 异步 ORM 工作空间；ThinkORM 风格链式 API；37 道门禁 + 六环评测闭环"
+  },
+  {
+   "id": "crate:packages/sz-orm-core",
+   "type": "crate",
+   "label": "packages/sz-orm-core",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-ai",
+   "type": "crate",
+   "label": "packages/sz-orm-ai",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-mig",
+   "type": "crate",
+   "label": "packages/sz-orm-mig",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-back",
+   "type": "crate",
+   "label": "packages/sz-orm-back",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-websocket",
+   "type": "crate",
+   "label": "packages/sz-orm-websocket",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-mqtt",
+   "type": "crate",
+   "label": "packages/sz-orm-mqtt",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-storage",
+   "type": "crate",
+   "label": "packages/sz-orm-storage",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-queue",
+   "type": "crate",
+   "label": "packages/sz-orm-queue",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-auth",
+   "type": "crate",
+   "label": "packages/sz-orm-auth",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-scheduler",
+   "type": "crate",
+   "label": "packages/sz-orm-scheduler",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-tracing",
+   "type": "crate",
+   "label": "packages/sz-orm-tracing",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-es",
+   "type": "crate",
+   "label": "packages/sz-orm-es",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-limit",
+   "type": "crate",
+   "label": "packages/sz-orm-limit",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-crypto",
+   "type": "crate",
+   "label": "packages/sz-orm-crypto",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-grpc",
+   "type": "crate",
+   "label": "packages/sz-orm-grpc",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-graphql",
+   "type": "crate",
+   "label": "packages/sz-orm-graphql",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-dtx",
+   "type": "crate",
+   "label": "packages/sz-orm-dtx",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-rw",
+   "type": "crate",
+   "label": "packages/sz-orm-rw",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-sharding",
+   "type": "crate",
+   "label": "packages/sz-orm-sharding",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-logger",
+   "type": "crate",
+   "label": "packages/sz-orm-logger",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-swagger",
+   "type": "crate",
+   "label": "packages/sz-orm-swagger",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-masking",
+   "type": "crate",
+   "label": "packages/sz-orm-masking",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-config",
+   "type": "crate",
+   "label": "packages/sz-orm-config",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-health",
+   "type": "crate",
+   "label": "packages/sz-orm-health",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-audit",
+   "type": "crate",
+   "label": "packages/sz-orm-audit",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-batch",
+   "type": "crate",
+   "label": "packages/sz-orm-batch",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-wasm",
+   "type": "crate",
+   "label": "packages/sz-orm-wasm",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-lc",
+   "type": "crate",
+   "label": "packages/sz-orm-lc",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-sqlx",
+   "type": "crate",
+   "label": "packages/sz-orm-sqlx",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-sql-validator",
+   "type": "crate",
+   "label": "packages/sz-orm-sql-validator",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-macros",
+   "type": "crate",
+   "label": "packages/sz-orm-macros",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-query-builder",
+   "type": "crate",
+   "label": "packages/sz-orm-query-builder",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-observability",
+   "type": "crate",
+   "label": "packages/sz-orm-observability",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-postgis",
+   "type": "crate",
+   "label": "packages/sz-orm-postgis",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-timeseries",
+   "type": "crate",
+   "label": "packages/sz-orm-timeseries",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-search",
+   "type": "crate",
+   "label": "packages/sz-orm-search",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-vector",
+   "type": "crate",
+   "label": "packages/sz-orm-vector",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-oracle",
+   "type": "crate",
+   "label": "packages/sz-orm-oracle",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-mssql",
+   "type": "crate",
+   "label": "packages/sz-orm-mssql",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-axum",
+   "type": "crate",
+   "label": "packages/sz-orm-axum",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-actix",
+   "type": "crate",
+   "label": "packages/sz-orm-actix",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-python",
+   "type": "crate",
+   "label": "packages/sz-orm-python",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-js",
+   "type": "crate",
+   "label": "packages/sz-orm-js",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-graph",
+   "type": "crate",
+   "label": "packages/sz-orm-graph",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-explain",
+   "type": "crate",
+   "label": "packages/sz-orm-explain",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-flamegraph",
+   "type": "crate",
+   "label": "packages/sz-orm-flamegraph",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-adaptive",
+   "type": "crate",
+   "label": "packages/sz-orm-adaptive",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-fusion",
+   "type": "crate",
+   "label": "packages/sz-orm-fusion",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-n1-lint",
+   "type": "crate",
+   "label": "packages/sz-orm-n1-lint",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-cabi",
+   "type": "crate",
+   "label": "packages/sz-orm-cabi",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-go",
+   "type": "crate",
+   "label": "packages/sz-orm-go",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-java",
+   "type": "crate",
+   "label": "packages/sz-orm-java",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-cpp",
+   "type": "crate",
+   "label": "packages/sz-orm-cpp",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-designer",
+   "type": "crate",
+   "label": "packages/sz-orm-designer",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-advisor",
+   "type": "crate",
+   "label": "packages/sz-orm-advisor",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-diagnosis",
+   "type": "crate",
+   "label": "packages/sz-orm-diagnosis",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-parallel",
+   "type": "crate",
+   "label": "packages/sz-orm-parallel",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-stream",
+   "type": "crate",
+   "label": "packages/sz-orm-stream",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-anomaly",
+   "type": "crate",
+   "label": "packages/sz-orm-anomaly",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-ai-designer",
+   "type": "crate",
+   "label": "packages/sz-orm-ai-designer",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-ai-migration",
+   "type": "crate",
+   "label": "packages/sz-orm-ai-migration",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-studio",
+   "type": "crate",
+   "label": "packages/sz-orm-studio",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-lsp",
+   "type": "crate",
+   "label": "packages/sz-orm-lsp",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-agent",
+   "type": "crate",
+   "label": "packages/sz-orm-agent",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-governance",
+   "type": "crate",
+   "label": "packages/sz-orm-governance",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-nl-query",
+   "type": "crate",
+   "label": "packages/sz-orm-nl-query",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-model-ops",
+   "type": "crate",
+   "label": "packages/sz-orm-model-ops",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-multimodal",
+   "type": "crate",
+   "label": "packages/sz-orm-multimodal",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-mcp",
+   "type": "crate",
+   "label": "packages/sz-orm-mcp",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:packages/sz-orm-bench",
+   "type": "crate",
+   "label": "packages/sz-orm-bench",
+   "kind": "lib"
+  },
+  {
+   "id": "crate:cli",
+   "type": "crate",
+   "label": "cli",
+   "kind": "entry"
+  },
+  {
+   "id": "crate:examples",
+   "type": "crate",
+   "label": "examples",
+   "kind": "entry"
+  },
+  {
+   "id": "dialect:MySQL",
+   "type": "dialect",
+   "label": "MySQL",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:PostgreSQL",
+   "type": "dialect",
+   "label": "PostgreSQL",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:Sqlite",
+   "type": "dialect",
+   "label": "SQLite",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:Redis",
+   "type": "dialect",
+   "label": "Redis",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:MongoDB",
+   "type": "dialect",
+   "label": "MongoDB",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:ClickHouse",
+   "type": "dialect",
+   "label": "ClickHouse",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:Oracle",
+   "type": "dialect",
+   "label": "Oracle",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:OceanBase",
+   "type": "dialect",
+   "label": "OceanBase",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:SqlServer",
+   "type": "dialect",
+   "label": "SQL Server",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:VectorDb",
+   "type": "dialect",
+   "label": "VectorDB",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:PureJsDb",
+   "type": "dialect",
+   "label": "PureJsDb",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:Dameng",
+   "type": "dialect",
+   "label": "Dameng",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:Kingbase",
+   "type": "dialect",
+   "label": "Kingbase",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:Db2",
+   "type": "dialect",
+   "label": "DB2",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:MariaDB",
+   "type": "dialect",
+   "label": "MariaDB",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:TiDB",
+   "type": "dialect",
+   "label": "TiDB",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:PolarDB",
+   "type": "dialect",
+   "label": "PolarDB",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:GaussDB",
+   "type": "dialect",
+   "label": "GaussDB",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:GBase",
+   "type": "dialect",
+   "label": "GBase",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:Sybase",
+   "type": "dialect",
+   "label": "Sybase",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:DuckDB",
+   "type": "dialect",
+   "label": "DuckDB",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:CockroachDB",
+   "type": "dialect",
+   "label": "CockroachDB",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:YugabyteDB",
+   "type": "dialect",
+   "label": "YugabyteDB",
+   "default_enabled": true
+  },
+  {
+   "id": "dialect:Snowflake",
+   "type": "dialect",
+   "label": "Snowflake",
+   "default_enabled": false
+  },
+  {
+   "id": "dialect:Redshift",
+   "type": "dialect",
+   "label": "Redshift",
+   "default_enabled": false
+  },
+  {
+   "id": "dialect:Informix",
+   "type": "dialect",
+   "label": "Informix",
+   "default_enabled": false
+  },
+  {
+   "id": "dialect:SapHana",
+   "type": "dialect",
+   "label": "SAP HANA",
+   "default_enabled": false
+  },
+  {
+   "id": "dialect:Firebird",
+   "type": "dialect",
+   "label": "Firebird",
+   "default_enabled": false
+  },
+  {
+   "id": "dialect:Szrsql",
+   "type": "dialect",
+   "label": "SzRSQL",
+   "default_enabled": true
+  },
+  {
+   "id": "gate:G1",
+   "type": "gate",
+   "label": "G1 fmt 格式检查",
+   "command": "`cargo fmt --all -- --check`"
+  },
+  {
+   "id": "gate:G2",
+   "type": "gate",
+   "label": "G2 check 编译检查",
+   "command": "`cargo check --workspace --all-targets`"
+  },
+  {
+   "id": "gate:G3",
+   "type": "gate",
+   "label": "G3 clippy 静态分析",
+   "command": "`cargo clippy --workspace --all-targets -- -D warnings`"
+  },
+  {
+   "id": "gate:G4",
+   "type": "gate",
+   "label": "G4 test 单元/集成测试",
+   "command": "`cargo test --workspace`"
+  },
+  {
+   "id": "gate:G5",
+   "type": "gate",
+   "label": "G5 doc 文档构建",
+   "command": "`cargo doc --workspace --no-deps --all-features`"
+  },
+  {
+   "id": "gate:G6",
+   "type": "gate",
+   "label": "G6 audit 安全审计",
+   "command": "`cargo audit` + `cargo deny check`"
+  },
+  {
+   "id": "gate:G7",
+   "type": "gate",
+   "label": "G7 integration 真实服务集成",
+   "command": "`cargo test --workspace -- --ignored`"
+  },
+  {
+   "id": "gate:G8",
+   "type": "gate",
+   "label": "G8 禁止占位实现 + unsafe 合规审计",
+   "command": "`grep -rn 'todo!\\"
+  },
+  {
+   "id": "gate:G9",
+   "type": "gate",
+   "label": "G9 SQL 注入扫描 + 自测",
+   "command": "`scripts/check-sql-injection-auto.py`（v8.5.0 自动化审查引擎，7 规则 R1-R7；v10.13.0 起支持 `#[cfg(test)]` 内联测试上下文感知 + push_str 插值参数收紧，实测 46/46 Safe、--strict 通过；自测脚本 `scripts/test_check_sql_injection_auto.py` 15/15 "
+  },
+  {
+   "id": "gate:G10",
+   "type": "gate",
+   "label": "G10 Feature 全组合编译",
+   "command": "`cargo check --workspace --all-targets --all-features`"
+  },
+  {
+   "id": "gate:G11",
+   "type": "gate",
+   "label": "G11 上游仓库未修改检查",
+   "command": "`git diff --name-only HEAD`（ADR-0001）"
+  },
+  {
+   "id": "gate:G12",
+   "type": "gate",
+   "label": "G12 文档与代码一致性检查",
+   "command": "`python scripts/check-doc-consistency.py`"
+  },
+  {
+   "id": "gate:G13",
+   "type": "gate",
+   "label": "G13 审计证据验证",
+   "command": "`bash scripts/audit-verify.sh <审计报告.md>`（2026-11-02 fail-closed：`docs/assessment/` 活跃报告零可校验引用默认红牌；`archive/` 归档报告与 `*-prompt/verification-spec` 豁免——39 份零证据历史报告已机械归档至 `docs/assessment/archive/`，见 legac"
+  },
+  {
+   "id": "gate:G14",
+   "type": "gate",
+   "label": "G14 文档同步更新检查",
+   "command": "`python scripts/check-doc-sync.py --diff HEAD`"
+  },
+  {
+   "id": "gate:G15",
+   "type": "gate",
+   "label": "G15 幻影交付检查",
+   "command": "`python scripts/check-phantom-delivery.py`（双模式：①符号断言 PHANTOM-1 零调用符号，任何一项存在即失败；②接线断言 W1~W2 模块内接线函数体级验证；③PHANTOM-2 门控未启用为警告。接线规范：跨文件接线→符号断言自动变绿；同文件接线→登记 WIRING_ASSERTIONS 表）。PHANTOM-2 支持豁免登记（PHANTOM2_E"
+  },
+  {
+   "id": "gate:G16",
+   "type": "gate",
+   "label": "G16 语义反模式扫描",
+   "command": "`python scripts/check-semantic-patterns.py`（无效递增/丢弃检查结果/释放路径空操作等；2026-08-13 已抓出 2 处真实 bug：quota 只增不减、QueryStats 参数错位）"
+  },
+  {
+   "id": "gate:G17",
+   "type": "gate",
+   "label": "G17 架构一致性扫描",
+   "command": "`python scripts/check-architecture.py`（概念重复实现/依赖白名单/孤儿包；豁免登记：bloom_filter 双实现——dist_cache 击穿守卫 vs warmup 穿透过滤，合并列为阶段 3 架构债）"
+  },
+  {
+   "id": "gate:G18",
+   "type": "gate",
+   "label": "G18 度量真实性扫描",
+   "command": "`python scripts/check-metrics-real.py`（README/README.zh 数字声称 vs 源码统计，--fix 自动修正；数字禁止手写；2026-10-25 扩展：feature 总数 + 双语 README + 英文 Total 行纳入比对）"
+  },
+  {
+   "id": "gate:G19",
+   "type": "gate",
+   "label": "G19 发布一致性扫描",
+   "command": "`python scripts/check-publish-consistency.py`（版本声明一致性；豁免：sz-orm-python/js/graph 独立 0.1.0 版本线；2026-10-27 扩展：`--check-crates-io` 可选远程校验 README 声称的 crates.io 版本是否已发布，网络不可用时自动跳过）"
+  },
+  {
+   "id": "gate:G20",
+   "type": "gate",
+   "label": "G20 变异测试杀率",
+   "command": "三口径（2026-11-16 重定义，依据 2026-11-16 runner 实测节奏算术，报告 §九）：**A. 发布 diff 变异（主门禁）** `bash scripts/collect-mutation-linux.sh --diff-ref <上个发布 tag> --fail-under 70`（分钟级，每次发布必跑）；**B. 模块滚动全量** `--modules dialect"
+  },
+  {
+   "id": "gate:G21",
+   "type": "gate",
+   "label": "G21 安全攻击测试",
+   "command": "`cargo test -p sz-orm-auth --test security_attacks && cargo test -p sz-orm-crypto --test kat && cargo test -p sz-orm-core --features multi-tenant-enhanced --test security_attacks`（JWT 伪造/过期/弱密钥 + 密码学 "
+  },
+  {
+   "id": "gate:G22",
+   "type": "gate",
+   "label": "G22 覆盖率门禁",
+   "command": "`bash scripts/collect-coverage-linux.sh --fail-under 60`（v8.6.0 CI/CD 自动执行，cargo-llvm-cov 对全工作空间行覆盖率，< 60% 失败；CI/CD coverage job 阻断 PR；实测数据采集日期 2026-09-23）"
+  },
+  {
+   "id": "gate:G23",
+   "type": "gate",
+   "label": "G23 未用依赖扫描",
+   "command": "`python scripts/check-unused-deps.py`（cargo-machete，警告级；feature 门控误报登记 `[package.metadata.cargo-machete] ignored`）"
+  },
+  {
+   "id": "gate:G24",
+   "type": "gate",
+   "label": "G24 示例清单同步检查",
+   "command": "`python scripts/check-examples-readme.py`（2026-10-25 产品评测修复：README Examples/示例 表格必须与 examples/src/bin/ 实际 bin 双向一致——文档引用幽灵示例或新增示例未登记均红牌）"
+  },
+  {
+   "id": "gate:G25",
+   "type": "gate",
+   "label": "G25 文档代码可编译性检查",
+   "command": "`python scripts/check-doc-code-compiles.py`（2026-10-27 UXR 评测 R1 新增：静态扫描 README/quickstart/使用指南/迁移指南中 rust 代码块——校验代码块引用的 core 方法/派生宏是否存在、`fn main()` 无 Result 却用 `?`、`select()` 返回 Result 未解包即链式调用等常见\"照抄"
+  },
+  {
+   "id": "gate:G26",
+   "type": "gate",
+   "label": "G26 CI 与 deny.toml ignore 一致性",
+   "command": "`python scripts/check-ci-deny-sync.py`（2026-10-27 安全评测 M-1 防复发：CI 工作流 cargo-audit `--ignore` 集合必须与 `deny.toml [advisories].ignore` 完全一致，防止\"登记豁免但 CI 假红/漏检\"漂移）"
+  },
+  {
+   "id": "gate:G27",
+   "type": "gate",
+   "label": "G27 门禁脚本自检",
+   "command": "`python scripts/check-gate-scripts.py`（2026-10-27 安全评测 M-4 防复发：扫描门禁脚本自身的硬编码 PASS、`\\"
+  },
+  {
+   "id": "gate:G28",
+   "type": "gate",
+   "label": "G28 安全文档版本一致性",
+   "command": "`python scripts/check-security-doc-version.py`（2026-10-27 安全评测 M-5 防复发：`docs/Security.md` 版本头必须与 `workspace.package.version` 一致）"
+  },
+  {
+   "id": "gate:G29",
+   "type": "gate",
+   "label": "G29 幻影测试引用检测",
+   "command": "`python scripts/check-test-symbols.py`（2026-10-27 安全评测 H-2 防复发，警告级：检测测试断言 `detected_patterns`/规则名时引用了对应包 src/ 中不存在的标识符字符串）"
+  },
+  {
+   "id": "gate:G30",
+   "type": "gate",
+   "label": "G30 幻影测试扫描",
+   "command": "`python scripts/check-phantom-tests.py`（2026-10-27 SDET 评测新增：P1 同表达式互斥或/ P2 双字面量断言/ P3 测试函数零断言/ P5 差分命名规范 为硬规则；P2b/P4/P6 为软提示。验收：能命中历史样本——`dialect_advanced_test` 永真断言、`multi_tenant_security_test` 字面量比"
+  },
+  {
+   "id": "gate:G31",
+   "type": "gate",
+   "label": "G31 CI 阻断语义审计",
+   "command": "`python scripts/check-ci-blocking.py`（2026-10-27 SDET 评测新增：任何 `continue-on-error` job 必须登记在 `EXEMPT_JOBS` 豁免表，否则红牌；fail-closed。自测 `tests/test_check_ci_blocking.py`）"
+  },
+  {
+   "id": "gate:G32",
+   "type": "gate",
+   "label": "G32 文件名编码合法性",
+   "command": "`python scripts/check-filename-encoding.py`（2026-10-27 UXR 评测第三轮新增，2026-10-28 由 26 改号：遍历仓库检测乱码文件名——含 U+FFFD 替换字符、`_md` 结尾丢失扩展名、非 ASCII 名无法按 UTF-8 无损解码均红牌，防止中文文档链接在 GitHub 上 404）"
+  },
+  {
+   "id": "gate:G33",
+   "type": "gate",
+   "label": "G33 文档版本声明一致性",
+   "command": "`python scripts/check-doc-version-consistency.py`（2026-10-27 UXR 评测第三轮新增，2026-10-28 由 27 改号：扫描 README/README.zh/使用指南/学习路线图/AGENTS.md 的\"当前版本声明\"行（顶部版本/徽章/适用版本/当前工作空间版本/当前代码版本），与 workspace 版本不一致即红牌；历史版本日"
+  },
+  {
+   "id": "gate:G34",
+   "type": "gate",
+   "label": "G34 代码生成器产物编译验证",
+   "command": "`python scripts/check-generated-code-compiles.py`（2026-10-27 UXR 评测第三轮新增，2026-10-28 由 28 改号：调用 CLI `make:model` 生成 5 种主键类型（i64/u32/u64/String/uuid）的模型产物，在临时 crate 中 `cargo check` 编译验证，防止生成器产出引用不存在宏/私有"
+  },
+  {
+   "id": "gate:G35",
+   "type": "gate",
+   "label": "G35 文档链接健康检查",
+   "command": "`python scripts/check-doc-links.py`（2026-10-30 TW 评测收尾新增：遍历根 README×3/CHANGELOG + docs 根/adr/migration/assessment/delivery 共 265 份核心文档的相对链接，剥离 `#anchor` 与代码块围栏，目标文件不存在即红牌，防止死链复发；含 `--self-test`）"
+  },
+  {
+   "id": "gate:G36",
+   "type": "gate",
+   "label": "G36 CHANGELOG 版本线一致性",
+   "command": "`python scripts/check-changelog-consistency.py`（2026-10-30 TW 评测收尾新增：解析 `## [x.y.z]` 版本头，校验 semver 合法性、无重复版本、最新版本 == workspace 版本、日期沿文件从新到旧（补录/推断区间豁免）；含 `--self-test`）"
+  },
+  {
+   "id": "gate:G37",
+   "type": "gate",
+   "label": "G37 dialect DDL/FTS 裸标识符检测",
+   "command": "`python scripts/check-dialect-ddl-quoting.py`（2026-11-12 ALTER INDEX/FK quote 批二 §7 遗留项 2 落地：quote 类缺口 5 批真连发现史（G-OR1/MY G2/G-OR9/FTS 批/批二）+ R-2 无名 DDL 变体固化为机器门禁——Q1 `ADD CONSTRAINT FOREIGN KEY` 无名形态零"
+  },
+  {
+   "id": "adr:0001",
+   "type": "adr",
+   "label": "ADR-0001 连接池用 AtomicU32 而非 Mutex"
+  },
+  {
+   "id": "adr:0002",
+   "type": "adr",
+   "label": "ADR-0002 SQL标识符校验用白名单而非 quote"
+  },
+  {
+   "id": "adr:0003",
+   "type": "adr",
+   "label": "ADR-0003 事务嵌套用 SAVEPOINT 加深度限制"
+  },
+  {
+   "id": "adr:0004",
+   "type": "adr",
+   "label": "ADR-0004 批量插入分片防止超限"
+  },
+  {
+   "id": "adr:0005",
+   "type": "adr",
+   "label": "ADR-0005 Connection trait 手动解糖 async"
+  },
+  {
+   "id": "adr:0006",
+   "type": "adr",
+   "label": "ADR-0006 关联关系加载三策略 eager join subquery"
+  },
+  {
+   "id": "adr:0007",
+   "type": "adr",
+   "label": "ADR-0007 ResultMap分组聚合用主键字符串拼接"
+  },
+  {
+   "id": "adr:0008",
+   "type": "adr",
+   "label": "ADR-0008 连接池acquire持锁不await close"
+  },
+  {
+   "id": "adr:0009",
+   "type": "adr",
+   "label": "ADR-0009 QueryBuilder只生成SQL不执行"
+  },
+  {
+   "id": "adr:0010",
+   "type": "adr",
+   "label": "ADR-0010 workspace 包数量冻结在72"
+  },
+  {
+   "id": "adr:0011",
+   "type": "adr",
+   "label": "ADR-0011 异步运行时仅支持tokio"
+  },
+  {
+   "id": "diff:mysql",
+   "type": "deep_differential",
+   "label": "深度差分：MySQL",
+   "report": "docs/assessment/2026-11-11-mysql-dialect-matrix.md",
+   "matrix_tests": 17
+  },
+  {
+   "id": "diff:postgres",
+   "type": "deep_differential",
+   "label": "深度差分：PostgreSQL",
+   "report": "docs/assessment/2026-11-13-pg-dialect-matrix.md",
+   "matrix_tests": 26
+  },
+  {
+   "id": "diff:sqlite",
+   "type": "deep_differential",
+   "label": "深度差分：SQLite",
+   "report": "docs/assessment/2026-11-13-sqlite-dialect-matrix.md",
+   "matrix_tests": 16
+  },
+  {
+   "id": "diff:mssql",
+   "type": "deep_differential",
+   "label": "深度差分：SQL Server",
+   "report": "docs/assessment/2026-11-19-mssql-deep-differential.md",
+   "matrix_tests": 18
+  },
+  {
+   "id": "diff:mariadb",
+   "type": "deep_differential",
+   "label": "深度差分：MariaDB",
+   "report": "docs/assessment/2026-11-19-mariadb-deep-differential.md",
+   "matrix_tests": 13
+  },
+  {
+   "id": "diff:tidb",
+   "type": "deep_differential",
+   "label": "深度差分：TiDB",
+   "report": "docs/assessment/2026-11-19-tidb-deep-differential.md",
+   "matrix_tests": 13
+  },
+  {
+   "id": "diff:clickhouse",
+   "type": "deep_differential",
+   "label": "深度差分：ClickHouse",
+   "report": "docs/assessment/2026-11-19-clickhouse-deep-differential.md",
+   "matrix_tests": 13
+  },
+  {
+   "id": "diff:db2",
+   "type": "deep_differential",
+   "label": "深度差分：DB2",
+   "report": "docs/assessment/2026-11-19-db2-deep-differential.md",
+   "matrix_tests": 21
+  },
+  {
+   "id": "diff:opengauss",
+   "type": "deep_differential",
+   "label": "深度差分：GaussDB",
+   "report": "docs/assessment/2026-11-19-opengauss-deep-differential.md",
+   "matrix_tests": 13
+  },
+  {
+   "id": "diff:oracle",
+   "type": "deep_differential",
+   "label": "深度差分：Oracle",
+   "report": "docs/assessment/2026-11-19-oracle-deep-differential.md",
+   "matrix_tests": 28
+  },
+  {
+   "id": "diff:dameng",
+   "type": "deep_differential",
+   "label": "深度差分：Dameng",
+   "report": "docs/assessment/2026-11-20-dameng-deep-differential.md",
+   "matrix_tests": 12
+  },
+  {
+   "id": "diff:kingbase",
+   "type": "deep_differential",
+   "label": "深度差分：Kingbase",
+   "report": "docs/assessment/2026-11-20-kingbase-deep-differential.md",
+   "matrix_tests": 13
+  },
+  {
+   "id": "diff:gbase",
+   "type": "deep_differential",
+   "label": "深度差分：GBase",
+   "report": "docs/assessment/2026-11-20-gbase-deep-differential.md",
+   "matrix_tests": 11
+  },
+  {
+   "id": "doc:docs/README.md",
+   "type": "doc",
+   "label": "文档索引",
+   "path": "docs/README.md"
+  },
+  {
+   "id": "doc:docs/quickstart.md",
+   "type": "doc",
+   "label": "快速开始",
+   "path": "docs/quickstart.md"
+  },
+  {
+   "id": "doc:docs/sz-orm使用指南.md",
+   "type": "doc",
+   "label": "使用指南",
+   "path": "docs/sz-orm使用指南.md"
+  },
+  {
+   "id": "doc:docs/sz-ormAPI参考.md",
+   "type": "doc",
+   "label": "API 参考",
+   "path": "docs/sz-ormAPI参考.md"
+  },
+  {
+   "id": "doc:docs/sz-orm架构设计.md",
+   "type": "doc",
+   "label": "架构设计",
+   "path": "docs/sz-orm架构设计.md"
+  },
+  {
+   "id": "doc:docs/sz-orm学习路线图.md",
+   "type": "doc",
+   "label": "学习路线图",
+   "path": "docs/sz-orm学习路线图.md"
+  },
+  {
+   "id": "doc:docs/sz-orm与同类产品对比分析.md",
+   "type": "doc",
+   "label": "竞品对比",
+   "path": "docs/sz-orm与同类产品对比分析.md"
+  },
+  {
+   "id": "doc:docs/Security.md",
+   "type": "doc",
+   "label": "安全策略",
+   "path": "docs/Security.md"
+  },
+  {
+   "id": "doc:docs/API-STABILITY.md",
+   "type": "doc",
+   "label": "API 稳定性",
+   "path": "docs/API-STABILITY.md"
+  },
+  {
+   "id": "doc:docs/api-contracts.md",
+   "type": "doc",
+   "label": "API 契约",
+   "path": "docs/api-contracts.md"
+  },
+  {
+   "id": "doc:docs/sz-orm-engineering-practices.md",
+   "type": "doc",
+   "label": "工程实践与门禁",
+   "path": "docs/sz-orm-engineering-practices.md"
+  },
+  {
+   "id": "doc:docs/glossary-zh-en.md",
+   "type": "doc",
+   "label": "中英术语表",
+   "path": "docs/glossary-zh-en.md"
+  },
+  {
+   "id": "doc:docs/knowledge-map.md",
+   "type": "doc",
+   "label": "知识图谱（本图）",
+   "path": "docs/knowledge-map.md"
+  },
+  {
+   "id": "doc:CHANGELOG.md",
+   "type": "doc",
+   "label": "版本变更史",
+   "path": "CHANGELOG.md"
+  },
+  {
+   "id": "tool:scripts/gate.ps1",
+   "type": "tool",
+   "label": "本地门禁入口",
+   "path": "scripts/gate.ps1"
+  },
+  {
+   "id": "tool:scripts/audit-verify.ps1",
+   "type": "tool",
+   "label": "审计证据验证",
+   "path": "scripts/audit-verify.ps1"
+  },
+  {
+   "id": "tool:scripts/check-doc-links.py",
+   "type": "tool",
+   "label": "G35 链接健康",
+   "path": "scripts/check-doc-links.py"
+  },
+  {
+   "id": "tool:scripts/check-changelog-consistency.py",
+   "type": "tool",
+   "label": "G36 版本线",
+   "path": "scripts/check-changelog-consistency.py"
+  },
+  {
+   "id": "tool:scripts/archive-zero-inbound-docs.py",
+   "type": "tool",
+   "label": "零引用文档归档",
+   "path": "scripts/archive-zero-inbound-docs.py"
+  },
+  {
+   "id": "tool:scripts/check-metrics-real.py",
+   "type": "tool",
+   "label": "G18 度量真实",
+   "path": "scripts/check-metrics-real.py"
+  },
+  {
+   "id": "tool:scripts/generate-knowledge-map-json.py",
+   "type": "tool",
+   "label": "本图谱生成器",
+   "path": "scripts/generate-knowledge-map-json.py"
+  }
+ ],
+ "edges": [
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-core",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-ai",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-mig",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-back",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-websocket",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-mqtt",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-storage",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-queue",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-auth",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-scheduler",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-tracing",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-es",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-limit",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-crypto",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-grpc",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-graphql",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-dtx",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-rw",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-sharding",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-logger",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-swagger",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-masking",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-config",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-health",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-audit",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-batch",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-wasm",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-lc",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-sqlx",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-sql-validator",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-macros",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-query-builder",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-observability",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-postgis",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-timeseries",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-search",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-vector",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-oracle",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-mssql",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-axum",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-actix",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-python",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-js",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-graph",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-explain",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-flamegraph",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-adaptive",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-fusion",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-n1-lint",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-cabi",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-go",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-java",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-cpp",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-designer",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-advisor",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-diagnosis",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-parallel",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-stream",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-anomaly",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-ai-designer",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-ai-migration",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-studio",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-lsp",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-agent",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-governance",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-nl-query",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-model-ops",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-multimodal",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-mcp",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:packages/sz-orm-bench",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:cli",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:examples",
+   "type": "contains"
+  },
+  {
+   "source": "dialect:MySQL",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:MySQL",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:PostgreSQL",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:PostgreSQL",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Sqlite",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Sqlite",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Redis",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Redis",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:MongoDB",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:MongoDB",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:ClickHouse",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:ClickHouse",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Oracle",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Oracle",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:OceanBase",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:OceanBase",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:SqlServer",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:SqlServer",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:VectorDb",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:VectorDb",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:PureJsDb",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:PureJsDb",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Dameng",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Dameng",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Kingbase",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Kingbase",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Db2",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Db2",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:MariaDB",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:MariaDB",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:TiDB",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:TiDB",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:PolarDB",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:PolarDB",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:GaussDB",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:GaussDB",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:GBase",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:GBase",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Sybase",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Sybase",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:DuckDB",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:DuckDB",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:CockroachDB",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:CockroachDB",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:YugabyteDB",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:YugabyteDB",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Snowflake",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Snowflake",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Redshift",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Redshift",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Informix",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Informix",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:SapHana",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:SapHana",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Firebird",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Firebird",
+   "type": "supports"
+  },
+  {
+   "source": "dialect:Szrsql",
+   "target": "crate:packages/sz-orm-core",
+   "type": "implemented_in"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "dialect:Szrsql",
+   "type": "supports"
+  },
+  {
+   "source": "gate:G1",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G2",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G3",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G4",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G5",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G6",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G7",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G8",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G9",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G10",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G11",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G12",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G13",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G14",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G15",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G16",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G17",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G18",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G19",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G20",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G21",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G22",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G23",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G24",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G25",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G26",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G27",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G28",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G29",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G30",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G31",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G32",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G33",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G34",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G35",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G36",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "gate:G37",
+   "target": "project:sz-orm",
+   "type": "checks"
+  },
+  {
+   "source": "adr:0001",
+   "target": "crate:packages/sz-orm-core",
+   "type": "decides"
+  },
+  {
+   "source": "adr:0002",
+   "target": "crate:packages/sz-orm-core",
+   "type": "decides"
+  },
+  {
+   "source": "adr:0003",
+   "target": "crate:packages/sz-orm-core",
+   "type": "decides"
+  },
+  {
+   "source": "adr:0004",
+   "target": "crate:packages/sz-orm-core",
+   "type": "decides"
+  },
+  {
+   "source": "adr:0005",
+   "target": "crate:packages/sz-orm-core",
+   "type": "decides"
+  },
+  {
+   "source": "adr:0006",
+   "target": "crate:packages/sz-orm-core",
+   "type": "decides"
+  },
+  {
+   "source": "adr:0007",
+   "target": "crate:packages/sz-orm-core",
+   "type": "decides"
+  },
+  {
+   "source": "adr:0008",
+   "target": "crate:packages/sz-orm-core",
+   "type": "decides"
+  },
+  {
+   "source": "adr:0009",
+   "target": "crate:packages/sz-orm-core",
+   "type": "decides"
+  },
+  {
+   "source": "adr:0010",
+   "target": "crate:packages/sz-orm-core",
+   "type": "decides"
+  },
+  {
+   "source": "adr:0011",
+   "target": "crate:packages/sz-orm-core",
+   "type": "decides"
+  },
+  {
+   "source": "diff:mysql",
+   "target": "dialect:MySQL",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:postgres",
+   "target": "dialect:PostgreSQL",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:sqlite",
+   "target": "dialect:Sqlite",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:mssql",
+   "target": "dialect:SqlServer",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:mariadb",
+   "target": "dialect:MariaDB",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:tidb",
+   "target": "dialect:TiDB",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:clickhouse",
+   "target": "dialect:ClickHouse",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:db2",
+   "target": "dialect:Db2",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:opengauss",
+   "target": "dialect:GaussDB",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:oracle",
+   "target": "dialect:Oracle",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:dameng",
+   "target": "dialect:Dameng",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:kingbase",
+   "target": "dialect:Kingbase",
+   "type": "verifies"
+  },
+  {
+   "source": "diff:gbase",
+   "target": "dialect:GBase",
+   "type": "verifies"
+  },
+  {
+   "source": "doc:docs/README.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/quickstart.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/sz-orm使用指南.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/sz-ormAPI参考.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/sz-orm架构设计.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/sz-orm学习路线图.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/sz-orm与同类产品对比分析.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/Security.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/API-STABILITY.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/api-contracts.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/sz-orm-engineering-practices.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/glossary-zh-en.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/knowledge-map.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:CHANGELOG.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "tool:scripts/gate.ps1",
+   "target": "project:sz-orm",
+   "type": "verifies_or_builds"
+  },
+  {
+   "source": "tool:scripts/audit-verify.ps1",
+   "target": "project:sz-orm",
+   "type": "verifies_or_builds"
+  },
+  {
+   "source": "tool:scripts/check-doc-links.py",
+   "target": "project:sz-orm",
+   "type": "verifies_or_builds"
+  },
+  {
+   "source": "tool:scripts/check-changelog-consistency.py",
+   "target": "project:sz-orm",
+   "type": "verifies_or_builds"
+  },
+  {
+   "source": "tool:scripts/archive-zero-inbound-docs.py",
+   "target": "project:sz-orm",
+   "type": "verifies_or_builds"
+  },
+  {
+   "source": "tool:scripts/check-metrics-real.py",
+   "target": "project:sz-orm",
+   "type": "verifies_or_builds"
+  },
+  {
+   "source": "tool:scripts/generate-knowledge-map-json.py",
+   "target": "project:sz-orm",
+   "type": "verifies_or_builds"
+  }
+ ]
+}
