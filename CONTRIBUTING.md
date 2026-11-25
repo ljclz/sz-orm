@@ -2,7 +2,7 @@
 
 > 感谢关注并贡献 SZ-ORM！本文档是贡献流程的**摘要**，完整规范以 [AGENTS.md](AGENTS.md) 与 [docs/sz-orm-engineering-practices.md](docs/sz-orm-engineering-practices.md) 为准。
 >
-> 适用版本：SZ-ORM v10.13.5（workspace 72 成员：70 lib 包 + cli + examples）| 更新日期：2026-11-04
+> 适用版本：SZ-ORM v10.13.5（workspace 72 成员：70 lib 包 + cli + examples）| 更新日期：2026-11-25
 
 ---
 
@@ -20,15 +20,15 @@
 
 | 依赖 | 要求 | 说明 |
 |------|------|------|
-| Rust | **1.81+**（workspace `rust-version = "1.81"`，Edition 2021） | 版本由根 `Cargo.toml` 的 `workspace.package.version` 统一管理（当前 10.13.0），子包一律 `version.workspace = true`，禁止手写版本号 |
+| Rust | **1.81+**（workspace `rust-version = "1.81"`，Edition 2021） | 版本由根 `Cargo.toml` 的 `workspace.package.version` 统一管理（当前 10.13.5），子包一律 `version.workspace = true`，禁止手写版本号 |
 | Python | **3.8+** | 门禁与扫描脚本（`scripts/check-*.py`）依赖 |
-| 数据库（可选） | MySQL / PostgreSQL / Oracle / SQLite | 仅集成测试与 `db-verify` 需要；本机参考配置：MySQL 9.6、PostgreSQL 18、Oracle 23ai Free |
+| 数据库（可选） | MySQL / PostgreSQL / Oracle / SQLite | 仅集成测试与 `db-verify` 需要；本机参考配置：MySQL 8.0.29（宝塔，端口 8802）、PostgreSQL 18、Oracle 26ai Free |
 
 **凭据安全**：数据库凭据一律经环境变量注入（如 `SZ_ORM_ORACLE_PASSWORD`、`SZ_ORM_MYSQL_PASSWORD`、`DATABASE_URL` 等，命名约定见 [docs/e2e-env-config.md](docs/e2e-env-config.md)），**严禁写入仓库**——门禁 9 的 `scripts/check-secrets.py` 会扫描提交内容。
 
-## 3. 提交前门禁（34 道）
+## 3. 提交前门禁（37 道）
 
-完整 34 道门禁清单见 [AGENTS.md](AGENTS.md)「门禁清单」一节，CI 侧由 `scripts/run-gates-v10120-server.sh` 等执行增强门禁（26~34）。
+完整 37 道门禁清单见 [AGENTS.md](AGENTS.md)「门禁清单」一节，CI 侧由 `scripts/run-gates-v10120-server.sh` 等执行增强门禁（26~34）。
 
 **本地最小集（每次提交前必跑）**：
 
@@ -45,7 +45,7 @@ cargo test --workspace
 
 ## 4. 硬约束（摘要）
 
-以下为 AGENTS.md「AI 辅助开发 11 条硬约束」中与本仓库最相关的红线，全文见 [AGENTS.md](AGENTS.md)：
+以下为 AGENTS.md「AI 辅助开发 13 条硬约束」中与本仓库最相关的红线，全文见 [AGENTS.md](AGENTS.md)：
 
 1. **禁止占位实现**：生产代码不得出现 `todo!` / `unimplemented!` / `unreachable!`（门禁 8）。
 2. **SQL 必须参数化**：WHERE 条件一律用 `where_eq` / `or_where_eq` 等参数化 API；禁止字符串拼接；`where_cond` / `or_where` 已标记 deprecated；默认禁止 `SELECT *`（门禁 9 SQL 注入扫描）。
@@ -85,8 +85,8 @@ cargo test --workspace
 ## English Summary
 
 - **ADR-0001 (iron rule)**: Never modify upstream sz-orm / sz-rust files from downstream projects — all changes must land upstream via PR. Enforced by gate 11. See [docs/sz-orm-engineering-practices.md](docs/sz-orm-engineering-practices.md).
-- **Toolchain**: Rust 1.81+ (edition 2021, workspace-managed version 10.13.0), Python 3.8+ for gate scripts. DB credentials go through environment variables (`SZ_ORM_ORACLE_PASSWORD` etc.) — never commit secrets.
-- **Gates**: 34 pre-merge gates (full table in [AGENTS.md](AGENTS.md)). Local minimum: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, plus `./scripts/gate.ps1` (Windows) / `./scripts/gate.sh` (Linux/macOS).
+- **Toolchain**: Rust 1.81+ (edition 2021, workspace-managed version 10.13.5), Python 3.8+ for gate scripts. DB credentials go through environment variables (`SZ_ORM_ORACLE_PASSWORD` etc.) — never commit secrets.
+- **Gates**: 37 pre-merge gates (full table in [AGENTS.md](AGENTS.md)). Local minimum: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, plus `./scripts/gate.ps1` (Windows) / `./scripts/gate.sh` (Linux/macOS).
 - **Hard constraints**: no `todo!`/`unimplemented!`; parameterized SQL only (`where_eq`...); `unsafe` requires `// SAFETY:` comments; no phantom delivery (claims of "automatic/default integration" need `file:line` production call-site evidence) and no phantom tests (tests must assert behavioral side effects).
 - **PR flow**: fork → branch → gates green → PR (use the template) → five-dimensional review (correctness / readability / architecture / security / performance).
 - **Conduct**: be respectful and professional, criticize code not people, zero tolerance for harassment. Report security vulnerabilities privately per [SECURITY.md](SECURITY.md).
@@ -95,7 +95,7 @@ The detailed guide is written in Chinese above; for the full engineering rules r
 
 ## 参考文档
 
-- [AGENTS.md](AGENTS.md) —— 34 道门禁清单与硬约束全文
+- [AGENTS.md](AGENTS.md) —— 37 道门禁清单与硬约束全文
 - [docs/sz-orm-engineering-practices.md](docs/sz-orm-engineering-practices.md) —— 工程化审查规范（ADR-0001 / 五维审查 / 审计合规铁律）
 - [docs/e2e-env-config.md](docs/e2e-env-config.md) —— 集成测试环境变量约定
 - [docs/rfc/](docs/rfc/) / [docs/adr/](docs/adr/) —— RFC 与架构决策记录

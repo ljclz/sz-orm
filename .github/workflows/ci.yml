@@ -205,6 +205,46 @@ jobs:
         run: python3 scripts/check-doc-sync.py --diff HEAD
 
   # ============================================================================
+  # Job 1.8: 纯 Python 门禁云端直跑（2026-11-25 竞品评测 P2-1）
+  #
+  # G9-strict / G15 / G16 / G17 / G35 / G36 此前仅在自托管
+  # run-gates-v10120-server.sh / wsl-gates-check.sh（容器化）执行；
+  # 这六个检查器为纯 Python、无需 cargo/数据库，可云端直跑。
+  # 全部六项在当前 main 实测 EXIT=0 后方接入（2026-11-25）。
+  # ============================================================================
+  python-gates-cloud:
+    name: Python Gates Cloud (G9/G15/G16/G17/G35/G36)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install PyYAML (check-doc-links / check-changelog-consistency 依赖)
+        run: pip install pyyaml
+
+      - name: G9 SQL injection scan (strict)
+        run: python3 scripts/check-sql-injection-auto.py --strict
+
+      - name: G15 phantom delivery check
+        run: python3 scripts/check-phantom-delivery.py
+
+      - name: G16 semantic anti-pattern scan
+        run: python3 scripts/check-semantic-patterns.py
+
+      - name: G17 architecture consistency scan
+        run: python3 scripts/check-architecture.py
+
+      - name: G35 doc links health check
+        run: python3 scripts/check-doc-links.py
+
+      - name: G36 changelog consistency check
+        run: python3 scripts/check-changelog-consistency.py
+
+  # ============================================================================
   # Job 2: 工作空间编译验证
   # ============================================================================
   build:
