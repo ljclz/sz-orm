@@ -23,6 +23,7 @@
 | [sz-ormAPI参考.md](sz-ormAPI参考.md) | 全部公开 API 详解 |
 | [sz-orm架构设计.md](sz-orm架构设计.md) | 架构设计文档（模块划分、数据流、设计决策） |
 | [sz-orm学习路线图.md](sz-orm学习路线图.md) | 从入门到精通的学习路径 |
+| [knowledge-map.md](knowledge-map.md) | 项目知识图谱：架构/门禁/测试矩阵/文档地图/坑位速查（AI 与新成员首选入口） |
 | [api-contracts.md](api-contracts.md) | API 契约定义 |
 | [API-STABILITY.md](API-STABILITY.md) | API 稳定性承诺与版本兼容性 |
 
