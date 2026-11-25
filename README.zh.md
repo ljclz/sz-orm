@@ -567,24 +567,36 @@ let sql = sql_string!("SELECT * FROM users WHERE id = ?"; params: 1); // OK — 
 
 ## 支持的数据库
 
-| 数据库 | 方言 | 真实连接 | 默认端口 |
-|--------|------|----------|----------|
-| MySQL | `MySqlDialect`（反引号） | sz-orm-sqlx | 3306 |
-| PostgreSQL | `PostgreSqlDialect`（双引号） | sz-orm-sqlx | 5432 |
-| SQLite 3.35+ | `SqliteDialect` | sz-orm-sqlx | — |
-| Oracle 23ai | `OracleDialect`（`:N` 占位符 + OFFSET/FETCH） | sz-orm-oracle（基于 `oracle` crate / ODPI-C 绑定） | 1521 |
-| OceanBase | 兼容 `MySqlDialect` | — | 2881 |
-| SQL Server | `SqlServerDialect`（独立实现，TDS 协议） | sz-orm-mssql（基于 `tiberius` crate） | 1433 |
-| ClickHouse | `ClickHouseDialect`（独立实现，非 MySQL 兼容） | — | 8123 |
-| DuckDB | `DuckDBDialect`（独立实现，支持 INSERT OR IGNORE） | — | — |
-| Redis | NoSQL（无 SQL 方言，L2Cache 分布式缓存后端默认启用） | — | 6379 |
-| MongoDB | NoSQL | — | 27017 |
-| VectorDB | 向量数据库 | sz-orm-vector | 19530 |
-| PureJsDb | JS 引擎 DB | — | — |
-| Informix | `InformixDialect`（SKIP FIRST 分页） | SQL generation only: 仅 SQL 生成，无真实驱动连接 | 9088 |
-| SAP HANA | `SapHanaDialect`（计算列 + CE 函数） | sz-orm-sqlx（`dialect-saphana-driver` feature，基于 `hdbconnect_async` v0.32.0） | 39015 |
-| Firebird | `FirebirdDialect`（GENERATOR/SEQUENCE + EXECUTE BLOCK） | SQL generation only: 仅 SQL 生成，无真实驱动连接 | 3050 |
-| SzRSQL | `SzrsqlDialect`（委托 `PostgreSqlDialect`，pgwire v3.0） | sz-orm-sqlx（`szrsql://` scheme，复用 sqlx PostgreSQL 驱动；已对 SzRSQL v1.0.0-rc.2 真连集成测试 8/8 验证） | 6543 |
+| 数据库 | 方言 | 真实连接 | 真连验证 | 默认端口 |
+|--------|------|----------|----------|----------|
+| MySQL | `MySqlDialect`（反引号） | sz-orm-sqlx | ✅ 矩阵 MY1~MY10 + 深度差分 MY11~MY16 | 3306 |
+| PostgreSQL | `PostgreSqlDialect`（双引号） | sz-orm-sqlx | ✅ 矩阵 PG1~PG7 + 深度差分 PG11~PG16 | 5432 |
+| SQLite 3.35+ | `SqliteDialect` | sz-orm-sqlx | ✅ 矩阵 SQ1~SQ7 + 深度差分 SQ11~SQ16（bundled 免 env 必跑） | — |
+| Oracle 23ai | `OracleDialect`（`:N` 占位符 + OFFSET/FETCH） | sz-orm-oracle（基于 `oracle` crate / ODPI-C 绑定） | ✅ 矩阵 OR1~OR10 + 深度差分 OR11~OR16 | 1521 |
+| OceanBase | 兼容 `MySqlDialect` | — | ✅ 矩阵 OC1~OC6 | 2881 |
+| SQL Server | `SqlServerDialect`（独立实现，TDS 协议） | sz-orm-mssql（基于 `tiberius` crate） | ✅ MZ 矩阵 + 深度差分 MSSQL11~MSSQL16 | 1433 |
+| MariaDB | `MariaDbDialect`（委托 `MySqlDialect`） | sz-orm-sqlx | ✅ MZ 矩阵 + 深度差分 MDB11~MDB16 | 3306 |
+| TiDB | `TiDbDialect`（委托 `MySqlDialect`） | sz-orm-sqlx | ✅ MZ 矩阵 + 深度差分 TDB11~TDB16 | 4000 |
+| ClickHouse | `ClickHouseDialect`（独立实现，非 MySQL 兼容） | — | ✅ MZ 矩阵 + 深度差分 CK11~CK16 | 8123 |
+| DB2 | `Db2Dialect`（双引号 + FETCH FIRST） | —（容器 CLP 通道） | ✅ MZ 矩阵 + 深度差分 DBC11~DBC16 | 50000 |
+| openGauss | `GaussDbDialect`（委托 PG 方言族） | sz-orm-sqlx | ✅ MZ 矩阵 + 深度差分 GA11~GA16 | 5432 |
+| Dameng | `DamengDialect`（Oracle 风格 DDL/双引号） | —（disql CLI 通道） | ✅ 矩阵 DM1~DM3 + 深度差分 DM11~DM16 | 5236 |
+| Kingbase | `KingbaseDialect`（委托 PG 方言族） | sz-orm-sqlx | ✅ 矩阵 KB1~KB4 + 深度差分 KB11~KB16 | 54321 |
+| GBase 8s | `GBaseDialect`（委托 `SqlServerDialect`，TDS 网关边界已登记） | —（dbaccess CLI 通道） | ✅ 矩阵 GB1~GB3 | 9088 |
+| PolarDB | `PolarDbDialect`（委托 PG 方言族；仅适用 PolarDB for PostgreSQL，PolarDB-X 走 MySQL 族） | — | ✅ 矩阵 PLX1~PLX6（PolarDB-X 一键镜像） | — |
+| DuckDB | `DuckDBDialect`（独立实现，支持 INSERT OR IGNORE） | — | ⚠️ 仅 SQL 生成 + SQLite 差分对拍 | — |
+| Redis | NoSQL（无 SQL 方言，L2Cache 分布式缓存后端默认启用） | — | — | 6379 |
+| MongoDB | NoSQL | — | — | 27017 |
+| VectorDB | 向量数据库 | sz-orm-vector | — | 19530 |
+| PureJsDb | JS 引擎 DB | — | — | — |
+| Informix | `InformixDialect`（SKIP FIRST 分页） | SQL generation only: 仅 SQL 生成，无真实驱动连接 | ⚠️ 仅 SQL 生成（无社区镜像，真连留 CI） | 9088 |
+| SAP HANA | `SapHanaDialect`（计算列 + CE 函数） | sz-orm-sqlx（`dialect-saphana-driver` feature，基于 `hdbconnect_async` v0.32.0） | ✅ quote 横向批 HXE 容器真连 | 39015 |
+| Firebird | `FirebirdDialect`（GENERATOR/SEQUENCE + EXECUTE BLOCK） | SQL generation only: 仅 SQL 生成，无真实驱动连接 | ✅ quote 横向批 Firebird 5.0 容器真连 | 3050 |
+| SzRSQL | `SzrsqlDialect`（委托 `PostgreSqlDialect`，pgwire v3.0） | sz-orm-sqlx（`szrsql://` scheme，复用 sqlx PostgreSQL 驱动；已对 SzRSQL v1.0.0-rc.2 真连集成测试 8/8 验证） | ✅ integration_szrsql 8/8 + M1~M9 + SZ1~SZ13 | 6543 |
+
+> **「真连验证」两级口径**：✅ = 具备真连集成测试（括注对应矩阵/深度差分批次）；
+> ⚠️ = 仅 SQL 生成面验证（无独立真连套件）；— = 不适用（NoSQL/无 SQL 面）。
+> Snowflake/Redshift/Sybase/CockroachDB/YugabyteDB 为 SQL 生成层方言（⚠️），未单列本表。
 
 使用 `get_dialect(DbType::MySQL)` 获取方言实例。
 

@@ -1,8 +1,8 @@
 {
  "schema": "sz-orm.knowledge-map/1.0",
  "generated_for_version": "10.13.5",
- "node_count": 184,
- "edge_count": 212,
+ "node_count": 185,
+ "edge_count": 213,
  "node_types": [
   "adr",
   "crate",
@@ -569,7 +569,7 @@
   {
    "id": "dialect:GaussDB",
    "type": "dialect",
-   "label": "GaussDB",
+   "label": "openGauss",
    "default_enabled": true
   },
   {
@@ -708,7 +708,7 @@
    "id": "gate:G12",
    "type": "gate",
    "label": "G12 文档与代码一致性检查",
-   "command": "`python scripts/check-doc-consistency.py`"
+   "command": "`python scripts/check-doc-consistency.py`（2026-11-25 起含**知识图谱新鲜度**：`docs/knowledge-map.json` 与生成器 `scripts/generate-knowledge-map-json.py --check` 输出不一致即红牌——Cargo members/内部依赖、DbType 方言、门禁表、ADR 任一变化后必"
   },
   {
    "id": "gate:G13",
@@ -720,7 +720,7 @@
    "id": "gate:G14",
    "type": "gate",
    "label": "G14 文档同步更新检查",
-   "command": "`python scripts/check-doc-sync.py --diff HEAD`"
+   "command": "`python scripts/check-doc-sync.py --diff HEAD`（`doc-sync-rules.yaml` 规则 11：Cargo members/依赖、db_type.rs 方言、docs/adr 变更 → `docs/knowledge-map.md` 必须同步）"
   },
   {
    "id": "gate:G15",
@@ -974,7 +974,7 @@
   {
    "id": "diff:opengauss",
    "type": "deep_differential",
-   "label": "深度差分：GaussDB",
+   "label": "深度差分：openGauss",
    "report": "docs/assessment/2026-11-19-opengauss-deep-differential.md",
    "matrix_tests": 13
   },
@@ -1083,6 +1083,12 @@
    "type": "doc",
    "label": "知识图谱（本图）",
    "path": "docs/knowledge-map.md"
+  },
+  {
+   "id": "doc:docs/knowledge-map.json",
+   "type": "doc",
+   "label": "知识图谱（机器可读）",
+   "path": "docs/knowledge-map.json"
   },
   {
    "id": "doc:CHANGELOG.md",
@@ -2151,6 +2157,11 @@
   },
   {
    "source": "doc:docs/knowledge-map.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/knowledge-map.json",
    "target": "project:sz-orm",
    "type": "documents"
   },

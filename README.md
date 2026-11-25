@@ -616,24 +616,36 @@ let sql = sql_string!("SELECT * FROM users WHERE id = ?"; params: 1); // OK — 
 
 ## Supported Databases
 
-| Database | Dialect | Real Connection | Default Port |
-|--------|------|----------|----------|
-| MySQL | `MySqlDialect` (backtick) | sz-orm-sqlx | 3306 |
-| PostgreSQL | `PostgreSqlDialect` (double quote) | sz-orm-sqlx | 5432 |
-| SQLite 3.35+ | `SqliteDialect` | sz-orm-sqlx | — |
-| Oracle 23ai | `OracleDialect` (`:N` placeholder + OFFSET/FETCH) | sz-orm-oracle (based on `oracle` crate / ODPI-C binding) | 1521 |
-| OceanBase | compatible with `MySqlDialect` | — | 2881 |
-| SQL Server | `SqlServerDialect` (independent impl, TDS protocol) | sz-orm-mssql (based on `tiberius` crate) | 1433 |
-| ClickHouse | `ClickHouseDialect` (independent impl, not MySQL compatible) | — | 8123 |
-| DuckDB | `DuckDBDialect` (independent impl, supports INSERT OR IGNORE) | — | — |
-| Redis | NoSQL (no SQL dialect, L2Cache distributed cache backend enabled by default) | — | 6379 |
-| MongoDB | NoSQL | — | 27017 |
-| VectorDB | Vector database | sz-orm-vector | 19530 |
-| PureJsDb | JS engine DB | — | — |
-| Informix | `InformixDialect` (SKIP FIRST pagination) | SQL generation only: SQL generation only, no real driver connection | 9088 |
-| SAP HANA | `SapHanaDialect` (computed columns + CE functions) | sz-orm-sqlx (`dialect-saphana-driver` feature, based on `hdbconnect_async` v0.32.0) | 39015 |
-| Firebird | `FirebirdDialect` (GENERATOR/SEQUENCE + EXECUTE BLOCK) | SQL generation only: SQL generation only, no real driver connection | 3050 |
-| SzRSQL | `SzrsqlDialect` (delegates to `PostgreSqlDialect`, pgwire v3.0) | sz-orm-sqlx (`szrsql://` scheme, reuses sqlx PostgreSQL driver; verified against SzRSQL v1.0.0-rc.2 real-connection integration tests 8/8) | 6543 |
+| Database | Dialect | Real Connection | Real-DB Verification | Default Port |
+|--------|------|----------|----------|----------|
+| MySQL | `MySqlDialect` (backtick) | sz-orm-sqlx | ✅ Matrix MY1~MY10 + deep differential MY11~MY16 | 3306 |
+| PostgreSQL | `PostgreSqlDialect` (double quote) | sz-orm-sqlx | ✅ Matrix PG1~PG7 + deep differential PG11~PG16 | 5432 |
+| SQLite 3.35+ | `SqliteDialect` | sz-orm-sqlx | ✅ Matrix SQ1~SQ7 + deep differential SQ11~SQ16 (bundled, runs unconditionally) | — |
+| Oracle 23ai | `OracleDialect` (`:N` placeholder + OFFSET/FETCH) | sz-orm-oracle (based on `oracle` crate / ODPI-C binding) | ✅ Matrix OR1~OR10 + deep differential OR11~OR16 | 1521 |
+| OceanBase | compatible with `MySqlDialect` | — | ✅ Matrix OC1~OC6 | 2881 |
+| SQL Server | `SqlServerDialect` (independent impl, TDS protocol) | sz-orm-mssql (based on `tiberius` crate) | ✅ MZ matrix + deep differential MSSQL11~MSSQL16 | 1433 |
+| MariaDB | `MariaDbDialect` (delegates to `MySqlDialect`) | sz-orm-sqlx | ✅ MZ matrix + deep differential MDB11~MDB16 | 3306 |
+| TiDB | `TiDbDialect` (delegates to `MySqlDialect`) | sz-orm-sqlx | ✅ MZ matrix + deep differential TDB11~TDB16 | 4000 |
+| ClickHouse | `ClickHouseDialect` (independent impl, not MySQL compatible) | — | ✅ MZ matrix + deep differential CK11~CK16 | 8123 |
+| DB2 | `Db2Dialect` (double quote + FETCH FIRST) | — (container CLP channel) | ✅ MZ matrix + deep differential DBC11~DBC16 | 50000 |
+| openGauss | `GaussDbDialect` (delegates to PG dialect family) | sz-orm-sqlx | ✅ MZ matrix + deep differential GA11~GA16 | 5432 |
+| Dameng | `DamengDialect` (Oracle-style DDL / double quote) | — (disql CLI channel) | ✅ Matrix DM1~DM3 + deep differential DM11~DM16 | 5236 |
+| Kingbase | `KingbaseDialect` (delegates to PG dialect family) | sz-orm-sqlx | ✅ Matrix KB1~KB4 + deep differential KB11~KB16 | 54321 |
+| GBase 8s | `GBaseDialect` (delegates to `SqlServerDialect`; TDS-gateway boundary documented) | — (dbaccess CLI channel) | ✅ Matrix GB1~GB3 | 9088 |
+| PolarDB | `PolarDbDialect` (delegates to PG dialect family; PolarDB for PostgreSQL only — PolarDB-X uses the MySQL family) | — | ✅ Matrix PLX1~PLX6 (PolarDB-X all-in-one image) | — |
+| DuckDB | `DuckDBDialect` (independent impl, supports INSERT OR IGNORE) | — | ⚠️ SQL generation + SQLite differential only | — |
+| Redis | NoSQL (no SQL dialect, L2Cache distributed cache backend enabled by default) | — | — | 6379 |
+| MongoDB | NoSQL | — | — | 27017 |
+| VectorDB | Vector database | sz-orm-vector | — | 19530 |
+| PureJsDb | JS engine DB | — | — | — |
+| Informix | `InformixDialect` (SKIP FIRST pagination) | SQL generation only: SQL generation only, no real driver connection | ⚠️ SQL generation only (no community image; real-DB kept to CI) | 9088 |
+| SAP HANA | `SapHanaDialect` (computed columns + CE functions) | sz-orm-sqlx (`dialect-saphana-driver` feature, based on `hdbconnect_async` v0.32.0) | ✅ quote sweep HXE container real-DB run | 39015 |
+| Firebird | `FirebirdDialect` (GENERATOR/SEQUENCE + EXECUTE BLOCK) | SQL generation only: SQL generation only, no real driver connection | ✅ quote sweep Firebird 5.0 container real-DB run | 3050 |
+| SzRSQL | `SzrsqlDialect` (delegates to `PostgreSqlDialect`, pgwire v3.0) | sz-orm-sqlx (`szrsql://` scheme, reuses sqlx PostgreSQL driver; verified against SzRSQL v1.0.0-rc.2 real-connection integration tests 8/8) | ✅ integration_szrsql 8/8 + M1~M9 + SZ1~SZ13 | 6543 |
+
+> **"Real-DB verification" two-tier legend**: ✅ = has real-connection integration tests (suite/deep-differential batch noted);
+> ⚠️ = SQL-generation surface verified only (no dedicated real-connection suite); — = not applicable (NoSQL / no SQL surface).
+> Snowflake/Redshift/Sybase/CockroachDB/YugabyteDB are SQL-generation-layer dialects (⚠️) and are not listed separately.
 
 Use `get_dialect(DbType::MySQL)` to get a dialect instance.
 
