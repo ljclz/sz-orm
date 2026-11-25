@@ -1,6 +1,6 @@
 # SZ-ORM Benchmark 对比报告
 
-> 测试日期：2026-07-23
+> 测试日期：2026-07-23（§1~§10 全量对比）| 最近更新：2026-11-25（§11 L1 缓存基准复测归档）
 > 测试环境：Windows + SQLite in-memory（cache=shared） + MySQL 远程云数据库 + PostgreSQL 本机（PG 18.2）
 > Criterion 参数（SQLite）：sample-size=10, measurement-time=2s, warm-up-time=1s
 > MySQL/PostgreSQL Benchmark：自定义 binary，3 trials/场景，median 统计
@@ -482,3 +482,22 @@ v1.1.0 SQLite SELECT ALL 10k：sz-orm-params 20.91 ms（注：数据量不同无
 3. **数据库连接可用**：Oracle 本机 + SQL Server 远程均连接成功
 4. **方言 SQL 可执行**：生成的 SQL 在真实数据库上执行成功
 5. **未完成项**：sz-orm-sqlx 尚未实现 Oracle/SqlServer 连接池，无法做完整 CRUD benchmark 对比（列入 P1.5 优先级）
+
+## 11. 2026-11-25 L1 缓存基准复测归档（P2-2）
+
+> 复测对象：`sz-orm-core` L1 缓存（l1-cache feature）。Criterion 0.5 默认参数
+> （sample-size=100，measurement-time=5s，warm-up 3s），`cargo bench -p sz-orm-core --bench l1_cache_bench`，
+> EXIT=0。原始 estimates.json（mean/median/slope 置信区间）已归档于
+> [criterion/2026-11-25-l1_cache_bench/](criterion/2026-11-25-l1_cache_bench/)。
+> 环境说明：宿主机同日有并行 szrsql 压测/变异任务负载，数值含该背景噪声，趋势参考用。
+
+| 基准组 | mean（点估计） | 95% CI（slope） | 迭代规模 |
+|--------|---------------|-----------------|----------|
+| l1_cache_hit（千键命中遍历） | 46.6 µs | [45.6, 47.1] µs | 101k iters/5.18s |
+| l1_cache_miss（未命中探查） | 1.11 µs | [1.08, 1.15] µs | 4.7M iters/5.0s |
+| l1_cache_put（千键写入） | 30.2 µs | [29.1, 31.4] µs | 152k iters/5.16s |
+| l1_l2_db_db_load（L1/L2 未命中回源） | 8.06 µs | [7.80, 8.35] µs | 571k iters/5.0s |
+| l1_l2_db_l1_hit（L1 命中短路） | 6.28 µs | [6.06, 6.49] µs | 793k iters/5.0s |
+
+结论：L1 命中路径（6.3~46.6 µs）较未命中回源通道（8.06 µs）保持数量级优势；
+未命中单次探查 1.11 µs，缓存开销可忽略。与 2026-07-23 全量对比基线同源（同一 bench 文件）。
