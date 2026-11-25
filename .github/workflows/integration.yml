@@ -220,3 +220,86 @@ jobs:
 
       - name: Run real WebSocket server tests (sz-orm-websocket, server)
         run: cargo test --package sz-orm-websocket --features server -- --ignored --nocapture
+
+  # =============================================================================
+  # 深度差分方言矩阵套件（2026-11-25 竞品评测 P1-1）
+  # 13 站矩阵中 GitHub 托管 CI 可承载的引擎经 services 真连；无 services 的引擎
+  # 套件依赖自身 env 门控自动跳过（Option 型 URL 未配置即 skip-pass，保持绿）。
+  # 边界登记：
+  # - integration_mariadb / _tidb / _oceanbase 的 matrix_mz_* 读 SZ_ORM_MYSQL_URL
+  #   且缺省回退 127.0.0.1:3306——本 job 虽有 MySQL service，但那三套件的断言是
+  #   引擎专属（SEQUENCE/ TiDB 事务 / OB 变量与分区），误连 MySQL 服务会假红，
+  #   故不在本 job 运行，由对应引擎容器门禁/自托管 G20 承载。
+  # - oracle / mssql / db2(CLP) / dameng / gbase / gaussdb / clickhouse 套件为
+  #   panic 式凭据门控或需专用容器/CLI，不在托管 CI 运行（见 AGENTS.md 门禁 7/20）。
+  # - szrsql 矩阵（M1~M9 + SZ1~SZ13）已由上方 integration job 承载。
+  # =============================================================================
+  dialect-matrix:
+    name: Dialect Matrix Suites (env-gated)
+    runs-on: ubuntu-latest
+    # 与 integration job 同触发口径：PR 需 run-integration 标签；定时/手动始终运行
+    if: |
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'run-integration')
+    services:
+      mysql:
+        image: mysql:9.7
+        env:
+          MYSQL_ROOT_PASSWORD: szormtestpwd
+          MYSQL_DATABASE: sz_orm_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pszormtestpwd"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: szormtestpwd
+          POSTGRES_DB: sz_orm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      SZ_ORM_MYSQL_URL: mysql://root:szormtestpwd@127.0.0.1:3306/sz_orm_test
+      SZ_ORM_PG_URL: postgres://postgres:szormtestpwd@127.0.0.1:5432/sz_orm_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-dialect-matrix-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-dialect-matrix-
+
+      # SQLite 矩阵：rusqlite/sqlx bundled 引擎，免 env 无条件真跑（SQ1~SQ7）
+      - name: SQLite dialect matrix (bundled, unconditional)
+        run: cargo test --package sz-orm-core --test integration_sqlite_matrix -- --nocapture --test-threads=1
+
+      # MySQL 矩阵（MY1~MY10）：经 service 真连
+      - name: MySQL dialect matrix (real via service)
+        run: cargo test --package sz-orm-core --test integration_mysql_matrix -- --ignored --nocapture --test-threads=1
+
+      # PostgreSQL 矩阵（PG1~PG7）：经 service 真连
+      - name: PostgreSQL dialect matrix (real via service)
+        run: cargo test --package sz-orm-core --test integration_pg_matrix -- --ignored --nocapture --test-threads=1
+
+      # 无 service 引擎：env 门控自动跳过路径必须为绿（PolarDB-X=PLX、Kingbase=KB）
+      - name: Env-gated suites auto-skip without credentials (PolarDB-X / Kingbase)
+        run: |
+          cargo test --package sz-orm-core --test integration_polardbx -- --ignored --test-threads=1
+          cargo test --package sz-orm-core --test integration_kingbase -- --ignored --test-threads=1
