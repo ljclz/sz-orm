@@ -64,7 +64,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc -p sz-orm-core --no-deps → Finished, EXIT
 
 **整改**：
 - `missing_docs_scan.txt`（139 行过时警告）替换为状态说明，注明当前 cargo doc 无 missing docs 警告及重新生成命令。
-- `AGENTS.md:22` 标题 "24 道门禁" → "25 道门禁"（表本身 25 行）。
+- `AGENTS.md:23` 门禁表标题行（原钉第 22 行 "24 道门禁" → "25 道门禁"；2026-11-25 门禁表增至 36 行并改题为"门禁清单（提交前必过）"，行号随之前移）。
 - `docs/README.md:33` "10 道门禁" → "25 道门禁"。
 - `README.md:96` "23 gates" → "25 gates"。
 
