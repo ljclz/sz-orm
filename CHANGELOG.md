@@ -9,7 +9,7 @@
 
 ## [Unreleased]
 
-- (空——下一批从这里登记)
+- test(sz-orm-sqlx): szrsql 2026-11-25 复测（master tip `15cdf46bd`，含 RLS 修复族 ADV-04/12/23/24 + PERF-19/21 根修 60+ 提交）——**23/23 全绿 ×3 轮稳定 + 零回归 integration_szrsql 8/8 + kill_recover 1/1**；过程定性：首轮 19/4（M4 空读/SZ1/SZ4/SZ5）经 psycopg2 双协议探针证明引擎四形态语义全部正确——**根因系 SZ5 测试 SQL 自身不合法**（INSERT 漏无默认值 PK 列 id，PG 语义应 23502；旧版 szrsql 宽松自动补 id 掩盖，本批上游对齐 PG 严格拒绝属正确性改进），其错误状态污染服务器端共享状态连带 M4/SZ1/SZ4 假失败；修正测试 SQL（显式提供 id）后全绿。教训：**套件批量失败先找共同污染源，勿急于登记多个上游缺陷**（报告 §三-E，audit-verify 8 通过 0 失败，探针 /d/tmp/sz_probe_1125.py）
 
 ## [10.13.5] - 2026-11-21
 

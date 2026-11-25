@@ -1069,8 +1069,12 @@ async fn matrix_sz5_fts_to_tsquery_forwarded() {
     ))
     .await
     .unwrap();
+    // id 显式提供：PG 语义对无默认值的 PK 列缺省 INSERT 报 23502（2026-11-25
+    // szrsql master 15cdf46bd 起与 PG 对齐严格拒绝；旧版宽松自动补 id）。
+    // 实测该非法 INSERT 的错误状态会污染服务器端共享缓存，连带 M4/SZ1/SZ4
+    // 假失败——修正后套件 23/23 稳定（psycopg2 探针证 23502 与 PG18 一致）。
     conn.execute(&format!(
-        "INSERT INTO {table} (\"titleText\") VALUES ('quick brown fox'),('lazy dog')"
+        "INSERT INTO {table} (id, \"titleText\") VALUES (1, 'quick brown fox'),(2, 'lazy dog')"
     ))
     .await
     .unwrap();

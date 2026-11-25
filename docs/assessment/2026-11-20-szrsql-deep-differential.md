@@ -78,6 +78,15 @@ szrsql 侧按回执修复并合入 master 后，sz-orm 侧以**隔离 worktree**
 - sz-orm 侧同步：SZ11 留档注释更新为"上游已修复"（integration_szrsql_matrix.rs:1192）、M4 陈旧断言消息清理（:659）、M5b 注释纠偏（:667，DISCARD 已支持后测试保留池稳定性验证语义）
 - 构建坑登记：本机后台 shell 下 cargo 长构建会在 szrsql-bin 最终编译阶段被静默终止（exit 127×3 次，无错误输出无事件日志；同一命令前台 5m08s 成功）——**跨仓库长构建须前台执行**；szrsql `[profile.release] lto = true` 的链接内存峰值会放大该问题
 
+## 三-E、2026-11-25 复测（master tip `15cdf46bd`，含 RLS/PERF 修复族）
+
+szrsql master 自 `6ed44c94f` 后合入 RLS 修复族（ADV-04/12/23/24，含 PK 点查快路径 RLS 读过滤、系统表身份函数去硬编码）与 PERF-19/21 根修等 60+ 提交。sz-orm 侧隔离 worktree @ `15cdf46bd` 重建（前台 8m53s）真连复测：
+
+- 首轮 **19 passed / 4 failed**（M4 空读 / SZ1 EXCLUDED / SZ4 M1 guard / SZ5 not-null violation）——**独立探针（psycopg2，简单+扩展协议双形态）证明四项形态引擎语义全部正确**：SZ1 冲突更新 v=99、SZ4 CTE 绑参 count=2、M4 新连接可见性 (100,)、SZ5 报 23502 与 PG18 一致
+- **根因定性**：SZ5 是 sz-orm 测试自身 SQL 不合法（INSERT 漏无默认值 PK 列 id——PG 语义本应 23502，旧版 szrsql 宽松自动补 id 掩盖了这一点；本批上游对齐 PG 严格拒绝，属正确性改进）。该非法 INSERT 的错误状态污染服务器端共享状态，连带 M4/SZ1/SZ4 假失败——**修正测试 SQL（显式提供 id）后套件连续 3 轮 23/23 全绿**，零回归 `integration_szrsql` 8/8 + `kill_recover` 1/1
+- sz-orm 侧修正：SZ5 INSERT 显式提供 id 并注释缘由（integration_szrsql_matrix.rs:1072）；断言与覆盖面不变
+- 证据：/d/tmp/sz_probe_1125.py（四形态双协议探针输出）；教训：**套件批量失败时先找共同污染源（如单测试的非法 SQL 错误状态），勿急于登记多个上游缺陷**；旧版引擎的宽松行为可能掩盖测试 SQL 不合法——引擎收紧后会以"无关测试批量假失败"的形式暴露
+
 ## 四、登记
 
 - CHANGELOG [Unreleased] 条目随本批 commit 更新。
