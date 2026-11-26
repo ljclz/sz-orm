@@ -2895,6 +2895,106 @@ mod tests {
             msg
         );
     }
+
+    // ===== 盲区修复批：MISSED 存活突变针对性测试 =====
+
+    #[test]
+    fn test_put_full_eviction_prefers_expired_key_over_lru() {
+        // :398 iter_keys→once("") 与 :483 LruIter::next→None 双杀：
+        // 缓存满时的过期优先淘汰依赖 iter_keys 全量遍历。
+        // 场景：K1（T 表，短 TTL，已过期且非 LRU 端）+ K2（未过期），
+        // 正常实现淘汰 K1；突变版遍历为空/只剩 "" → 回退 LRU 端 → 误淘汰 K2。
+        let cache = L2Cache::new().with_max_size(2);
+        let k1 = CacheKey::by_pk("T", 1);
+        let k2 = CacheKey::by_pk("U", 2);
+        let k3 = CacheKey::by_pk("V", 3);
+        cache.put(&k1, Value::I64(1), Some(Duration::from_millis(10)));
+        cache.put(&k2, Value::I64(2), None);
+        // get 命中把 K1 提到 MRU 端 → K2 成为 LRU 端
+        assert_eq!(cache.get(&k1), Some(Value::I64(1)));
+        thread::sleep(Duration::from_millis(50));
+        assert!(cache.get(&k1).is_none(), "K1 已过 TTL 应读不到");
+        // 触发淘汰：K1 过期应被优先选中，K2 保留
+        cache.put(&k3, Value::I64(3), None);
+        assert_eq!(cache.size(), 2);
+        assert!(
+            cache.contains(&k2),
+            "未过期的 K2 不应被淘汰（过期优先策略应命中 K1）"
+        );
+        assert!(cache.contains(&k3), "新插入的 K3 应存在");
+    }
+
+    #[test]
+    fn test_lru_order_len_reflects_touch_and_remove() {
+        // :416 LruOrder::len→0 杀灭：len 必须反映真实键数。
+        // LruOrder 为私有实现，经同文件测试模块直测行为面：
+        // touch 两个键 → len 2；remove 一个 → len 1；再 remove 不存在键 → len 1。
+        let mut order = LruOrder::new();
+        assert_eq!(order.len(), 0, "空 order len 应为 0");
+        order.touch("a");
+        order.touch("b");
+        assert_eq!(order.len(), 2, "touch 两个键后 len 应为 2");
+        order.remove("a");
+        assert_eq!(order.len(), 1, "remove 一个键后 len 应为 1");
+        order.remove("not-exist");
+        assert_eq!(order.len(), 1, "remove 不存在键不应改变 len");
+    }
+
+    #[test]
+    fn test_put_victim_cleanup_keeps_survivor_in_table_index() {
+        // :635 retain(|k| k != &victim) 的 !=→== 杀灭：
+        // LRU 淘汰 K1 后，table_index["T"] 必须保留存活的 K2、清掉 K1；
+        // 突变版反向保留 → invalidate_table 误删对象 → K2 漏失效。
+        let cache = L2Cache::new().with_max_size(2);
+        let k1 = CacheKey::by_pk("T", 1);
+        let k2 = CacheKey::by_pk("T", 2);
+        let k3 = CacheKey::by_pk("U", 3);
+        cache.put(&k1, Value::I64(1), None);
+        cache.put(&k2, Value::I64(2), None);
+        // 满 2 条，插入 K3 → LRU 淘汰 K1，table_index["T"] 应剩 [K2]
+        cache.put(&k3, Value::I64(3), None);
+        cache.invalidate_table("T");
+        assert!(
+            !cache.contains(&k2),
+            "invalidate_table 应删除存活的 K2（其仍在 table_index 中）"
+        );
+        let tbl = cache.table_stats("T").expect("T 表统计应存在");
+        assert_eq!(
+            tbl.evictions, 1,
+            "T 表应恰好失效 1 条（被淘汰的 K1 已不在索引）"
+        );
+    }
+
+    #[test]
+    fn test_invalidate_table_updates_lru_order_and_size() {
+        // :783 actually_removed > 0 的 `>`→`<` 杀灭：
+        // 表级失效必须同步清理 access_order；突变版跳过 → LRU 链残留
+        // 幽灵键 → 后续淘汰选到幽灵键做空删除 → 缓存超容量膨胀。
+        let cache = L2Cache::new().with_max_size(2);
+        let k1 = CacheKey::by_pk("T", 1);
+        let k2 = CacheKey::by_pk("T", 2);
+        cache.put(&k1, Value::I64(1), None);
+        cache.put(&k2, Value::I64(2), None);
+        cache.invalidate_table("T");
+        assert_eq!(cache.size(), 0, "整表失效后应为空");
+        // 重新填充 3 个键：正常版 LRU 链干净，第 3 个触发真实淘汰；
+        // 突变版幽灵键占据 LRU 头部 → 淘汰做空删除 → size 超容量。
+        let k3 = CacheKey::by_pk("U", 3);
+        let k4 = CacheKey::by_pk("V", 4);
+        let k5 = CacheKey::by_pk("W", 5);
+        cache.put(&k3, Value::I64(3), None);
+        cache.put(&k4, Value::I64(4), None);
+        cache.put(&k5, Value::I64(5), None);
+        assert!(
+            cache.size() <= 2,
+            "容量 2 的缓存不得超容量膨胀，实际 {}",
+            cache.size()
+        );
+        assert!(
+            !cache.contains(&k3),
+            "最早的 K3 应按 LRU 被淘汰（而非幽灵键顶替）"
+        );
+    }
 }
 
 // ============================================================================

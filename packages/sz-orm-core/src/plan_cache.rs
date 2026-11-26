@@ -2281,6 +2281,305 @@ mod tests {
         assert_eq!(h.hot_sqls, ["SELECT * FROM users", "SELECT * FROM orders"]);
         assert_eq!(h.access_freqs, [5u64, 3]);
     }
+
+    // ===== 盲区修复批：MISSED 存活突变针对性测试 =====
+
+    #[test]
+    fn test_extract_tables_from_str_second_from_offset() {
+        // :151 `+`→`*`（abs_pos = search_pos + pos）与 :152 `+`→`*`（rest 切片起点）
+        // 双杀：不可解析 SQL 含两个 `from `，第二个关键字的绝对定位必须正确，
+        // 否则从错误偏移取切片（越界 panic）或提取错误表名。
+        let sql = "garbage from t1 junk from t2 tail";
+        let tables = SqlNormalizer::extract_tables(sql);
+        assert_eq!(
+            tables,
+            vec!["t1".to_string(), "t2".to_string()],
+            "两个 from 的表名都应按正确偏移提取: {tables:?}"
+        );
+    }
+
+    #[test]
+    fn test_extract_tables_from_str_dot_kept_in_qualified_name() {
+        // :155 `==`→`!=`（*c == '.'）杀灭：限定表名中的点必须保留。
+        let sql = "nonsense from my_db.users here";
+        let tables = SqlNormalizer::extract_tables(sql);
+        assert_eq!(
+            tables,
+            vec!["my_db.users".to_string()],
+            "限定表名应含 schema 点号，不得在 . 处截断: {tables:?}"
+        );
+    }
+
+    #[test]
+    fn test_extract_tables_from_str_pure_numeric_table_rejected() {
+        // :157 `&&`→`||`（纯数字表名过滤）杀灭：`from 456` 不得产出表名。
+        let sql = "garbage from 456 tail";
+        let tables = SqlNormalizer::extract_tables(sql);
+        assert!(
+            tables.is_empty(),
+            "纯数字标识符应被过滤，不得进入表索引: {tables:?}"
+        );
+    }
+
+    #[test]
+    fn test_new_with_evictors_expand_ceiling_exact() {
+        // :549 `*`→`+`（max_capacity = max_size + 4）杀灭：
+        // 扩容精确钉死 150；突变版上限 100+4=104 会截断扩容结果。
+        let mut cache = PlanCache::new_with_evictors(
+            100,
+            None,
+            TtlEvictConfig::default(),
+            SizeLimitConfig::default(),
+        );
+        let sql = "SELECT * FROM users";
+        for _ in 0..6 {
+            cache.get_or_parse(sql).expect("parse");
+        }
+        assert!(cache.adjust_capacity(), "命中率 5/6≈0.833>0.8 应扩容");
+        assert_eq!(cache.capacity(), 150, "min(100*3/2=150, max_capacity=400)");
+    }
+
+    #[test]
+    fn test_new_with_evictors_shrink_floor_converges() {
+        // :548 `/`→`*`（min_capacity = max_size * 4）杀灭：
+        // 反复缩容应收敛在 min_capacity=max_size/4=25；
+        // 突变版 min_capacity=400=上限导致容量无下限收缩。
+        let mut cache = PlanCache::new_with_evictors(
+            100,
+            None,
+            TtlEvictConfig::default(),
+            SizeLimitConfig::default(),
+        );
+        for i in 1..=10u32 {
+            cache
+                .get_or_parse(&format!("SELECT * FROM t{i}"))
+                .expect("parse");
+        }
+        // 100→66→44→29→19→触底 25 并停在那里（19*2/3=12 < 25 → max(12,25)=25）
+        for _ in 0..10 {
+            cache.adjust_capacity();
+        }
+        assert_eq!(
+            cache.capacity(),
+            25,
+            "缩容应收敛在 min_capacity = 100/4 = 25"
+        );
+    }
+
+    #[test]
+    fn test_lru_eviction_removes_stale_table_index_entry() {
+        // :831 remove_from_table_index→() 杀灭：LRU 淘汰后 table_index 不得残留
+        // 被淘汰条目的 hash，否则 invalidate_table 会虚报失效数。
+        let cache = PlanCache::new(2, None);
+        cache.get_or_parse("SELECT * FROM t1").expect("parse"); // hash_a
+        cache
+            .get_or_parse("SELECT * FROM t1 WHERE id = 2")
+            .expect("parse"); // hash_b
+                              // 插入第三个 SQL → LRU 淘汰 hash_a；正常实现会把 hash_a 从
+                              // table_index["t1"] 中清掉。
+        cache
+            .get_or_parse("SELECT * FROM t2 WHERE id = 3")
+            .expect("parse");
+        assert_eq!(cache.size(), 2, "容量 2，此时应恰有 2 条");
+        // 突变版：table_index["t1"] 残留 hash_a → 返回 2；正常版：只剩 hash_b → 1。
+        let removed = cache.invalidate_table("t1");
+        assert_eq!(removed, 1, "invalidate_table 只应失效存活的 1 条 t1 条目");
+        assert_eq!(cache.size(), 1, "t1 条目失效后只剩 t2 的 1 条");
+    }
+
+    #[test]
+    fn test_lruk_evict_exact_capacity_boundary() {
+        // :2314 `<`→`<=`（access_history.len() < self.capacity，报告记 :2308:38）杀灭：
+        // len == capacity 恰好触顶时必须能淘汰，突变版返回 None。
+        let mut replacer = LruKReplacer::new(2, 2);
+        replacer.access(1);
+        replacer.access(2);
+        assert_eq!(replacer.len(), 2);
+        let evicted = replacer.evict();
+        assert!(
+            evicted.is_some(),
+            "len==capacity 边界应允许淘汰，不得返回 None"
+        );
+        assert_eq!(replacer.len(), 1, "淘汰后应恰好剩 1 个键");
+    }
+
+    #[test]
+    fn test_lruk_access_history_trims_to_k_entries() {
+        // :2307 `>`→`<=`（history.len() > self.k，报告记 :2308:38）杀灭：
+        // history 最多保留 k 条；突变版在 len<=k 时也 remove，
+        // 任何键的 history 恒为 1 条 → 全部键不计命中 → 命中率归零。
+        let mut replacer = LruKReplacer::new(2, 10);
+        for _ in 0..3 {
+            replacer.access(7);
+        }
+        // 突变版：history 恒 1 条（< k=2）→ hit_rate 0.0
+        let rate = replacer.hit_rate();
+        assert!(
+            (rate - 1.0).abs() < 1e-9,
+            "键 7 已访问 3 次（≥k=2），hit_rate 应为 1.0，实际 {rate}"
+        );
+    }
+
+    #[test]
+    fn test_lruk_evict_hot_key_uses_kth_ago_timestamp() {
+        // :2321 `>=`→`<`（history.len() >= self.k，报告记 :2315:45）杀灭：
+        // 达到 k 次访问的键应以 history[0]（k 次前的时间）为参照，
+        // 突变版改用 now → 热键反而成为"最新"不被淘汰。
+        let mut replacer = LruKReplacer::new(2, 2);
+        // 键 1：两次访问（第二访问后立即休眠，使 history[0] 远古）
+        replacer.access(1);
+        replacer.access(1);
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        // 键 2：单次新近访问（len=1 < k → 参照本就是 now）
+        replacer.access(2);
+        // 正常：键 1 参照 = 30ms 前的 history[0] → 最旧 → 淘汰键 1。
+        // 突变版：键 1 len=2，`2 < 2` 为假 → 参照 now → 键 2 更旧 → 淘汰键 2。
+        let evicted = replacer.evict().expect("容量已满必须能淘汰");
+        assert_eq!(evicted, 1, "应淘汰参照时间最久远的键 1");
+    }
+
+    // （:2320:50 `ref_time < oldest_time` → `<=` 登记为等价突变：
+    //   两键参照时间严格不等时 < 与 <= 同解；相等时仅影响 HashMap 迭代
+    //   顺序下的平局易主，淘汰任一同刻键均满足"淘汰最旧"契约，
+    //   行为面无稳定可观测差异，不强行构造测试。）
+
+    #[test]
+    fn test_lruk_hit_rate_boundary_k_minus_one_access() {
+        // :2347 `>=`→`<`（h.len() >= self.k，报告记 :2341:33）杀灭：
+        // 恰好 k-1=1 次访问的键不得计入命中。
+        let mut replacer = LruKReplacer::new(2, 10);
+        replacer.access(1); // 1 次 < k → 未命中
+        replacer.access(1); // 2 次 ≥ k → 命中
+        replacer.access(2); // 键 2 仅 1 次 → 未命中
+        let rate = replacer.hit_rate();
+        assert!(
+            (rate - 0.5).abs() < 1e-9,
+            "1/2 键达到 k 次访问，hit_rate 应为 0.5，实际 {rate}"
+        );
+    }
+
+    #[test]
+    fn test_adaptive_capacity_shrink_exact_value() {
+        // :2403 `*`→`+`（current as f64 * 0.8，报告记 :2397:49）杀灭：
+        // 缩容精确钉死 9；突变版 12+0.8=12.8→12 不变化（adapt 返回 false）。
+        let mut cap = AdaptiveCacheCapacity::new(8, 100); // current 从 min=8 起步
+        cap.record_hit_rate(0.5); // avg=0.5 < 0.85 → 扩容路径
+        assert!(cap.adapt(), "低命中率应扩容");
+        assert_eq!(cap.current(), 12, "8 * 1.5 = 12");
+        // 12 条 0.99 采样：avg=(0.5+12×0.99)/13≈0.952 > 0.95 → 缩容路径
+        for _ in 0..12 {
+            cap.record_hit_rate(0.99);
+        }
+        assert!(cap.adapt(), "avg>0.95 应缩容");
+        assert_eq!(
+            cap.current(),
+            9,
+            "12 * 0.8 = 9.6→9；突变版 (12+0.8)=12 不变应被识破"
+        );
+    }
+
+    #[test]
+    fn test_multi_strategy_evict_ttl_remaining_drives_candidate() {
+        // :2717 `1.0 - (elapsed/ttl)` 的 `-`→`+` 与 `-`→`/`（报告记 :2711:37）双杀：
+        // 接近过期的条目 ttl_remaining 应趋近 0 → 综合分最低 → 优先淘汰；
+        // 突变版 remaining 被 clamp 到 1.0 → 权重反超小计划条目 → 选错候选。
+        let ttl = Duration::from_secs(5);
+        // 条目 A：elapsed≈4.5s（remaining≈0.1），大计划（size 因子 2）
+        let a = PlanCacheEntry {
+            ast: None,
+            analysis: Some(Arc::new("a".repeat(2500))),
+            created_at: Instant::now() - Duration::from_millis(4500),
+            tables: vec![],
+            ttl: Some(ttl),
+        };
+        // 条目 B：elapsed≈0.5s（remaining≈0.9），小计划（size 因子 0）
+        let b = PlanCacheEntry {
+            ast: None,
+            analysis: Some(Arc::new("b".repeat(500))),
+            created_at: Instant::now() - Duration::from_millis(500),
+            tables: vec![],
+            ttl: Some(ttl),
+        };
+        let mut entries = HashMap::new();
+        entries.insert(101u64, a);
+        entries.insert(202u64, b);
+
+        let evictor = MultiStrategyEvictor::new(
+            TtlEvictConfig {
+                default_ttl: ttl,
+                evict_interval: Duration::from_secs(3600),
+            },
+            SizeLimitConfig {
+                max_entries: 1,
+                max_memory_bytes: usize::MAX,
+            },
+        );
+        // entry_count=2 > max_entries=1 → 超限走权重淘汰；两 TTL 均未到期。
+        let candidates = evictor.evict(&entries, 2, 0);
+        assert_eq!(
+            candidates.first().copied(),
+            Some(101),
+            "ttl_remaining≈0.1 的条目 101 综合分最低应被选中淘汰"
+        );
+    }
+
+    #[test]
+    fn test_hot_sql_history_is_empty_reflects_add() {
+        // :3128 is_empty→true 杀灭：add 后 is_empty 必须翻转。
+        let mut h = HotSqlHistory::new();
+        assert!(h.is_empty(), "新历史应为空");
+        h.add("SELECT 1", 1);
+        assert!(!h.is_empty(), "add 之后不得再报告为空");
+    }
+
+    #[test]
+    fn test_prewarm_save_hot_sql_history_persists_and_error_path() {
+        // :3251 save_hot_sql_history→Ok(()) 杀灭：
+        // ① 正常路径落盘可回读（突变版跳过写入 → load 返回 None）；
+        // ② 写入目标为已存在目录时必须返回 Err（突变版恒 Ok）。
+        let base = std::env::temp_dir().join(format!("sz_orm_prewarm_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("history_dir")).expect("create temp dir");
+
+        // ① 正常落盘 + 回读
+        let cfg_ok = PlanPrewarmConfig {
+            topk: 10,
+            decay_factor: 0.5,
+            history_path: base.join("history_dir").join("hot.json"),
+        };
+        let prewarm = PlanCachePrewarm::new(cfg_ok);
+        let mut history = HotSqlHistory::new();
+        history.add("SELECT * FROM users", 7);
+        history.add("SELECT * FROM orders", 3);
+        prewarm
+            .save_hot_sql_history(&history)
+            .expect("合法路径保存应成功");
+        assert!(
+            prewarm.config().history_path.exists(),
+            "保存后历史文件应真实落盘"
+        );
+        let loaded = prewarm
+            .load_hot_sql_history()
+            .expect("刚保存的历史应能回读");
+        assert_eq!(
+            loaded.hot_sqls,
+            vec!["SELECT * FROM users", "SELECT * FROM orders"]
+        );
+        assert_eq!(loaded.access_freqs, vec![7, 3]);
+        assert!(prewarm.cached_history().is_some(), "cached_history 应有值");
+
+        // ② 目标路径是已存在的目录 → 写入必须失败并返回 Err
+        let cfg_err = PlanPrewarmConfig {
+            topk: 10,
+            decay_factor: 0.5,
+            history_path: base.join("history_dir"), // 目录本身
+        };
+        let prewarm_err = PlanCachePrewarm::new(cfg_err);
+        let result = prewarm_err.save_hot_sql_history(&history);
+        assert!(result.is_err(), "写入目录路径必须返回 Err");
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }
 /// LRU-K 替换器：基于最近 K 次访问时间戳淘汰最久未访问的键
 #[derive(Debug, Clone)]
