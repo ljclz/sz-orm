@@ -53,6 +53,10 @@
   retry 模块 21/21 通过；**变异复跑验证留待 B2 批窗口**（单轮 2h，本会话不重跑）。
 - 试点结论：流程跑通（含失败重启），小模块全文件轮约 2h；B2 起按 §二 排期执行，
   每批一个模块、`--jobs 2`、独立 target、干净 worktree、Pass 线 70%。
+- **复跑收口（2026-11-26，HEAD 012b61d7，同 worktree 同 target 续跑）**：
+  18 变异体 → **8 caught / 0 missed / 1 unviable / 0 timeout，viable 杀率 100%（8/8）**
+  ——首轮 5 项 missed 经 `test_retry_policy_delay_jitter_bounds_and_spread` 补测后全部杀灭，
+  试点达标（>70% 线）并闭环。B2 批同期启动。
 
 ## 四、坑位纪律（历史教训固化）
 
