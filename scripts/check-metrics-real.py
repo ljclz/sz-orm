@@ -112,6 +112,21 @@ def read_workspace_version():
     return vm.group(1) if vm else ""
 
 
+def count_workspace_members():
+    """工作空间成员数以根 Cargo.toml 的 members 数组为唯一权威来源。
+
+    旧实现 len(packages/sz-orm-*) + 2（cli + examples）无法覆盖 packages/ 之外的
+    新增成员（如 examples/quickstart-sqlite），会与门禁 12 的成员口径漂移。
+    """
+    path = os.path.join(ROOT, "Cargo.toml")
+    try:
+        txt = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return 0
+    m = re.search(r"^members\s*=\s*\[(.*?)\]", txt, re.S | re.M)
+    return len(re.findall(r'"([^"]+)"', m.group(1))) if m else 0
+
+
 def real_metrics():
     pkg_dirs = [d for d in os.listdir(os.path.join(ROOT, "packages")) if d.startswith("sz-orm")]
     tests = count_test_annotations()
@@ -121,7 +136,7 @@ def real_metrics():
         "test_annotations": tests,
         "features": feats,
         "dialects": count_dialects(),
-        "workspace_members": len(pkg_dirs) + 2,  # + cli + examples
+        "workspace_members": count_workspace_members(),
         "version": read_workspace_version(),
     }
 

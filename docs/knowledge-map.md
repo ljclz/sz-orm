@@ -8,7 +8,7 @@
 
 ## 1. 一分钟速览
 
-**sz-orm（鲜视达 ORM）** 是纯 Rust 异步 ORM 工作空间：72 个成员（70 lib + cli + examples），ThinkORM 风格链式 API，29 种数据库方言（22 默认 + 7 feature 门控），自研无锁连接池，37 道门禁 + 六环评测闭环的质量体系。当前版本 **10.13.5**（crates.io 69 库包 + cli 全量同步）。定位：**早期生产可用（内部项目）**——sz-pay 支付中台为生产试点。
+**sz-orm（鲜视达 ORM）** 是纯 Rust 异步 ORM 工作空间：73 个成员（70 lib + cli + examples + quickstart-sqlite），ThinkORM 风格链式 API，29 种数据库方言（22 默认 + 7 feature 门控），自研无锁连接池，37 道门禁 + 六环评测闭环的质量体系。当前版本 **10.13.5**（crates.io 69 库包 + cli 全量同步）。定位：**早期生产可用（内部项目）**——sz-pay 支付中台为生产试点。
 
 一句话架构：**应用代码 → QueryBuilder（只生成 SQL）→ Dialect（方言渲染）→ Pool（自研无锁池）→ Connection（sqlx/原生驱动适配）→ 数据库**；横切面是 Hooks/审计/缓存/指标，全部可选、按需启用。
 

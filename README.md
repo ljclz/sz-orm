@@ -1,13 +1,13 @@
 ﻿# SZ-ORM — Xianshida ORM
 
 > **Rust asynchronous ORM workspace (production ready)**, ThinkORM-style API compatible
-> v10.13.5 · 72 workspace members · 21663+ tests · 29 dialects (22 by default, 7 feature-gated) · sz-orm-core published on crates.io
+> v10.13.5 · 73 workspace members · 21666+ tests · 29 dialects (22 by default, 7 feature-gated) · sz-orm-core published on crates.io
 
 [![Rust](https://img.shields.io/badge/rust-1.81.0+-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-21663+-green.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-21666+-green.svg)](#tests)
 [![Dialects](https://img.shields.io/badge/dialects-29-red.svg)](#supported-databases)
-[![Packages](https://img.shields.io/badge/packages-72-purple.svg)](#workspace-structure)
+[![Packages](https://img.shields.io/badge/packages-73-purple.svg)](#workspace-structure)
 [![Version](https://img.shields.io/badge/version-10.13.5-blue.svg)](CHANGELOG.md)
 [![Maturity](https://img.shields.io/badge/maturity-production--ready-brightgreen.svg)](#overview)
 [![Security](https://img.shields.io/badge/security-audit%2Fdeny-brightgreen.svg)](#security-audit)
@@ -41,7 +41,7 @@
 
 ## Overview
 
-SZ-ORM is a pure Rust asynchronous ORM workspace, aiming to provide a full-featured database access layer for the Rust ecosystem. v10.13.5 includes 72 workspace members (70 sz-orm-* libs + cli + examples), covering ORM core engine, real database adapters, AI vector search, distributed transactions, observability, and other full-stack capabilities, with 510 feature gates for modular composition.
+SZ-ORM is a pure Rust asynchronous ORM workspace, aiming to provide a full-featured database access layer for the Rust ecosystem. v10.13.5 includes 73 workspace members (70 sz-orm-* libs + cli + examples + quickstart-sqlite), covering ORM core engine, real database adapters, AI vector search, distributed transactions, observability, and other full-stack capabilities, with 511 feature gates for modular composition.
 
 ### v5.1.0 AI Application Optimization (34 tasks, 293 new tests)
 
@@ -131,9 +131,9 @@ println!("{}", report.to_json().unwrap());
 
 | Dimension | Data |
 |------|------|
-| Workspace members | **72** (70 sz-orm-* libs + cli + examples) |
+| Workspace members | **73** (70 sz-orm-* libs + cli + examples + quickstart-sqlite) |
 | Supported DB dialects | **29 dialects** — 22 compiled by default, 7 behind `dialect-*` features (at `--all-features`: 25 SQL + 4 NoSQL); dialect layer = SQL generation, not a connection driver (drivers: sqlx MySQL/PostgreSQL/SQLite + `sz-orm-oracle` + `sz-orm-mssql`) |
-| Test cases | **21663 passed, 0 failed** |
+| Test cases | **21666 passed, 0 failed** |
 | Code size | **~639,200 LOC** (src ~504,900 + tests ~131,400 + benches ~2,700 + examples ~200) |
 | Project maturity | **Early production ready (internal project)** (sz-pay production pilot, crates.io has published sz-orm-core) |
 | Async runtime | Tokio 1.40+ |
@@ -452,6 +452,8 @@ sz-orm/
 
 > ⚡ 5-minute tutorial with runnable examples: [docs/quickstart.md](docs/quickstart.md)
 > （零依赖路径：`cargo run -p sz-orm-examples --bin real_db_crud`，SQLite 内存库即可跑通 CRUD）
+> 🚀 Minimal runnable example: `cargo run -p quickstart-sqlite` (~30 lines, in-memory SQLite, no external DB)
+> Stability tiers: [STABILITY.md](STABILITY.md) (Stable / Beta / Experimental)
 
 ### 1. Add Dependencies
 

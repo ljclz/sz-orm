@@ -121,6 +121,8 @@ _P2_CAP = "能力扩展开关：按需启用（由下游按场景选择，默认
 _P2_BUILD = "构建形态开关：由打包工具启用（maturin pyproject / CI 工作流），默认构建不编译属正常形态"
 
 PHANTOM2_EXEMPT: dict[str, str] = {
+    # 聚合开关：供下游按需显式启用（default 的完整镜像），工作空间成员不启用属正常形态
+    "full": "聚合 feature：下游显式启用，成员不默认启用",
     # —— 用户侧驱动开关（real-* / dialect-* / server / client 类）（24）——
     "cockroachdb": _P2_DRIVER,
     "db-backend-compat": _P2_DRIVER,

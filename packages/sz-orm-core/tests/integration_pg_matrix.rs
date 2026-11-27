@@ -109,7 +109,7 @@ fn bind_value_pg<'q>(
         Value::U8(n) => q.bind(*n as i16),
         Value::U16(n) => q.bind(*n as i32),
         Value::U32(n) => q.bind(*n as i64),
-        Value::U64(n) => q.bind(*n as i64),
+        Value::U64(n) => q.bind(i64::try_from(*n).expect("u64 exceeds i64")),
         Value::F32(f) => q.bind(*f),
         Value::F64(f) => q.bind(*f),
         Value::String(s) => q.bind(s.as_str()),

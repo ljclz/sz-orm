@@ -30,6 +30,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "knowledge-map.json"
 
+# Windows GBK 控制台下 print emoji 会抛 UnicodeEncodeError，导致 G12 假红；统一为 UTF-8 输出。
+if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
+
 
 def read(p: Path) -> str:
     return p.read_text(encoding="utf-8", errors="replace")

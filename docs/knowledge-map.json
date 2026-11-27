@@ -1,8 +1,8 @@
 {
  "schema": "sz-orm.knowledge-map/1.0",
  "generated_for_version": "10.13.5",
- "node_count": 185,
- "edge_count": 213,
+ "node_count": 186,
+ "edge_count": 214,
  "node_types": [
   "adr",
   "crate",
@@ -29,7 +29,7 @@
    "type": "project",
    "label": "sz-orm（鲜视达 ORM）",
    "version": "10.13.5",
-   "workspace_members": 72,
+   "workspace_members": 73,
    "description": "纯 Rust 异步 ORM 工作空间；ThinkORM 风格链式 API；37 道门禁 + 六环评测闭环"
   },
   {
@@ -462,6 +462,12 @@
    "id": "crate:examples",
    "type": "crate",
    "label": "examples",
+   "kind": "entry"
+  },
+  {
+   "id": "crate:examples/quickstart-sqlite",
+   "type": "crate",
+   "label": "examples/quickstart-sqlite",
    "kind": "entry"
   },
   {
@@ -1498,6 +1504,11 @@
   {
    "source": "project:sz-orm",
    "target": "crate:examples",
+   "type": "contains"
+  },
+  {
+   "source": "project:sz-orm",
+   "target": "crate:examples/quickstart-sqlite",
    "type": "contains"
   },
   {

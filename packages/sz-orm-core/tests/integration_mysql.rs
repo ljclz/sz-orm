@@ -798,7 +798,7 @@ fn bind_value_mysql<'q>(
         Value::I32(n) => q.bind(n),
         Value::I64(n) => q.bind(n),
         Value::U32(n) => q.bind(*n as i64),
-        Value::U64(n) => q.bind(*n as i64),
+        Value::U64(n) => q.bind(i64::try_from(*n).expect("u64 exceeds i64")),
         Value::F64(f) => q.bind(f),
         Value::Bool(b) => q.bind(b),
         Value::String(s) => q.bind(s.as_str()),

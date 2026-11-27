@@ -203,6 +203,14 @@ impl ToSql for MssqlParamOwned {
 /// - Using batch operations (`sz-orm-batch`) to amortize the cost of parameter construction;
 /// - Pre-constructing parameters outside the loop and reusing them;
 /// - Using pagination or streaming for large text/binary fields.
+/// u64 → MSSQL 参数：在 i64 范围内用 BIGINT，超出用十进制字符串保真（SQL Server 隐式转 DECIMAL）。
+fn u64_to_mssql_param(n: u64) -> MssqlParamOwned {
+    match i64::try_from(n) {
+        Ok(v) => MssqlParamOwned::I64(Some(v)),
+        Err(_) => MssqlParamOwned::String(n.to_string()),
+    }
+}
+
 fn value_to_mssql_param_owned(value: &Value) -> MssqlParamOwned {
     match value {
         Value::Null => MssqlParamOwned::Null,
@@ -214,7 +222,7 @@ fn value_to_mssql_param_owned(value: &Value) -> MssqlParamOwned {
         Value::U8(n) => MssqlParamOwned::U8(Some(*n)),
         Value::U16(n) => MssqlParamOwned::I32(Some(*n as i32)),
         Value::U32(n) => MssqlParamOwned::I64(Some(*n as i64)),
-        Value::U64(n) => MssqlParamOwned::I64(Some(*n as i64)),
+        Value::U64(n) => u64_to_mssql_param(*n),
         Value::F32(f) => MssqlParamOwned::F32(Some(*f)),
         Value::F64(f) => MssqlParamOwned::F64(Some(*f)),
         Value::String(s) => MssqlParamOwned::String(s.clone()),

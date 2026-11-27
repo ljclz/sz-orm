@@ -255,6 +255,14 @@ fn convert_placeholders(sql: &str) -> String {
     result
 }
 
+/// u64 → Oracle 绑定值：在 i64 范围内用整数，超出用十进制字符串保真（Oracle 隐式转 NUMBER）。
+fn u64_to_oracle_sql(n: u64) -> Box<dyn oracle::sql_type::ToSql + Send> {
+    match i64::try_from(n) {
+        Ok(v) => Box::new(v),
+        Err(_) => Box::new(n.to_string()),
+    }
+}
+
 /// Convert a sz-orm Value to an Oracle binding value
 fn value_to_oracle_to_sql(value: &Value) -> Box<dyn oracle::sql_type::ToSql + Send> {
     match value {
@@ -267,7 +275,7 @@ fn value_to_oracle_to_sql(value: &Value) -> Box<dyn oracle::sql_type::ToSql + Se
         Value::U8(n) => Box::new(*n),
         Value::U16(n) => Box::new(*n),
         Value::U32(n) => Box::new(*n),
-        Value::U64(n) => Box::new(*n as i64),
+        Value::U64(n) => u64_to_oracle_sql(*n),
         Value::F32(f) => Box::new(*f),
         Value::F64(f) => Box::new(*f),
         Value::String(s) => Box::new(s.clone()),

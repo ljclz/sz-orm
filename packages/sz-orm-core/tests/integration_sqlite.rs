@@ -602,7 +602,7 @@ fn value_to_rusqlite(v: &Value) -> Box<dyn rusqlite::ToSql> {
         Value::U8(n) => Box::new(*n as i64),
         Value::U16(n) => Box::new(*n as i64),
         Value::U32(n) => Box::new(*n as i64),
-        Value::U64(n) => Box::new(*n as i64),
+        Value::U64(n) => Box::new(i64::try_from(*n).expect("u64 exceeds i64")),
         Value::F32(f) => Box::new(*f as f64),
         Value::F64(f) => Box::new(*f),
         Value::Decimal(s)

@@ -419,7 +419,7 @@ impl Connection for SqlxSqliteConnection {
                     Value::U8(n) => q.bind(*n),
                     Value::U16(n) => q.bind(*n),
                     Value::U32(n) => q.bind(*n),
-                    Value::U64(n) => q.bind(*n as i64),
+                    Value::U64(n) => q.bind(u64_to_i64(*n)?),
                     Value::F32(f) => q.bind(*f),
                     Value::F64(f) => q.bind(*f),
                     Value::String(s) => q.bind(s.as_str()),
@@ -479,7 +479,7 @@ impl Connection for SqlxSqliteConnection {
                     Value::U8(n) => q.bind(*n),
                     Value::U16(n) => q.bind(*n),
                     Value::U32(n) => q.bind(*n),
-                    Value::U64(n) => q.bind(*n as i64),
+                    Value::U64(n) => q.bind(u64_to_i64(*n)?),
                     Value::F32(f) => q.bind(*f),
                     Value::F64(f) => q.bind(*f),
                     Value::String(s) => q.bind(s.as_str()),
@@ -593,7 +593,7 @@ impl Connection for SqlxSqliteConnection {
                     Value::U8(n) => q.bind(*n),
                     Value::U16(n) => q.bind(*n),
                     Value::U32(n) => q.bind(*n),
-                    Value::U64(n) => q.bind(*n as i64),
+                    Value::U64(n) => q.bind(u64_to_i64(*n)?),
                     Value::F32(f) => q.bind(*f),
                     Value::F64(f) => q.bind(*f),
                     Value::String(s) => q.bind(s.as_str()),
@@ -1307,7 +1307,7 @@ impl Connection for SqlxMySqlConnection {
                     Value::U8(n) => q.bind(*n),
                     Value::U16(n) => q.bind(*n),
                     Value::U32(n) => q.bind(*n),
-                    Value::U64(n) => q.bind(*n as i64),
+                    Value::U64(n) => q.bind(u64_to_i64(*n)?),
                     Value::F32(f) => q.bind(*f),
                     Value::F64(f) => q.bind(*f),
                     Value::String(s) => q.bind(s.as_str()),
@@ -1370,7 +1370,7 @@ impl Connection for SqlxMySqlConnection {
                     Value::U8(n) => q.bind(*n),
                     Value::U16(n) => q.bind(*n),
                     Value::U32(n) => q.bind(*n),
-                    Value::U64(n) => q.bind(*n as i64),
+                    Value::U64(n) => q.bind(u64_to_i64(*n)?),
                     Value::F32(f) => q.bind(*f),
                     Value::F64(f) => q.bind(*f),
                     Value::String(s) => q.bind(s.as_str()),
@@ -1473,7 +1473,7 @@ impl Connection for SqlxMySqlConnection {
                     Value::U8(n) => q.bind(*n),
                     Value::U16(n) => q.bind(*n),
                     Value::U32(n) => q.bind(*n),
-                    Value::U64(n) => q.bind(*n as i64),
+                    Value::U64(n) => q.bind(u64_to_i64(*n)?),
                     Value::F32(f) => q.bind(*f),
                     Value::F64(f) => q.bind(*f),
                     Value::String(s) => q.bind(s.as_str()),
@@ -2055,6 +2055,11 @@ fn pg_try_close_dollar_quote(
     }
 }
 
+/// u64 → i64 有界转换：超出 i64::MAX 时报错，避免静默回绕为负数写入数据库。
+fn u64_to_i64(n: u64) -> Result<i64, DbError> {
+    i64::try_from(n).map_err(|_| DbError::Internal(format!("Value::U64({n}) exceeds i64::MAX")))
+}
+
 /// PostgreSQL 参数化查询语句类型别名
 type PgQuery<'q> = sqlx::query::Query<'q, sqlx::Postgres, sqlx::postgres::PgArguments>;
 
@@ -2074,7 +2079,7 @@ fn bind_pg_value<'q>(q: PgQuery<'q>, v: &'q Value) -> PgQuery<'q> {
         Value::U8(n) => q.bind(*n as i16),
         Value::U16(n) => q.bind(*n as i32),
         Value::U32(n) => q.bind(*n as i64),
-        Value::U64(n) => q.bind(*n as i64),
+        Value::U64(n) => q.bind(bigdecimal::BigDecimal::from(*n)),
         Value::F32(f) => q.bind(*f),
         Value::F64(f) => q.bind(*f),
         Value::String(s) => q.bind(s.as_str()),
@@ -3757,5 +3762,34 @@ mod row_decode_tests {
             row_to_value_with_coltype_sqlite(&sqlite_row("SELECT 7 AS x").await, 0, ColType::I32),
             Value::I32(7)
         );
+    }
+}
+
+#[cfg(test)]
+mod u64_bind_regression_tests {
+    use super::u64_to_i64;
+
+    #[test]
+    fn u64_within_i64_range_is_exact() {
+        assert_eq!(u64_to_i64(0).unwrap(), 0);
+        assert_eq!(u64_to_i64(i64::MAX as u64).unwrap(), i64::MAX);
+    }
+
+    #[test]
+    fn u64_above_i64_max_is_rejected_not_wrapped() {
+        let err = u64_to_i64(i64::MAX as u64 + 1).unwrap_err();
+        let msg = err.to_string();
+        assert!(
+            msg.contains("exceeds i64::MAX"),
+            "错误信息应说明越界原因，实际: {msg}"
+        );
+        assert!(u64_to_i64(u64::MAX).is_err());
+    }
+
+    #[test]
+    fn pg_bigdecimal_preserves_u64_max() {
+        // PG 分支用 BigDecimal 保真，不得回绕
+        let d = bigdecimal::BigDecimal::from(u64::MAX);
+        assert_eq!(d.to_string(), "18446744073709551615");
     }
 }

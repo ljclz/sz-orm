@@ -23,6 +23,9 @@ test_output.txt
 *.pem
 *.p12
 *.pfx
+# 临时 SSH 排查脚本与密钥（2026-11-27 整改：防止再次误入工作区）
+tmp_ssh*
+transfer*.js
 secrets.json
 credentials.json
 

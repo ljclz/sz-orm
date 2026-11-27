@@ -803,7 +803,8 @@ impl Dialect for MySqlDialect {
             (None, Some(o)) => {
                 clause.push_str(&format!(" LIMIT 18446744073709551615 OFFSET {}", o))
             }
-            (None, None) => unreachable!(),
+            // 前置 `limit.is_none() && offset.is_none()` 已提前返回 None，此臂不可达
+            (None, None) => return None,
         }
         Some(clause)
     }
@@ -1388,7 +1389,8 @@ impl Dialect for SqliteDialect {
             (Some(l), None) => clause.push_str(&format!(" LIMIT {}", l)),
             (Some(l), Some(o)) => clause.push_str(&format!(" LIMIT {} OFFSET {}", l, o)),
             (None, Some(o)) => clause.push_str(&format!(" LIMIT -1 OFFSET {}", o)),
-            (None, None) => unreachable!(),
+            // 前置 `limit.is_none() && offset.is_none()` 已提前返回 None，此臂不可达
+            (None, None) => return None,
         }
         Some(clause)
     }

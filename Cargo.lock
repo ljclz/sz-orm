@@ -5811,6 +5811,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "quickstart-sqlite"
+version = "10.13.5"
+dependencies = [
+ "sz-orm-core",
+ "sz-orm-sqlx",
+ "tokio",
+]
+
+[[package]]
 name = "quinn"
 version = "0.11.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"

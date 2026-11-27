@@ -1,0 +1,13 @@
+[package]
+name = "quickstart-sqlite"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "SZ-ORM 最小可运行 Quickstart（SQLite 内存库，无需外部数据库）"
+publish = false
+
+[dependencies]
+sz-orm-core = { path = "../../packages/sz-orm-core" }
+sz-orm-sqlx = { path = "../../packages/sz-orm-sqlx" }
+tokio = { workspace = true, features = ["full"] }
