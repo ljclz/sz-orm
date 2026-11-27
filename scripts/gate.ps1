@@ -169,6 +169,9 @@ if ($Fast) {
 # ============================================================================
 if (-not $SkipTests) {
     $ok = Invoke-Step "全项目测试 (cargo test --workspace)" {
+        # sz-orm-python 嵌入 Python 3.8（非标准安装位置）——pyo3 初始化需要
+        # PYTHONHOME 指向安装根，否则 init_fs_encoding 找不到 encodings 模块假红（exit 101）
+        $env:PYTHONHOME = "C:\Program Files\python"
         cargo test --workspace
     }
     if (-not $ok) { exit 4 }
