@@ -1368,6 +1368,10 @@ pub struct Pool {
     /// 池是否已关闭（close_all 后设为 true，拒绝新 acquire/release）
     closed: Arc<AtomicBool>,
     notify: Arc<Notify>,
+    /// P2-1：批量获取闸门。`acquire_batch` 逐个取连接并持有已取部分（hold-and-wait），
+    /// 多批次并发时会互相占满容量、谁都凑不齐。闸门把批量获取串行化，
+    /// 排队者不持有任何连接，从而消除批次间循环等待；单连接 `acquire` 不受影响。
+    batch_gate: Arc<tokio::sync::Mutex<()>>,
     /// 等待 acquire 的任务数（监控用）
     waiters_count: Arc<AtomicU32>,
     /// 动态 max_size（可通过 resize/set_max_size 修改，初始值为 config.max_size）
@@ -1433,6 +1437,7 @@ impl Clone for Pool {
             total_count: self.total_count.clone(),
             closed: self.closed.clone(),
             notify: Arc::clone(&self.notify),
+            batch_gate: Arc::clone(&self.batch_gate),
             waiters_count: self.waiters_count.clone(),
             dynamic_max_size: self.dynamic_max_size.clone(),
             #[cfg(feature = "circuit-breaker")]
@@ -1493,6 +1498,7 @@ impl Pool {
             total_count: Arc::new(AtomicU32::new(0)),
             closed: Arc::new(AtomicBool::new(false)),
             notify: Arc::new(Notify::new()),
+            batch_gate: Arc::new(tokio::sync::Mutex::new(())),
             waiters_count: Arc::new(AtomicU32::new(0)),
             dynamic_max_size: Arc::new(AtomicU32::new(dynamic_max)),
             // #88 修复：默认断路器配置（5 次连续失败跳闸，30 秒后进入 HalfOpen）
@@ -2248,8 +2254,13 @@ impl Pool {
     /// v7.4.0 任务 3.2：批量获取连接
     ///
     /// 一次性获取 `n` 个连接，减少重复 await 开销。
-    /// 前置条件：`n <= max_size - active_count`，否则返回 `PoolError::PoolExhausted`。
+    /// 前置条件：`n <= max_size`，否则返回 `PoolError::Exhausted`。
     /// 返回 `Vec<PooledConnection>`，各自 Drop 时自动归还。
+    ///
+    /// P2-1：批量获取经闸门串行化。逐连接 `acquire` 必然要“持有已取部分等剩余”，
+    /// 若多个批次并发各自持有部分连接，容量占满后谁都凑不齐（hold-and-wait），
+    /// 只能耗到 `acquire_timeout` 逐个失败。闸门保证同一时刻只有一个批次在补连接，
+    /// 其余批次排队且不持有连接，因此不会形成循环等待；整批共用一个 deadline。
     pub async fn acquire_batch(&self, n: usize) -> Result<Vec<PooledConnection>, PoolError> {
         if n == 0 {
             return Ok(Vec::new());
@@ -2258,12 +2269,19 @@ impl Pool {
         if n > max_size {
             return Err(PoolError::Exhausted);
         }
+
+        let _gate = self.batch_gate.lock().await;
+
+        let deadline = tokio::time::Instant::now() + self.config.acquire_timeout;
         let mut result = Vec::with_capacity(n);
         for _ in 0..n {
-            match self.acquire().await {
-                Ok(conn) => result.push(conn),
-                Err(e) => {
-                    return Err(e);
+            match tokio::time::timeout_at(deadline, self.acquire()).await {
+                Ok(Ok(conn)) => result.push(conn),
+                Ok(Err(e)) => return Err(e),
+                Err(_) => {
+                    // 超时：result 在此 drop，已取连接按 Drop 快路径归还
+                    self.acquire_failed_count.fetch_add(1, Ordering::Relaxed);
+                    return Err(PoolError::Timeout);
                 }
             }
         }
@@ -5185,6 +5203,55 @@ mod tests {
         assert_eq!(conns.len(), 3);
         let status = pool.status().await;
         assert_eq!(status.active, 3);
+    }
+
+    /// T2.2d（P2-1 回归）：64 任务 × acquire_batch(4) 在 max_size=8 下应全部成功。
+    ///
+    /// 修复前：`acquire_batch` 逐个 acquire 且持有已取连接，容量 8 时只要 8 个批次
+    /// 各持 1 个连接就无人能凑齐，全部耗到 acquire_timeout 失败。
+    /// 修复后：批量获取经闸门串行化，排队者不持有连接，64 批次全部成功且无泄漏。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+    async fn test_t2_acquire_batch_concurrent_no_deadlock() {
+        let config = PoolConfigBuilder::new()
+            .max_size(8)
+            .acquire_timeout(2)
+            .build()
+            .unwrap();
+        let pool = Arc::new(Pool::new(config, Arc::new(MockConnectionFactory)).unwrap());
+        let mut handles = Vec::new();
+        for _ in 0..64 {
+            let pool = Arc::clone(&pool);
+            handles.push(tokio::spawn(async move {
+                match pool.acquire_batch(4).await {
+                    Ok(conns) => {
+                        tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+                        Ok(conns.len())
+                    }
+                    Err(e) => Err(format!("{e:?}")),
+                }
+            }));
+        }
+        let mut successes = 0usize;
+        let mut errors: Vec<String> = Vec::new();
+        for h in handles {
+            match h.await.unwrap() {
+                Ok(_) => successes += 1,
+                Err(e) => errors.push(e),
+            }
+        }
+        assert_eq!(
+            successes,
+            64,
+            "批量取连接失败 {} 个，样例: {:?}",
+            errors.len(),
+            &errors[..errors.len().min(3)]
+        );
+        // 注：PoolStatus::active 是池内连接总数（idle + borrowed），不是借出数。
+        // 无泄漏的判据：所有已建连接都在空闲队列里，且无残留等待者。
+        let status = pool.status().await;
+        assert_eq!(status.waiters, 0, "不应有残留等待者");
+        assert_eq!(status.idle, status.active, "所有连接应已归还空闲队列");
+        assert!(status.active <= 8, "不应超出 max_size");
     }
 
     /// T2.3a suggest_tuning 数据不足（acquire_count == 0）
