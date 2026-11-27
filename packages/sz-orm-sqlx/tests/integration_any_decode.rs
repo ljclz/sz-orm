@@ -329,14 +329,15 @@ async fn my_decode_date_datetime_time() {
         .unwrap();
 }
 
-/// 登记性边界探针（候选生产缺陷）：MySQL JSON 列解码为静默 Null。
+/// MySQL JSON 列解码：serde_json::Value 通道（修复批四转正）。
 ///
-/// parse_mysql 将 "JSON" 归为 ColType::Json，`row_to_value_with_coltype_mysql`
-/// 的 Json 臂按 `Option<String>` try_get——sqlx MySQL 驱动对 MYSQL_TYPE_JSON
-/// 列拒绝 String 解码 → Err → 静默 Value::Null（与时间类型当年同型的
-/// "静默 NULL" 缺陷形态）。双路径（query ColType 臂 + query_with_params
-/// 字符串 match 臂 Unknown 回退）均复现。本批约束禁改生产代码，登记待
-/// 修复批改为 serde_json::Value 解码后同步改写断言。
+/// 缺陷史：parse_mysql 将 "JSON" 归为 ColType::Json，`row_to_value_with_coltype_mysql`
+/// 的 Json 臂曾按 `Option<String>` try_get——sqlx MySQL 驱动对 MYSQL_TYPE_JSON
+/// 列拒绝 String 解码（str compatible 列表不含 Json，sqlx-mysql 0.8.6 types/str.rs）
+/// → Err → 静默 Value::Null。修复批改为 `Option<serde_json::Value>` 通道
+/// （sqlx-mysql `Json<T>` compatible 含 ColumnType::Json，types/json.rs:17-20），
+/// 序列化为 sz-orm `Value::Json` 字符串形态。双路径（query ColType 臂 +
+/// query_with_params 字符串 match 臂）均须精确 JSON 内容往返。
 #[tokio::test]
 #[ignore]
 async fn my_decode_json_registered_boundary() {
@@ -355,23 +356,23 @@ async fn my_decode_json_registered_boundary() {
     ))
     .await
     .unwrap();
-    // 路径 1：query（ColType::Json 臂）
+    // 路径 1：query（ColType::Json 臂）——精确 JSON 内容往返
     let rows = conn.query(&format!("SELECT j FROM {t}")).await.unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(
         rows[0].get("j"),
-        Some(&Value::Null),
-        "登记：JSON 列当前解码为 Null（String 通道被 sqlx 拒绝，待修复批改 serde_json 通道）"
+        Some(&Value::Json("{\"k\":1,\"s\":\"v\"}".to_string())),
+        "JSON 列经 serde_json::Value 通道解码并紧凑序列化"
     );
-    // 路径 2：query_with_params（字符串 match Unknown 回退臂）同形态
+    // 路径 2：query_with_params（字符串 match 臂）同形态
     let rows2 = conn
         .query_with_params(&format!("SELECT j FROM {t} WHERE 1 = ?"), &[Value::I32(1)])
         .await
         .unwrap();
     assert_eq!(
         rows2[0].get("j"),
-        Some(&Value::Null),
-        "登记：字符串 match 路径同缺陷"
+        Some(&Value::Json("{\"k\":1,\"s\":\"v\"}".to_string())),
+        "字符串 match 路径 JSON 同样精确往返"
     );
     conn.execute(&format!("DROP TABLE IF EXISTS {t}"))
         .await
@@ -549,9 +550,13 @@ async fn pg_decode_null_boundary_query_values_params() {
     assert_eq!(matrix[0][2], Value::Null);
 }
 
-/// 登记性边界探针：TEXT[] 数组无 Value::Array 解码臂——parse_postgres
-/// 将 `_TEXT` 归 Unknown，回退链 i64→f64→bool→String 全部失败后静默 Null。
-/// 本测试固化当前行为作为登记（后续若补 Array 解码臂须同步改写断言）。
+/// TEXT[] 数组解码：Value::Array 臂（修复批四转正）。
+///
+/// 缺陷史：parse_postgres 曾将 `TEXT[]`（OID 1009）归 Unknown，回退链
+/// i64→f64→bool→String 全部失败后静默 Null，`Value::Array` 无公共 decode
+/// 通道可达。修复批新增 `ColType::Array` 变体 + `Vec<String>` 解码臂
+/// （sqlx-postgres `PgHasArrayType for str` 的 array_compatible 接受
+/// TEXT/VARCHAR/BPCHAR/NAME 元素类型，types/str.rs:36-44 + types/mod.rs:306）。
 #[tokio::test]
 #[ignore]
 async fn pg_decode_text_array_registered_boundary() {
@@ -564,12 +569,15 @@ async fn pg_decode_text_array_registered_boundary() {
     assert_eq!(rows.len(), 1);
     assert_eq!(
         rows[0].get("multi"),
-        Some(&Value::Null),
-        "登记：TEXT[] 多元素当前解码为 Null（无 Array 解码臂，公共 API 不可达）"
+        Some(&Value::Array(vec![
+            Value::String("a".to_string()),
+            Value::String("b".to_string())
+        ])),
+        "TEXT[] 多元素经 Vec<String> 通道解码为 Value::Array"
     );
     assert_eq!(
         rows[0].get("single"),
-        Some(&Value::Null),
-        "登记：TEXT[] 单元素同上"
+        Some(&Value::Array(vec![Value::String("x".to_string())])),
+        "TEXT[] 单元素同上"
     );
 }

@@ -799,6 +799,14 @@ fn row_to_value_mysql(row: &sqlx::mysql::MySqlRow, ordinal: usize) -> Value {
                 Err(_) => Value::Null,
             },
         },
+        // JSON：MYSQL_TYPE_JSON 拒绝 String 解码，走 serde_json::Value 通道
+        "JSON" => match row.try_get::<Option<serde_json::Value>, usize>(ordinal) {
+            Ok(v) => v.map(|j| Value::Json(j.to_string())).unwrap_or(Value::Null),
+            Err(_) => match row.try_get::<Option<String>, usize>(ordinal) {
+                Ok(v) => v.map(Value::String).unwrap_or(Value::Null),
+                Err(_) => Value::Null,
+            },
+        },
         _ => {
             // 未知类型回退：i64 → f64 → bool → String
             if let Ok(v) = row.try_get::<Option<i64>, usize>(ordinal) {
@@ -934,8 +942,18 @@ fn row_to_value_with_coltype_mysql(
                 },
             }
         }
-        // JSON/UUID 在 MySQL 协议下以文本传输
-        ColType::Json | ColType::Uuid => match row.try_get::<Option<String>, usize>(ordinal) {
+        // JSON：MySQL 协议下 MYSQL_TYPE_JSON 拒绝 String 解码（sqlx str compatible
+        // 列表不含 Json），必须走 serde_json::Value 通道（sqlx Json<T> compatible
+        // 含 ColumnType::Json），序列化为 Value::Json 紧凑文本；
+        // UUID 在 MySQL 协议下以文本传输
+        ColType::Json => match row.try_get::<Option<serde_json::Value>, usize>(ordinal) {
+            Ok(v) => v.map(|j| Value::Json(j.to_string())).unwrap_or(Value::Null),
+            Err(_) => match row.try_get::<Option<String>, usize>(ordinal) {
+                Ok(v) => v.map(Value::String).unwrap_or(Value::Null),
+                Err(_) => Value::Null,
+            },
+        },
+        ColType::Uuid => match row.try_get::<Option<String>, usize>(ordinal) {
             Ok(v) => v.map(Value::String).unwrap_or(Value::Null),
             Err(_) => Value::Null,
         },
@@ -1649,6 +1667,11 @@ fn row_to_value_pg(row: &sqlx::postgres::PgRow, ordinal: usize) -> Result<Value,
         "JSON" | "JSONB" => Ok(dec!(serde_json::Value)?
             .map(|v| Value::Json(v.to_string()))
             .unwrap_or(Value::Null)),
+        // 字符串数组（TEXT[]/VARCHAR[]/CHAR[]/NAME[]）：Vec<String> 解码为 Value::Array
+        //（元素类型经 sqlx array_compatible 接受 TEXT/VARCHAR/BPCHAR/NAME）
+        "TEXT[]" | "VARCHAR[]" | "CHAR[]" | "NAME[]" => Ok(dec!(Vec<String>)?
+            .map(|arr| Value::Array(arr.into_iter().map(Value::String).collect()))
+            .unwrap_or(Value::Null)),
         _ => {
             // 未知类型回退：i64 → f64 → bool → String；全部失败则报错（不再静默 NULL）
             if let Ok(v) = row.try_get::<Option<i64>, usize>(ordinal) {
@@ -1794,6 +1817,15 @@ fn row_to_value_with_coltype_pg(
                 Ok(v) => v.map(Value::String).unwrap_or(Value::Null),
                 Err(_) => Value::Null,
             },
+        },
+        // 字符串数组（TEXT[]/VARCHAR[]/CHAR[]/NAME[]）：Vec<String> 解码通道，
+        // 元素经 sqlx PgHasArrayType for str 的 array_compatible（接受四种字符串
+        // 元素类型），构造为 Value::Array——此前归 Unknown 回退链全失败静默 Null
+        ColType::Array => match row.try_get::<Option<Vec<String>>, usize>(ordinal) {
+            Ok(v) => v
+                .map(|arr| Value::Array(arr.into_iter().map(Value::String).collect()))
+                .unwrap_or(Value::Null),
+            Err(_) => Value::Null,
         },
         ColType::Unknown => {
             // 未知类型回退：i64 → f64 → bool → String

@@ -947,6 +947,8 @@ pub enum ColType {
     Json,
     /// UUID 类型
     Uuid,
+    /// 数组类型（PG TEXT[]/VARCHAR[]/BPCHAR[]/NAME[] 等，元素按 String 解码）
+    Array,
     /// 未知类型（回退到 i64 → f64 → bool → String 顺序尝试）
     Unknown,
 }
@@ -1067,6 +1069,10 @@ impl ColType {
             "FLOAT8" | "DOUBLE PRECISION" => Self::F64,
             "NUMERIC" | "DECIMAL" | "MONEY" => Self::Decimal,
             "TEXT" | "VARCHAR" | "CHAR" | "BPCHAR" | "NAME" | "CITEXT" => Self::String,
+            // 一维字符串数组：sqlx 对 TEXT[]/VARCHAR[]/CHAR[]/NAME[]（OID
+            // 1009/1015/1014/1003）的 type_info 名即 "XXX[]" 形态；
+            // `Vec<String>` 解码通道的 array_compatible 接受这四种元素类型
+            "TEXT[]" | "VARCHAR[]" | "CHAR[]" | "NAME[]" => Self::Array,
             "BYTEA" => Self::Bytes,
             "DATE" => Self::Date,
             "TIMESTAMP" | "TIMESTAMPTZ" => Self::DateTime,
