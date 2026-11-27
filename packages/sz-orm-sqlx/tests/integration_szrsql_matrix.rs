@@ -1021,28 +1021,18 @@ async fn matrix_sz4_cte_builder_forwarded() {
         vec![Value::I64(1)],
         "CTE 参数应先于主查询参数（MY10 绑定序契约）"
     );
-    // 上游缺陷留档（2026-11-27 复测发现，tip e8aeda04c）：CTE + $1 绑参经扩展
-    // 协议（sqlx/裸 socket 均复现，匿名/命名/带 OID/Describe/cast 全形态）报
-    // M1 guard "no parameter $1 in this plan"——substitute_parameters_in_plan
-    // 的 With 节点覆盖在扩展协议 plan 缓存路径漏替（简单协议字面量正常；
-    // psycopg2 探针不可作对照——其 mogrify 内联参数从未走绑参）。断言保持
-    // PG 正确语义，当前预期 FAILED 直至上游修复。
-    let result = conn.query_with_params(&sql, &params).await;
-    if result.is_ok() {
-        // 上游修复后自动转正：断言 PG 语义
-        let rows = result.unwrap();
-        assert_eq!(rows.len(), 1);
-        assert_eq!(
-            value_as_i64(rows[0].get("count")),
-            2,
-            "CTE 过滤 v>1 应命中 2 行"
-        );
-    } else {
-        panic!(
-            "CTE+绑参扩展协议仍触发 M1 guard（上游缺陷留档中）: {:?}",
-            result.unwrap_err()
-        );
-    }
+    // 上游缺陷已修复（2026-11-27 szrsql d235d50eb：CTE/set_op 参数替换下钻根修，
+    // 覆盖扩展协议 plan 路径；同日 sz-orm 侧 tip da1b489d7 重建真连复验，
+    // 套件 23/23 ×3 轮 + 裸 socket 匿名/命名终验全过）。
+    // 历史——2026-11-27 早间 tip e8aeda04c 上 CTE+$1 扩展协议报 M1 guard
+    // （sqlx/裸 socket 全形态复现；psycopg2 mogrify 内联参数不能作协议层对照）。
+    let rows = conn.query_with_params(&sql, &params).await.unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        value_as_i64(rows[0].get("count")),
+        2,
+        "CTE 过滤 v>1 应命中 2 行"
+    );
 
     // 递归：WITH RECURSIVE seq AS (锚 UNION ALL 递归) 计数 1..=5（主查询 FROM seq）
     let seq_sql = "SELECT 1 AS n UNION ALL SELECT n+1 FROM seq WHERE n < 5";
@@ -1337,13 +1327,13 @@ async fn matrix_sz13_for_update_and_lock_timeout() {
     let res = b
         .query(&format!("SELECT v FROM {t} WHERE id = 1 FOR UPDATE"))
         .await;
-    // 上游缺陷留档（2026-11-27 复测发现，tip e8aeda04c）：lock_timeout 失效——
-    // A 锁行后 B 带超时的 FOR UPDATE 不报 55P03 反而返回空集（psycopg2 复刻确认；
-    // NOWAIT 形态 55P03 正常对照，锁本体有效，仅 lock_timeout GUC 未接线到锁等待）。
-    // 断言保持 PG 正确语义，当前预期 FAILED 直至上游修复。
+    // 上游缺陷已修复（2026-11-27 szrsql d235d50eb：lock_timeout/NOWAIT 接线 +
+    // FOR UPDATE 拒缓存；同日 sz-orm 侧真连复验 23/23 ×3 轮）。
+    // 历史——2026-11-27 早间 tip e8aeda04c 上 lock_timeout 失效（不报 55P03
+    // 反返回空集；NOWAIT 形态当时正常）。
     assert!(
         res.is_err(),
-        "lock_timeout 应报错（上游缺陷留档中，现为 {:?}）",
+        "lock_timeout 应报错 55P03: {:?}",
         res.map(|r| r.len())
     );
     b.execute("ROLLBACK").await.ok();

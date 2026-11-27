@@ -102,6 +102,20 @@ sz-orm 侧同步 17 提交（G20 变异滚动 + 知识图谱门禁）。隔离 w
 - 证据：探针 /d/tmp/sz_probe_1125.py、/d/tmp/sqlx_repro（sqlx 最小复现）、裸 socket 定性序列（对话内嵌）；复测环境教训：**跑前必须核对 6543/6553 监听进程的 CommandLine 归属**（本轮首轮 21/2 实际打在并行 perf 实例 WAL 开旧二进制上；psycopg2 mogrify 内联参数的教训已登记——**psycopg2 不能作为扩展协议绑参的对照客户端**）
 - 上游反馈口径：SZ4（扩展协议 CTE 绑参 M1 guard，全形态复现路径已列）+ SZ13（lock_timeout 未接线，NOWAIT 正常对照）两项可独立复现
 
+## 三-G、2026-11-27 终态转绿（master tip `da1b489d7`，修复提交 `d235d50eb`）
+
+上游按 SZ4/SZ13 反馈批修复合入（`d235d50eb` "CTE/set_op 参数替换下钻根修 + lock_timeout/NOWAIT 接线与 FOR UPDATE 拒缓存"）。sz-orm 侧隔离 worktree @ tip `da1b489d7` 重建（前台 13m21s），`--no-wal` 独立端口 6553 + **CommandLine 归属核对**（本轮起为固定流程）真连复验：
+
+| 项 | 终态 |
+|---|---|
+| **SZ4（CTE + 绑参）** | ✅ **转绿**——sqlx 扩展协议 + 裸 socket 匿名/命名双形态终验全过（参数替换下钻修复生效） |
+| **SZ13（lock_timeout）** | ✅ **转绿**——被锁行带超时 FOR UPDATE 恢复 55P03（lock_timeout 接线生效） |
+| 其余 21 项（含 SZ1/SZ5/SZ11/SZ12） | ✅ 全过 |
+
+- **套件终态：23 passed / 0 failed ×3 轮稳定**（多线程并发形态）；零回归 `integration_szrsql` 8/8 + `kill_recover` 1/1；SZ4/SZ13 测试注释转正为已修复口径（fmt 清）
+- 门禁：audit-verify 通过 0 失败 + G35/G36/G12/G33 过
+- 深度差分全链五轮复评（11-20 首测 19/4 → 11-21 23/23 → 11-25 23/23 → 11-27 午 21/2 → 11-27 晚 23/23）收官：**当前 master 全绿零留档**
+
 ## 四、登记
 
 - CHANGELOG [Unreleased] 条目随本批 commit 更新。
