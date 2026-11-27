@@ -391,6 +391,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [Upgrade Guide](docs/v3.3.0-upgrade-guide.m
 - `cargo audit` — 0 unignored vulnerabilities (7 transitive dependency ignore items, all documented)
 - `cargo deny check advisories bans licenses sources` — all OK
 - 1-hour Soak Test: 1.38 billion operations, 1.16% throughput decay, P99 43μs→41μs, 0 errors, no connection pool leak (reproduce: `SOAK_DURATION=1h cargo test -p sz-orm-core --test soak -- --ignored --nocapture`)
+- Benchmark vs rusqlite / Diesel / SQLx / SeaORM: [bench-comparison/BENCHMARK_REPORT.md](bench-comparison/BENCHMARK_REPORT.md) (SQLite + MySQL + PostgreSQL, results archived)
 
 ## Workspace Structure
 

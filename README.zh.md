@@ -357,6 +357,7 @@ sz-orm-ai = { version = "2.4", features = ["ai-nl2sql-enhanced", "ai-index-advis
 - `cargo audit` — 0 未忽略漏洞（7 个传递依赖忽略项，均有文档说明）
 - `cargo deny check advisories bans licenses sources` — 全部 OK
 - 1 小时 Soak Test：13.8 亿次操作，1.16% 吞吐衰减，P99 43μs→41μs，0 错误，无连接池泄漏（复现：`SOAK_DURATION=1h cargo test -p sz-orm-core --test soak -- --ignored --nocapture`）
+- 基准对比（rusqlite / Diesel / SQLx / SeaORM）：[bench-comparison/BENCHMARK_REPORT.md](bench-comparison/BENCHMARK_REPORT.md)（SQLite + MySQL + PostgreSQL，结果归档）
 
 ## 工作空间结构
 
