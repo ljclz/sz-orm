@@ -17,7 +17,7 @@
 
 | 批次 | 模块 | 行数 | 优先理由 | 状态 |
 |------|------|------|----------|------|
-| B2 | l2_cache.rs | 4058 | 缓存核心，击穿/穿透/失效路径多 | **进行中（2026-11-26 启动；候选 288 变异体，按试点 ~6.5min/个估 30h+，跨批次累积）** |
+| B2 | l2_cache.rs | 4058 | 缓存核心，击穿/穿透/失效路径多 | **完成（2026-11-27 收官）：225 变异体，147C/22M/55U/1T，viable 杀率 147/170 = 86.5%**（≥70% 达标）；missed 形态分析见 §三 B2 执行记录 |
 | B3 | typed_ast.rs | 3709 | SQL 生成正确性核心（Concat 等历史缺陷区） | 待跑 |
 | B4 | result_map.rs | 2759 | 结果集映射，数据正确性面 | 待跑 |
 | B5 | migration.rs | 2646 | DDL/迁移，schema 破坏风险 | 待跑 |
@@ -62,6 +62,34 @@
   B2 启动即死（0 变异体执行）。**纪律修正：同一 worktree 同一时间只允许一个
   cargo-mutants 实例；并行批必须各自独立 worktree + 独立 target + 独立输出目录。**
   B2 重启留待下一窗口（独占 worktree）。
+
+### B2 执行记录（l2_cache.rs，2026-11-26~27 收官）
+
+- 命令：`cargo mutants --file packages/sz-orm-core/src/l2_cache.rs --jobs 2 --no-shuffle -v`，
+  `CARGO_TARGET_DIR=D:/cargo-target-mut-b2`，独占 detached worktree `D:/tmp/szorm-mut-wt-b2`，
+  HEAD 012b61d7 基线。
+- 中途事件：①磁盘满（D: 1.7MB free）致 libduckdb-sys cl.exe 失败——清理
+  `D:/cargo-target-mut-b2` 及闲置 tmp 目录释放 75G 后重启；②cargo-mutants 拷贝工作区时
+  撞并行会话动态文件（os error 2）——再次印证"变异跑必须干净 worktree"纪律。
+- **终版（官方 outcomes.json）：225 变异体，147 caught / 22 missed / 55 unviable /
+  1 timeout（2256s 超时系 evict_expired += 变异触发长跑臂），viable 杀率
+  147/170 = 86.5%，达标（≥70% Pass 线 +16.5pp）。总耗时约 35h（跨 2 夜，含磁盘满
+  中断与重启），实际纯跑约 20h。**
+- 调度事实修正：启动摸底估 288 变异体系含语义分析前粗筛；实际 225（55 个
+  unviable 在语义分析阶段淘汰）。小时吞吐 0~27 个/时波动大——慢臂（含 sleep/时序
+  的池/失效路径测试 400~700s）与快臂（编译期失败 34s）混杂，排期估算应以
+  viable 占比 × 慢臂占比双因子估计，不能按恒定 6.5min/个 线性外推。
+- **missed 22 项形态归因**（杀率 86.5% 下不阻断，登记为 B3 后补测参考）：
+  1. **LRU 迭代/统计类 4 项**（398 iter_keys once("")、416 len→0、483 next 两臂）——
+     LruIter 语义测试只断言存在性未断言全序；
+  2. **边界比较类 6 项**（783/832/1087/1334 的 `>`↔`>=`、635/1645 的 `!=`↔`==`）——
+     测试用例恰好落在边界外一拍，未钉死"等值瞬间"行为；
+  3. **Redis TLS validate 拒绝路径 4 项**（1506~1517 `delete !`）——validate 的
+     非法配置负向用例缺失（Redis 环境门控下无真连消费）；
+  4. **invalidate 静默路径 3 项**（1006/1614 no-op 存活）——失效操作无副作用断言；
+  5. 其余 5 项散点（1360 set 内 +、835 clear 计数 += 等）。
+- 收尾状态：主 worktree `mutants.out` 完整保留（caught/missed/unviable/timeout 四清单 +
+  逐变异体日志），补测后可用 `--in-diff` 或续跑缓存复核。
 
 ## 四、坑位纪律（历史教训固化）
 
