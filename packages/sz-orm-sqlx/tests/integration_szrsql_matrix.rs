@@ -781,8 +781,11 @@ async fn matrix_sz1_delegate_upsert_forwarded() {
         .await
         .unwrap();
     assert_eq!(rows.len(), 1);
-    assert!(
-        matches!(rows[0].get("v"), Some(Value::I64(99))),
+    // szrsql 数值列宽度不定（2026-11-27 tip 起 v 列报 INT4→Value::I32；
+    // 旧 tip 报 INT8→Value::I64）——经 value_as_i64 多宽度统一解码
+    assert_eq!(
+        value_as_i64(rows[0].get("v")),
+        99,
         "冲突更新生效（EXCLUDED 通道）"
     );
     conn.execute(&format!("DROP TABLE IF EXISTS {table}"))
@@ -1018,12 +1021,28 @@ async fn matrix_sz4_cte_builder_forwarded() {
         vec![Value::I64(1)],
         "CTE 参数应先于主查询参数（MY10 绑定序契约）"
     );
-    let rows = conn.query_with_params(&sql, &params).await.unwrap();
-    assert_eq!(rows.len(), 1);
-    assert!(
-        matches!(rows[0].get("count"), Some(Value::I64(2))),
-        "CTE 过滤 v>1 应命中 2 行"
-    );
+    // 上游缺陷留档（2026-11-27 复测发现，tip e8aeda04c）：CTE + $1 绑参经扩展
+    // 协议（sqlx/裸 socket 均复现，匿名/命名/带 OID/Describe/cast 全形态）报
+    // M1 guard "no parameter $1 in this plan"——substitute_parameters_in_plan
+    // 的 With 节点覆盖在扩展协议 plan 缓存路径漏替（简单协议字面量正常；
+    // psycopg2 探针不可作对照——其 mogrify 内联参数从未走绑参）。断言保持
+    // PG 正确语义，当前预期 FAILED 直至上游修复。
+    let result = conn.query_with_params(&sql, &params).await;
+    if result.is_ok() {
+        // 上游修复后自动转正：断言 PG 语义
+        let rows = result.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            value_as_i64(rows[0].get("count")),
+            2,
+            "CTE 过滤 v>1 应命中 2 行"
+        );
+    } else {
+        panic!(
+            "CTE+绑参扩展协议仍触发 M1 guard（上游缺陷留档中）: {:?}",
+            result.unwrap_err()
+        );
+    }
 
     // 递归：WITH RECURSIVE seq AS (锚 UNION ALL 递归) 计数 1..=5（主查询 FROM seq）
     let seq_sql = "SELECT 1 AS n UNION ALL SELECT n+1 FROM seq WHERE n < 5";
@@ -1037,8 +1056,9 @@ async fn matrix_sz4_cte_builder_forwarded() {
     assert!(params2.is_empty(), "递归 CTE 无参数");
     let rows2 = conn.query(&sql2).await.unwrap();
     assert_eq!(rows2.len(), 1);
-    assert!(
-        matches!(rows2[0].get("count"), Some(Value::I64(5))),
+    assert_eq!(
+        value_as_i64(rows2[0].get("count")),
+        5,
         "递归 CTE 1..5 应计 5 行"
     );
 
@@ -1088,8 +1108,9 @@ async fn matrix_sz5_fts_to_tsquery_forwarded() {
     let s = format!("SELECT count(*) AS c FROM {table} WHERE {expr}");
     let rows = conn.query(&s).await.unwrap();
     assert_eq!(rows.len(), 1);
-    assert!(
-        matches!(rows[0].get("c"), Some(Value::I64(1))),
+    assert_eq!(
+        value_as_i64(rows[0].get("c")),
+        1,
         "to_tsvector @@ to_tsquery('fox') 应命中 1 行"
     );
 
@@ -1098,8 +1119,9 @@ async fn matrix_sz5_fts_to_tsquery_forwarded() {
     let s2 = format!("SELECT count(*) AS c FROM {table} WHERE {expr2}");
     let rows2 = conn.query(&s2).await.unwrap();
     assert_eq!(rows2.len(), 1);
-    assert!(
-        matches!(rows2[0].get("c"), Some(Value::I64(1))),
+    assert_eq!(
+        value_as_i64(rows2[0].get("c")),
+        1,
         "to_tsquery 操作符 '&' 应生效"
     );
 
@@ -1315,9 +1337,13 @@ async fn matrix_sz13_for_update_and_lock_timeout() {
     let res = b
         .query(&format!("SELECT v FROM {t} WHERE id = 1 FOR UPDATE"))
         .await;
+    // 上游缺陷留档（2026-11-27 复测发现，tip e8aeda04c）：lock_timeout 失效——
+    // A 锁行后 B 带超时的 FOR UPDATE 不报 55P03 反而返回空集（psycopg2 复刻确认；
+    // NOWAIT 形态 55P03 正常对照，锁本体有效，仅 lock_timeout GUC 未接线到锁等待）。
+    // 断言保持 PG 正确语义，当前预期 FAILED 直至上游修复。
     assert!(
         res.is_err(),
-        "lock_timeout 应报错: {:?}",
+        "lock_timeout 应报错（上游缺陷留档中，现为 {:?}）",
         res.map(|r| r.len())
     );
     b.execute("ROLLBACK").await.ok();

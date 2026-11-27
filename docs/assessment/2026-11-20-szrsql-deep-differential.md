@@ -87,6 +87,21 @@ szrsql master 自 `6ed44c94f` 后合入 RLS 修复族（ADV-04/12/23/24，含 PK
 - sz-orm 侧修正：SZ5 INSERT 显式提供 id 并注释缘由（integration_szrsql_matrix.rs:1072）；断言与覆盖面不变
 - 证据：/d/tmp/sz_probe_1125.py（四形态双协议探针输出）；教训：**套件批量失败时先找共同污染源（如单测试的非法 SQL 错误状态），勿急于登记多个上游缺陷**；旧版引擎的宽松行为可能掩盖测试 SQL 不合法——引擎收紧后会以"无关测试批量假失败"的形式暴露
 
+## 三-F、2026-11-27 复评（master tip `e8aeda04c`，69 提交增量：RLS ADV-26/27/28 根修族 + WAL 恢复 m4 根修 + RR 快照冻结合并 + PERF-22/24 + JSONB ? 系根修）
+
+sz-orm 侧同步 17 提交（G20 变异滚动 + 知识图谱门禁）。隔离 worktree @ `e8aeda04c` 重建（前台 21m47s），`--no-wal` 起独立端口 6553（6543 被并行 perf 实例抢占不争抢）真连复测：
+
+| 项 | 终态 |
+|---|---|
+| SZ1（upsert EXCLUDED） | ✅ 转绿——**根因是 sz-orm 断言而非引擎**：新 tip 下 `v` 列 Describe 报 INT4（旧 tip INT8），sz-orm 解码 `Value::I32(99)` 而 SZ1 断言硬编码 `Value::I64(99)`；改用 `value_as_i64` 多宽度解码（SZ11 批既有 helper）。写路径 EXCLUDED 冲突更新全程正确（残留表实测 v=99） |
+| **SZ4（CTE + 绑参）** | ❌ **真实上游缺陷复发留档**——CTE + `$1` 经扩展协议报 M1 guard。裸 socket 系统性复现：匿名/命名 statement、带 OID 声明、带 Describe statement/portal、text/binary 参数格式、`$1::int` cast 全形态均失败；简单协议字面量正常。psycopg2 探针"通过"经 `mogrify` 实证为**参数内联（从未走绑参）**，不作协议层对照。定性：`substitute_parameters_in_plan` 的 With 节点覆盖在扩展协议 plan 路径漏替（11-21 修复未覆盖该入口） |
+| **SZ13（lock_timeout）** | ❌ **新发现上游缺陷留档**——`SET LOCAL lock_timeout='300ms'` + FOR UPDATE 被锁行不报 55P03 反而返回空集（psycopg2 复刻确认）；NOWAIT 形态 55P03 正常对照（锁本体有效，仅 lock_timeout GUC 未接线到锁等待路径）；无超时 FOR UPDATE 阻塞行为正常 |
+| 其余 20 项（含 SZ11/SZ12/M4/M5 系列） | ✅ 全过 |
+
+- **套件终态：21 passed / 2 failed**（SZ4/SZ13 上游缺陷留档，断言保持 PG 正确语义）；默认套件 23 ignored 不假红；零回归 `integration_szrsql` 8/8 + `kill_recover` 1/1
+- 证据：探针 /d/tmp/sz_probe_1125.py、/d/tmp/sqlx_repro（sqlx 最小复现）、裸 socket 定性序列（对话内嵌）；复测环境教训：**跑前必须核对 6543/6553 监听进程的 CommandLine 归属**（本轮首轮 21/2 实际打在并行 perf 实例 WAL 开旧二进制上；psycopg2 mogrify 内联参数的教训已登记——**psycopg2 不能作为扩展协议绑参的对照客户端**）
+- 上游反馈口径：SZ4（扩展协议 CTE 绑参 M1 guard，全形态复现路径已列）+ SZ13（lock_timeout 未接线，NOWAIT 正常对照）两项可独立复现
+
 ## 四、登记
 
 - CHANGELOG [Unreleased] 条目随本批 commit 更新。
