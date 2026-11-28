@@ -981,6 +981,27 @@ path = "tests/semantic_invariants_pg.rs"
 name = "interleaving_injection"
 path = "tests/interleaving_injection.rs"
 
+# 2026-11-28 B5 补 target：四方言真连（无 Rust 驱动，走容器/云 CLI，env 门控自动跳过）
+[[test]]
+name = "integration_firebird"
+path = "tests/integration_firebird.rs"
+required-features = ["dialect-firebird"]
+
+[[test]]
+name = "integration_saphana"
+path = "tests/integration_saphana.rs"
+required-features = ["dialect-saphana"]
+
+[[test]]
+name = "integration_informix"
+path = "tests/integration_informix.rs"
+required-features = ["dialect-informix"]
+
+[[test]]
+name = "integration_snowflake"
+path = "tests/integration_snowflake.rs"
+required-features = ["dialect-snowflake"]
+
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
