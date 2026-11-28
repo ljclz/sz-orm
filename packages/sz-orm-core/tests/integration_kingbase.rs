@@ -540,8 +540,10 @@ async fn matrix_kb11_join_family() {
     .await
     .expect("create users");
     sqlx::query(sqlx::AssertSqlSafe(
-        format!("CREATE TABLE \"{o}\" (id INT PRIMARY KEY, owner_id INT, amt NUMERIC(10,2) NOT NULL)")
-            .as_str(),
+        format!(
+            "CREATE TABLE \"{o}\" (id INT PRIMARY KEY, owner_id INT, amt NUMERIC(10,2) NOT NULL)"
+        )
+        .as_str(),
     ))
     .execute(&pool)
     .await

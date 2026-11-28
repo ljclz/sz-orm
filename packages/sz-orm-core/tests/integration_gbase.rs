@@ -378,15 +378,16 @@ fn matrix_gb3_dialect_shape_vs_8s_syntax() {
 /// 禁止二次 replace——GB2 初版教训）。
 fn run_gb8s_sql(sql: &str, db: &str) -> String {
     let escaped = sql.replace('"', "\\\""); // Rust → 实参为 \" ，docker bash -c 解析后为 "
-    // B5 实测：WSL 内 docker 连的是独立 daemon，看不到宿主容器（No such container: gb8s），
-    // 因此默认走原生 docker；旧 wsl 路径可用 SZ_ORM_GBASE_VIA_WSL=1 回退。
-    let inner = format!(
-        "su - gbasedbt -c 'echo \"{}\" | dbaccess {}'",
-        escaped, db
-    );
+                                            // B5 实测：WSL 内 docker 连的是独立 daemon，看不到宿主容器（No such container: gb8s），
+                                            // 因此默认走原生 docker；旧 wsl 路径可用 SZ_ORM_GBASE_VIA_WSL=1 回退。
+    let inner = format!("su - gbasedbt -c 'echo \"{}\" | dbaccess {}'", escaped, db);
     let script = if std::env::var("SZ_ORM_GBASE_VIA_WSL").ok().as_deref() == Some("1") {
         std::process::Command::new("wsl")
-            .args(["bash", "-c", &format!("docker exec gb8s bash -c \"{}\"", inner)])
+            .args([
+                "bash",
+                "-c",
+                &format!("docker exec gb8s bash -c \"{}\"", inner),
+            ])
             .output()
             .expect("wsl docker exec gb8s")
     } else {
@@ -407,7 +408,11 @@ fn run_gb8s_script(sql: &str, db: &str) -> String {
     let inner = format!("su - gbasedbt -c 'dbaccess {}'", db);
     let mut cmd = if std::env::var("SZ_ORM_GBASE_VIA_WSL").ok().as_deref() == Some("1") {
         let mut c = std::process::Command::new("wsl");
-        c.args(["bash", "-c", &format!("docker exec -i gb8s bash -c \"{}\"", inner)]);
+        c.args([
+            "bash",
+            "-c",
+            &format!("docker exec -i gb8s bash -c \"{}\"", inner),
+        ]);
         c
     } else {
         let mut c = std::process::Command::new("docker");

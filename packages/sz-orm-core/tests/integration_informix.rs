@@ -128,10 +128,7 @@ fn ix1_quote_roundtrip() {
         sql.contains(&format!("\"{table}\"")),
         "Informix 必须用双引号 quote 表名: {sql}"
     );
-    assert!(
-        !sql.contains('['),
-        "纯 Informix 不接受方括号标识符: {sql}"
-    );
+    assert!(!sql.contains('['), "纯 Informix 不接受方括号标识符: {sql}");
 
     let Some(out) = run_sql(&format!(
         "CREATE TABLE \"{table}\" (\"id\" SERIAL, \"name\" VARCHAR(64));\n\
@@ -141,10 +138,7 @@ fn ix1_quote_roundtrip() {
         eprintln!("跳过：未配置 SZ_ORM_INFORMIX_CONTAINER");
         return;
     };
-    assert!(
-        out.contains("Alice"),
-        "真库应回读 Alice，实际输出: {out}"
-    );
+    assert!(out.contains("Alice"), "真库应回读 Alice，实际输出: {out}");
 }
 
 /// IX2：SERIAL 自增语义在真库生效。
@@ -176,11 +170,7 @@ fn ix3_skip_first_pagination() {
         "Informix 分页应为 SKIP 1 FIRST 1: {page}"
     );
     let table = unique_table("page");
-    let query = dialect.build_pagination(
-        &format!("SELECT name FROM {table} ORDER BY name"),
-        2,
-        1,
-    );
+    let query = dialect.build_pagination(&format!("SELECT name FROM {table} ORDER BY name"), 2, 1);
 
     let Some(out) = run_sql(&format!(
         "CREATE TABLE {table} (name VARCHAR(16));\n\
