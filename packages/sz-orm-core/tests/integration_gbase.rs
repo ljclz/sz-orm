@@ -378,14 +378,23 @@ fn matrix_gb3_dialect_shape_vs_8s_syntax() {
 /// 禁止二次 replace——GB2 初版教训）。
 fn run_gb8s_sql(sql: &str, db: &str) -> String {
     let escaped = sql.replace('"', "\\\""); // Rust → 实参为 \" ，docker bash -c 解析后为 "
-    let full = format!(
-        "docker exec gb8s bash -c \"su - gbasedbt -c 'echo \\\"{}\\\" | dbaccess {}'\"",
+    // B5 实测：WSL 内 docker 连的是独立 daemon，看不到宿主容器（No such container: gb8s），
+    // 因此默认走原生 docker；旧 wsl 路径可用 SZ_ORM_GBASE_VIA_WSL=1 回退。
+    let inner = format!(
+        "su - gbasedbt -c 'echo \"{}\" | dbaccess {}'",
         escaped, db
     );
-    let script = std::process::Command::new("wsl")
-        .args(["bash", "-c", &full])
-        .output()
-        .expect("docker exec gb8s");
+    let script = if std::env::var("SZ_ORM_GBASE_VIA_WSL").ok().as_deref() == Some("1") {
+        std::process::Command::new("wsl")
+            .args(["bash", "-c", &format!("docker exec gb8s bash -c \"{}\"", inner)])
+            .output()
+            .expect("wsl docker exec gb8s")
+    } else {
+        std::process::Command::new("docker")
+            .args(["exec", "gb8s", "bash", "-c", &inner])
+            .output()
+            .expect("docker exec gb8s")
+    };
     String::from_utf8_lossy(&script.stdout).to_string()
         + String::from_utf8_lossy(&script.stderr).trim()
 }
@@ -395,12 +404,17 @@ fn run_gb8s_sql(sql: &str, db: &str) -> String {
 /// （run_gb8s_sql 的四层嵌套禁止单引号，深度块载荷需要字符串字面量）；
 /// 支持多语句脚本单会话执行（DM 站 stdin 直喂同型）。
 fn run_gb8s_script(sql: &str, db: &str) -> String {
-    let full = format!(
-        "docker exec -i gb8s bash -c \"su - gbasedbt -c 'dbaccess {}'\"",
-        db
-    );
-    let script = std::process::Command::new("wsl")
-        .args(["bash", "-c", &full])
+    let inner = format!("su - gbasedbt -c 'dbaccess {}'", db);
+    let mut cmd = if std::env::var("SZ_ORM_GBASE_VIA_WSL").ok().as_deref() == Some("1") {
+        let mut c = std::process::Command::new("wsl");
+        c.args(["bash", "-c", &format!("docker exec -i gb8s bash -c \"{}\"", inner)]);
+        c
+    } else {
+        let mut c = std::process::Command::new("docker");
+        c.args(["exec", "-i", "gb8s", "bash", "-c", &inner]);
+        c
+    };
+    let script = cmd
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())

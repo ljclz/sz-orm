@@ -540,7 +540,7 @@ async fn matrix_kb11_join_family() {
     .await
     .expect("create users");
     sqlx::query(sqlx::AssertSqlSafe(
-        format!("CREATE TABLE \"{o}\" (id INT PRIMARY KEY, uid INT, amt NUMERIC(10,2) NOT NULL)")
+        format!("CREATE TABLE \"{o}\" (id INT PRIMARY KEY, owner_id INT, amt NUMERIC(10,2) NOT NULL)")
             .as_str(),
     ))
     .execute(&pool)
@@ -575,7 +575,7 @@ async fn matrix_kb11_join_family() {
     // INNER JOIN：3 行（孤儿订单不出现）
     let inner: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(
         format!(
-            "SELECT u.name, o.amt::TEXT FROM \"{u}\" u INNER JOIN \"{o}\" o ON u.id = o.uid ORDER BY o.id"
+            "SELECT u.name, o.amt::TEXT FROM \"{u}\" u INNER JOIN \"{o}\" o ON u.id = o.owner_id ORDER BY o.id"
         )
         .as_str(),
     ))
@@ -587,7 +587,7 @@ async fn matrix_kb11_join_family() {
     // LEFT JOIN：carol COUNT=0
     let left: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(
         format!(
-            "SELECT u.name, COUNT(o.id)::BIGINT FROM \"{u}\" u LEFT JOIN \"{o}\" o ON u.id = o.uid GROUP BY u.name ORDER BY u.name"
+            "SELECT u.name, COUNT(o.id)::BIGINT FROM \"{u}\" u LEFT JOIN \"{o}\" o ON u.id = o.owner_id GROUP BY u.name ORDER BY u.name"
         )
         .as_str(),
     ))
@@ -600,7 +600,7 @@ async fn matrix_kb11_join_family() {
     // RIGHT JOIN：4 行；孤儿订单 name NULL
     let right: Vec<(Option<String>, i32)> = sqlx::query_as(sqlx::AssertSqlSafe(
         format!(
-            "SELECT u.name, o.id FROM \"{u}\" u RIGHT JOIN \"{o}\" o ON u.id = o.uid ORDER BY o.id"
+            "SELECT u.name, o.id FROM \"{u}\" u RIGHT JOIN \"{o}\" o ON u.id = o.owner_id ORDER BY o.id"
         )
         .as_str(),
     ))
@@ -887,7 +887,10 @@ async fn matrix_kb15_batch_insert_500() {
     .await
     .expect("create t");
     // 单语句 500 行 ×2 列 = $1..$1000（PG 协议 65535 参数上限内）
-    let rows: Vec<String> = (0..500).map(|_| "(?, ?)".to_string()).collect();
+    // Kingbase 走 PG 协议：占位符必须是 $n（MySQL 的 ? 会被当语法错误）
+    let rows: Vec<String> = (0..500)
+        .map(|i| format!("(${}, ${})", i * 2 + 1, i * 2 + 2))
+        .collect();
     let mut sql = format!("INSERT INTO \"{t}\" VALUES ");
     sql.push_str(&rows.join(", "));
     let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.clone().as_str()));
