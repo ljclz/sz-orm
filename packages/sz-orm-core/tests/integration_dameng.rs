@@ -329,9 +329,8 @@ fn run_dm_sql(sql: &str) -> String {
         // /proc/net/tcp6——dmserver 监听 IPv6，127.0.0.1 探不到；进程 READY
         // 到 LISTEN 就绪有 ~60-90s 滞后，仅探进程会假就绪，实测教训）
         for _ in 0..12 {
-            let probe = std::process::Command::new("wsl")
+            let probe = std::process::Command::new("docker")
                 .args([
-                    "docker",
                     "exec",
                     &dm_container(),
                     "bash",
@@ -346,14 +345,13 @@ fn run_dm_sql(sql: &str) -> String {
             if ready {
                 break;
             }
-            let _ = std::process::Command::new("wsl")
-                .args(["docker", "start", &dm_container()])
+            let _ = std::process::Command::new("docker")
+                .args(["start", &dm_container()])
                 .output();
             std::thread::sleep(std::time::Duration::from_secs(30));
         }
-        let script = std::process::Command::new("wsl")
+        let script = std::process::Command::new("docker")
             .args([
-                "docker",
                 "exec",
                 "-i",
                 &dm_container(),
