@@ -5254,11 +5254,13 @@ mod tests {
         assert!(status.active <= 8, "不应超出 max_size");
     }
 
-    /// T2.2e（P2-2 观测基线）：容量 2、16 个等待者时不应出现饥饿。
+    /// T2.2e（P2-2 观测）：容量 2、16 个等待者时不应出现饥饿。
     ///
-    /// 当前等待路径是 `timeout(backoff, notified())`（退避 1ms→100ms 兜底），
-    /// 不是严格 FIFO。本用例记录 P50/P99/最长等待，作为后续 FIFO 改造的对比基线；
-    /// 断言只卡“无饥饿”（最长等待 2s 内），不锁定具体分位数以免抖动。
+    /// 当前等待路径是 `timeout(backoff, notified())`（退避 1ms→100ms 兜底），不是严格 FIFO。
+    /// 注意：Windows 默认定时器粒度约 15.6ms（实测 `sleep(2ms)` 耗时 15.0~16.4ms），
+    /// 本用例内部的 1ms 持有时间会被量化为 ~15.6ms，因此打印的 P50/P99 是测试夹具的
+    /// 上限而非池策略的真实延迟（实测 drop 与显式 release 两条路径分布一致，可佐证）。
+    /// 断言只卡“无饥饿”（最长等待 2s 内）与无残留等待者。
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn test_t2_pool_wait_no_starvation() {
         let config = PoolConfigBuilder::new()
