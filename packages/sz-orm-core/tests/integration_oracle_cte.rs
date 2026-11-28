@@ -71,7 +71,17 @@ fn assert_ora_code(err: &oracle::Error, code: i32, context: &str) {
 fn or10_cte_nonrecursive_realconn() {
     let conn = open_conn();
     let dialect = get_dialect(DbType::Oracle).unwrap();
-    let org = "or10_cte_p1";
+    // B5 实测：两个 or10 用例共用固定表名，cargo 并行时互踩（ORA-00955）。
+    // 改运行唯一表名，与 matrix 批 unique_table 纪律对齐。
+    let org = format!(
+        "or10_{}_p1",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+            % 1_000_000
+    );
+    let org = &org;
 
     let _ = conn.execute(&format!("DROP TABLE {} PURGE", dialect.quote(org)), &[]);
     let create_sql = format!(
@@ -166,7 +176,16 @@ fn or10_cte_nonrecursive_realconn() {
 fn or10_recursive_cte_oracle_form_and_gap() {
     let conn = open_conn();
     let dialect = get_dialect(DbType::Oracle).unwrap();
-    let org = "or10_cte_p1";
+    // B5 实测：与 or10_cte_nonrecursive_realconn 并行互踩 → 运行唯一表名
+    let org = format!(
+        "or10_{}_p2",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+            % 1_000_000
+    );
+    let org = &org;
 
     let _ = conn.execute(&format!("DROP TABLE {} PURGE", dialect.quote(org)), &[]);
     let create_sql = format!(
