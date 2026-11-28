@@ -5254,6 +5254,55 @@ mod tests {
         assert!(status.active <= 8, "不应超出 max_size");
     }
 
+    /// T2.2e（P2-2 观测基线）：容量 2、16 个等待者时不应出现饥饿。
+    ///
+    /// 当前等待路径是 `timeout(backoff, notified())`（退避 1ms→100ms 兜底），
+    /// 不是严格 FIFO。本用例记录 P50/P99/最长等待，作为后续 FIFO 改造的对比基线；
+    /// 断言只卡“无饥饿”（最长等待 2s 内），不锁定具体分位数以免抖动。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn test_t2_pool_wait_no_starvation() {
+        let config = PoolConfigBuilder::new()
+            .max_size(2)
+            .acquire_timeout(5)
+            .build()
+            .unwrap();
+        let pool = Arc::new(Pool::new(config, Arc::new(MockConnectionFactory)).unwrap());
+        let h1 = pool.acquire().await.unwrap();
+        let h2 = pool.acquire().await.unwrap();
+
+        let mut handles = Vec::new();
+        for _ in 0..16 {
+            let pool = Arc::clone(&pool);
+            handles.push(tokio::spawn(async move {
+                let t = std::time::Instant::now();
+                let c = pool.acquire().await.expect("acquire");
+                let waited = t.elapsed();
+                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+                drop(c);
+                waited
+            }));
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        drop(h1);
+        drop(h2);
+
+        let mut waits = Vec::new();
+        for h in handles {
+            waits.push(h.await.unwrap());
+        }
+        waits.sort_unstable();
+        let p50 = waits[waits.len() / 2];
+        let p99 = waits[waits.len() * 99 / 100];
+        let max = *waits.last().unwrap();
+        println!("pool wait: p50={p50:?} p99={p99:?} max={max:?}");
+        assert_eq!(waits.len(), 16, "所有等待者都应拿到连接");
+        assert!(
+            max < std::time::Duration::from_secs(2),
+            "存在饥饿：最长等待 {max:?}"
+        );
+        assert_eq!(pool.status().await.waiters, 0, "不应残留等待者");
+    }
+
     /// T2.3a suggest_tuning 数据不足（acquire_count == 0）
     #[tokio::test]
     async fn test_t2_suggest_tuning_no_data() {
