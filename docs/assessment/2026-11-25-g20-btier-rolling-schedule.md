@@ -18,8 +18,8 @@
 | 批次 | 模块 | 行数 | 优先理由 | 状态 |
 |------|------|------|----------|------|
 | B2 | l2_cache.rs | 4058 | 缓存核心，击穿/穿透/失效路径多 | **完成（2026-11-27 收官）：225 变异体，147C/22M/55U/1T，viable 杀率 147/170 = 86.5%**（≥70% 达标）；missed 形态分析见 §三 B2 执行记录 |
-| B3 | typed_ast.rs | 3709 | SQL 生成正确性核心（Concat 等历史缺陷区） | 待跑 |
-| B4 | result_map.rs | 2759 | 结果集映射，数据正确性面 | 待跑 |
+| B3 | typed_ast.rs | 3709 | SQL 生成正确性核心（Concat 等历史缺陷区） | **进行中（2026-11-28 并行会话 shard 1/4 启动；213/216 实测 viable 82.0% 达标，shard 续跑中）** |
+| B4 | result_map.rs | 2759 | 结果集映射，数据正确性面 | **进行中（2026-11-28 晚启动：worktree D:/tmp/szorm-mut-wt-b4 + CARGO_TARGET_DIR=cargo-target-mut-b4，99 变异体，--jobs 2）** |
 | B5 | migration.rs | 2646 | DDL/迁移，schema 破坏风险 | 待跑 |
 | B6 | tenant_quota_rls.rs | 2398 | 租户隔离/配额，安全面 | 待跑 |
 | B7 | model.rs | 2395 | 模型层公共路径 | 待跑 |
