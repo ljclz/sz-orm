@@ -662,9 +662,8 @@ fn matrix_dm14_for_update_and_wait_timeout() {
     let _ = holder; // 事务保持打开至 host sleep 结束（容器内后台持锁者见下）
                     // 持锁者改由容器内后台 disql（host sleep 30）承担——Windows 侧 spawn 的
                     // holder 在 docker exec -i 关闭 stdin 后事务即终止，锁未真正持有（实测教训）
-    std::process::Command::new("wsl")
+    std::process::Command::new("docker")
         .args([
-            "docker",
             "exec",
             "-d",
             &dm_container(),
