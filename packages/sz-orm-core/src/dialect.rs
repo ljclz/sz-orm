@@ -4237,6 +4237,7 @@ mod tests {
             ),
             (Box::new(SqliteDialect), "\"userName\" LIKE '%kw%'"),
             (Box::new(SqlServerDialect), "CONTAINS([userName], 'kw')"),
+            #[cfg(feature = "dialect-snowflake")]
             (Box::new(SnowflakeDialect), "\"userName\" ILIKE '%kw%'"),
             (
                 Box::new(ClickHouseDialect),
@@ -4244,11 +4245,14 @@ mod tests {
             ),
             (Box::new(DuckDBDialect), "\"userName\" LIKE '%kw%'"),
             (Box::new(Db2Dialect), "CONTAINS(\"userName\", 'kw') > 0"),
+            #[cfg(feature = "dialect-informix")]
             (
                 Box::new(InformixDialect),
                 "CONTAINS(\"userName\", 'kw') > 0",
             ),
+            #[cfg(feature = "dialect-saphana")]
             (Box::new(SapHanaDialect), "CONTAINS(\"userName\", 'kw') > 0"),
+            #[cfg(feature = "dialect-firebird")]
             (Box::new(FirebirdDialect), "CONTAINING(\"userName\", 'kw')"),
             (
                 Box::new(OracleDialect),
@@ -4277,12 +4281,16 @@ mod tests {
             (Box::new(SqliteDialect), "json_extract(\"MetaCol\", "),
             (Box::new(OracleDialect), "JSON_VALUE(\"MetaCol\", "),
             (Box::new(SqlServerDialect), "JSON_VALUE([MetaCol], "),
+            #[cfg(feature = "dialect-snowflake")]
             (Box::new(SnowflakeDialect), "\"MetaCol\":"),
             (Box::new(ClickHouseDialect), "JSONExtractString(`MetaCol`, "),
             (Box::new(DuckDBDialect), "\"MetaCol\" -> '"),
             (Box::new(Db2Dialect), "JSON_VALUE(\"MetaCol\", "),
+            #[cfg(feature = "dialect-informix")]
             (Box::new(InformixDialect), "JSONExtract(\"MetaCol\", "),
+            #[cfg(feature = "dialect-saphana")]
             (Box::new(SapHanaDialect), "JSON_VALUE(\"MetaCol\", "),
+            #[cfg(feature = "dialect-firebird")]
             (Box::new(FirebirdDialect), "JSON_GET(\"MetaCol\", "),
         ];
         for (d, expect) in cases {
@@ -4626,6 +4634,7 @@ mod tests {
                 "CREATE INDEX [idx_x] ON [t] ([userName])",
                 "DROP INDEX [idx_x] ON [t]",
             ),
+            #[cfg(feature = "dialect-snowflake")]
             (
                 DbType::Snowflake,
                 "CREATE INDEX \"idx_x\" ON \"t\" (\"userName\")",
@@ -4636,16 +4645,19 @@ mod tests {
                 "CREATE INDEX \"idx_x\" ON \"t\" (\"userName\")",
                 "DROP INDEX \"idx_x\"",
             ),
+            #[cfg(feature = "dialect-informix")]
             (
                 DbType::Informix,
                 "CREATE INDEX \"idx_x\" ON \"t\" (\"userName\")",
                 "DROP INDEX \"idx_x\"",
             ),
+            #[cfg(feature = "dialect-saphana")]
             (
                 DbType::SapHana,
                 "CREATE INDEX \"idx_x\" ON \"t\" (\"userName\")",
                 "DROP INDEX \"idx_x\"",
             ),
+            #[cfg(feature = "dialect-firebird")]
             (
                 DbType::Firebird,
                 "CREATE INDEX \"idx_x\" ON \"t\" (\"userName\")",

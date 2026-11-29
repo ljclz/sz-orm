@@ -3706,4 +3706,128 @@ mod tests {
     fn test_t6_max_offset_const() {
         assert_eq!(TypedSelectQuery::<UsersTable>::MAX_OFFSET, 1_000_000_000);
     }
+
+    // ---- M2-T1 补测：聚合/EXTRACT to_sql 逐字断言（变异盲区修复批三）----
+    // 21 处 missed 全部集中在 typed_dsl_ext 聚合臂：测试此前只断言存在性
+    // 未逐字断言 SQL 形态，替换臂（"xyzzy"/空 params）均存活。
+
+    #[cfg(feature = "typed-dsl")]
+    mod aggregate_ext_tests {
+        use super::tests::{ColAge, ColHeight, ColId, ColName, ColScore, UsersTable};
+        use crate::dialect::MySqlDialect;
+        use crate::typed_ast::TypedExpression;
+        use crate::typed_ast::{Avg, Count, CountStar, Extract, Max, Min, Sum};
+        #[test]
+        fn test_max_to_sql_exact() {
+            let expr: Max<ColAge> = Max::new();
+            let (sql, params) = expr.to_sql(&MySqlDialect);
+            assert_eq!(sql, "MAX(`age`)");
+            assert!(params.is_empty());
+        }
+
+        #[test]
+        fn test_min_to_sql_exact() {
+            let expr: Min<ColScore> = Min::new();
+            let (sql, params) = expr.to_sql(&MySqlDialect);
+            assert_eq!(sql, "MIN(`score`)");
+            assert!(params.is_empty());
+        }
+
+        #[test]
+        fn test_sum_to_sql_exact() {
+            let expr: Sum<ColId> = Sum::new();
+            let (sql, params) = expr.to_sql(&MySqlDialect);
+            assert_eq!(sql, "SUM(`id`)");
+            assert!(params.is_empty());
+        }
+
+        #[test]
+        fn test_avg_to_sql_exact() {
+            let expr: Avg<ColHeight> = Avg::new();
+            let (sql, params) = expr.to_sql(&MySqlDialect);
+            assert_eq!(sql, "AVG(`height`)");
+            assert!(params.is_empty());
+        }
+
+        #[test]
+        fn test_count_to_sql_exact() {
+            let expr: Count<ColName> = Count::new();
+            let (sql, params) = expr.to_sql(&MySqlDialect);
+            assert_eq!(sql, "COUNT(`name`)");
+            assert!(params.is_empty());
+        }
+
+        #[test]
+        fn test_count_star_to_sql_exact() {
+            let expr = CountStar::new();
+            let (sql, params) = expr.to_sql(&MySqlDialect);
+            assert_eq!(sql, "COUNT(*)");
+            assert!(params.is_empty());
+        }
+
+        #[test]
+        fn test_aggregate_default_equals_new() {
+            // Default::default() 替换臂契约：default 与 new 等价
+            let dialect = MySqlDialect;
+            let (a, _) = Max::<ColAge>::default().to_sql(&dialect);
+            let (b, _) = Max::<ColAge>::new().to_sql(&dialect);
+            assert_eq!(a, b);
+            assert_eq!(a, "MAX(`age`)");
+        }
+
+        #[test]
+        fn test_extract_to_sql_exact() {
+            // extract_field_name 六臂逐一钉死 + Extract to_sql 形态
+            let dialect = MySqlDialect;
+            let cases: [(u8, &str); 6] = [
+                (0, "EXTRACT(YEAR FROM `id`)"),
+                (1, "EXTRACT(MONTH FROM `id`)"),
+                (2, "EXTRACT(DAY FROM `id`)"),
+                (3, "EXTRACT(HOUR FROM `id`)"),
+                (4, "EXTRACT(MINUTE FROM `id`)"),
+                (5, "EXTRACT(SECOND FROM `id`)"),
+            ];
+            for (field, expected) in cases {
+                match field {
+                    0 => {
+                        let expr: Extract<ColId, 0> = Extract::new();
+                        let (sql, params) = expr.to_sql(&dialect);
+                        assert_eq!(sql, expected);
+                        assert!(params.is_empty());
+                    }
+                    1 => {
+                        let expr: Extract<ColId, 1> = Extract::new();
+                        let (sql, params) = expr.to_sql(&dialect);
+                        assert_eq!(sql, expected);
+                        assert!(params.is_empty());
+                    }
+                    2 => {
+                        let expr: Extract<ColId, 2> = Extract::new();
+                        let (sql, params) = expr.to_sql(&dialect);
+                        assert_eq!(sql, expected);
+                        assert!(params.is_empty());
+                    }
+                    3 => {
+                        let expr: Extract<ColId, 3> = Extract::new();
+                        let (sql, params) = expr.to_sql(&dialect);
+                        assert_eq!(sql, expected);
+                        assert!(params.is_empty());
+                    }
+                    4 => {
+                        let expr: Extract<ColId, 4> = Extract::new();
+                        let (sql, params) = expr.to_sql(&dialect);
+                        assert_eq!(sql, expected);
+                        assert!(params.is_empty());
+                    }
+                    5 => {
+                        let expr: Extract<ColId, 5> = Extract::new();
+                        let (sql, params) = expr.to_sql(&dialect);
+                        assert_eq!(sql, expected);
+                        assert!(params.is_empty());
+                    }
+                    _ => unreachable!("u8 field 枚举已穷尽 0..=5"),
+                }
+            }
+        }
+    }
 }
