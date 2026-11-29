@@ -203,6 +203,7 @@ impl ToSql for MssqlParamOwned {
 /// - Using batch operations (`sz-orm-batch`) to amortize the cost of parameter construction;
 /// - Pre-constructing parameters outside the loop and reusing them;
 /// - Using pagination or streaming for large text/binary fields.
+///
 /// u64 → MSSQL 参数：在 i64 范围内用 BIGINT，超出用十进制字符串保真（SQL Server 隐式转 DECIMAL）。
 fn u64_to_mssql_param(n: u64) -> MssqlParamOwned {
     match i64::try_from(n) {
