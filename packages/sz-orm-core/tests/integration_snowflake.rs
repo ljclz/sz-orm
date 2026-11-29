@@ -113,21 +113,14 @@ fn sf1_quote_roundtrip() {
         eprintln!("跳过：未配置 SZ_ORM_SNOWFLAKE_ACCOUNT");
         return;
     };
-    assert!(
-        out.contains("Alice"),
-        "真库应回读 Alice，实际输出: {out}"
-    );
+    assert!(out.contains("Alice"), "真库应回读 Alice，实际输出: {out}");
 }
 
 /// SF2：`LIMIT offset, count` 分页生成面在真库可执行且边界正确。
 #[test]
 fn sf2_limit_offset_pagination() {
     let dialect = get_dialect(DbType::Snowflake).expect("Snowflake dialect");
-    let page = dialect.build_pagination(
-        "SELECT name FROM sf_page ORDER BY name",
-        2,
-        1,
-    );
+    let page = dialect.build_pagination("SELECT name FROM sf_page ORDER BY name", 2, 1);
     assert!(
         page.ends_with("LIMIT 1, 1"),
         "Snowflake 分页应为 LIMIT 1, 1: {page}"
@@ -151,9 +144,7 @@ fn sf3_variant_type() {
     let dialect = get_dialect(DbType::Snowflake).expect("Snowflake dialect");
     assert_eq!(dialect.json_type(), "VARIANT");
 
-    let Some(out) = run_sql(
-        "SELECT PARSE_JSON('{\"k\": 1}'):\"k\"::NUMBER AS v;\n",
-    ) else {
+    let Some(out) = run_sql("SELECT PARSE_JSON('{\"k\": 1}'):\"k\"::NUMBER AS v;\n") else {
         eprintln!("跳过：未配置 SZ_ORM_SNOWFLAKE_ACCOUNT");
         return;
     };
