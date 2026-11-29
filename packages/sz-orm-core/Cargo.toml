@@ -11,8 +11,9 @@ keywords.workspace = true
 categories.workspace = true
 
 [features]
-# 默认启用 Redis 分布式缓存后端（RedisBackend），开箱即用
-default = ["redis", "simd", "l1-cache", "plan-cache", "zero-copy", "auto-prewarm", "perf-zero-copy-l2", "perf-enum-dispatch", "perf-box-str", "dialect-cockroachdb", "dialect-yugabytedb", "dialect-snowflake", "dialect-redshift", "dialect-informix", "dialect-saphana", "dialect-firebird", "prod-redis-tls", "prod-jwt-key-rotation", "prod-metrics-acl", "prod-shutdown-timeout", "prod-leak-detection", "prod-n1-tuning", "prod-pool-tuning", "prod-config-masking", "prod-log-level", "prod-health-endpoint", "prod-probe-endpoint", "prod-circuit-tuning", "prod-rate-limit-tuning", "prod-dialect-security", "cache-coherence", "performance", "prepared-stmt-cache", "async-row-stream", "query-result-cache", "saga-tx", "multi-tenant-pool", "perf-accel"]
+# 11.0.0 瘦身：default 仅保留四项核心缓存/流能力；其余（redis/simd/zero-copy/prod-*/dialect-*/perf-* 等）改为按需显式启用。
+# 需要旧 10.x 全量行为的用户请显式启用 `full` 聚合 feature（内容等同 10.13.5 的 default）。
+default = ["l1-cache", "plan-cache", "prepared-stmt-cache", "async-row-stream"]
 full = ["redis", "simd", "l1-cache", "plan-cache", "zero-copy", "auto-prewarm", "perf-zero-copy-l2", "perf-enum-dispatch", "perf-box-str", "dialect-cockroachdb", "dialect-yugabytedb", "dialect-snowflake", "dialect-redshift", "dialect-informix", "dialect-saphana", "dialect-firebird", "prod-redis-tls", "prod-jwt-key-rotation", "prod-metrics-acl", "prod-shutdown-timeout", "prod-leak-detection", "prod-n1-tuning", "prod-pool-tuning", "prod-config-masking", "prod-log-level", "prod-health-endpoint", "prod-probe-endpoint", "prod-circuit-tuning", "prod-rate-limit-tuning", "prod-dialect-security", "cache-coherence", "performance", "prepared-stmt-cache", "async-row-stream", "query-result-cache", "saga-tx", "multi-tenant-pool", "perf-accel"]
 # v4.9.0：OWASP Top 10 完整覆盖渗透测试套件（编译门控，默认关闭）
 owasp-pentest-suite = []
@@ -38,7 +39,9 @@ simd-deep = []
 # v3.3.0：多租户与数据隔离增强（租户上下文自动注入 + Schema 隔离 + 连接池隔离 + 行级安全 + 列级脱敏 + 多租户审计）
 multi-tenant-enhanced = ["dep:sz-orm-audit", "dep:sz-orm-masking"]
 # v3.3.0：分布式缓存一致性（跨实例失效 + Write-behind + 缓存击穿/雪崩防护）
-dist-cache = ["dep:rand", "dep:sz-orm-crypto"]
+# 11.0.0 瘦身修复：dist-cache 模块（dist_cache.rs/dist_cache_cluster.rs）使用 redis crate，
+# 必须声明 redis feature 依赖（10.x 靠 default 恒带 redis 掩盖该隐式耦合）
+dist-cache = ["dep:rand", "dep:sz-orm-crypto", "redis"]
 # v3.4.0：SmallString 优化（CompactString 替代 String，短字符串 ≤23 字节内联存储）
 perf-smallstring = ["dep:compact_str"]
 perf-zero-copy-l2 = []
@@ -173,7 +176,7 @@ saga-tx = []
 # v6.6.0：多租户5连接池隔离（按租户隔离 + 动态扩缩容 + 配额限制）
 multi-tenant-pool = []
 # v6.7.0：分布式缓存集群（一致性哈希 + 故障转移 + 击穿/穿透/雪崩防护）
-dist-cache-cluster = ["dist-cache", "l1-cache"]
+dist-cache-cluster = ["dist-cache", "l1-cache", "redis"]
 # v7.6.0：分布式缓存集群增强（一致性哈希虚拟节点 ≥ 150 + 数据迁移 ≤ 1/N + 故障转移 ≤ 3s）
 dist-cache-enhanced = ["dist-cache-cluster"]
 # v6.7.0：读写分离/分库分表增强（权重路由 + 延迟回退 + 分片键推断 + 跨片聚合）
