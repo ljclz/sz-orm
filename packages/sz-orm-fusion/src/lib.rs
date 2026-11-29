@@ -13,12 +13,13 @@
 //! - [`FusionExecutor`]: Execute by plan, cache hit skips primary, primary failure falls back to cache
 //!
 //! ```text
+//! // 生产推荐：TtlFusionCache（db-fusion-v2）
 //! let config = FusionConfig {
 //!     primary: "mysql".into(),
 //!     cache: Some(CacheBackend::Memory),
 //!     search: None,
 //! };
-//! let ex = FusionExecutor::new(config).with_cache(Arc::new(MemoryFusionCache::new()));
+//! let ex = FusionExecutor::new(config).with_cache(Arc::new(TtlFusionCache::default()));
 //! let q = FusionQuery::new("users").eq("id", "42");
 //! let out = ex.execute(&q, |q| primary_query(q)).unwrap();
 //! assert!(!out.degraded);
@@ -54,9 +55,10 @@ pub use conflict::{
     Conflict, ConflictLog, ConflictResolver, ConflictType, CustomResolveFn, DataVersion,
     Resolution, ResolutionStrategy, VectorClock,
 };
+#[cfg(all(feature = "db-fusion", not(feature = "db-fusion-v2")))]
+pub use executor::MemoryFusionCache;
 #[cfg(feature = "db-fusion")]
-#[allow(deprecated)]
-pub use executor::{FusionCache, FusionExecutor, FusionOutcome, MemoryFusionCache};
+pub use executor::{FusionCache, FusionExecutor, FusionOutcome};
 #[cfg(feature = "db-fusion")]
 pub use health_check::{
     HealthCheckResult, HealthCheckScheduler, HealthChecker, HealthRecord, HealthStatus,

@@ -21,12 +21,13 @@ pub trait FusionCache: Send + Sync {
 }
 
 /// 进程内内存缓存（POC/测试用；生产可替换为 Redis 实现）
-#[deprecated(note = "use TtlFusionCache with db-fusion-v2 feature instead")]
+///
+/// 11.0.0 收敛注记：11.0.0 移除了弃用标注（B7-1 归档决策：该实现仅限测试/POC 场景，
+/// 生产应使用 `TtlFusionCache`（`db-fusion-v2`）；跨包引用为零，保留实现供测试与示例使用）。
 pub struct MemoryFusionCache {
     inner: Mutex<std::collections::HashMap<String, String>>,
 }
 
-#[allow(deprecated)]
 impl MemoryFusionCache {
     /// 创建空缓存
     pub fn new() -> Self {
@@ -36,14 +37,12 @@ impl MemoryFusionCache {
     }
 }
 
-#[allow(deprecated)]
 impl Default for MemoryFusionCache {
     fn default() -> Self {
         Self::new()
     }
 }
 
-#[allow(deprecated)]
 impl FusionCache for MemoryFusionCache {
     fn get(&self, key: &str) -> Option<String> {
         self.inner.lock().ok()?.get(key).cloned()
@@ -227,7 +226,6 @@ pub fn cache_configured_without_backend(
 }
 
 #[cfg(test)]
-#[allow(deprecated)]
 mod tests {
     use super::*;
     use crate::plan::CacheBackend;

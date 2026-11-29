@@ -777,19 +777,6 @@ impl InMemoryAlertHook {
     pub fn identifier(&self) -> &str {
         &self.identifier
     }
-
-    /// Backward compatibility: returns the identifier (alias of the original url field).
-    ///
-    /// # Deprecated
-    ///
-    /// This method is retained only to reduce breaking changes; new code should use [`identifier`](Self::identifier).
-    #[deprecated(
-        since = "1.2.0",
-        note = "use `identifier()` instead; this hook does not perform HTTP"
-    )]
-    pub fn url(&self) -> &str {
-        &self.identifier
-    }
 }
 
 impl AlertHook for InMemoryAlertHook {

@@ -57,94 +57,11 @@ impl Nl2SqlEvaluator {
         Self
     }
 
-    /// 评估 NL2SQL 引擎的准确率
-    ///
-    /// # 已废弃
-    /// 此方法使用模拟执行，无法验证真实数据库行为。
-    /// 请使用 [`evaluate_with_executor`](Self::evaluate_with_executor) 代替，
-    /// 后者通过注入 `SqlExecutor` 对真实数据库执行 SQL 并比较结果集。
-    #[deprecated(note = "使用 evaluate_with_executor 代替，后者支持真实数据库执行")]
-    pub fn evaluate<F>(
-        &self,
-        samples: &[EvalSample],
-        generate_fn: F,
-    ) -> Result<EvalResult, ModelOpsError>
-    where
-        F: Fn(&str) -> Result<String, String>,
-    {
-        let mut exact_matches = 0;
-        let mut exec_matches = 0;
-        let mut failures = Vec::new();
-
-        for (idx, sample) in samples.iter().enumerate() {
-            match generate_fn(&sample.nl_query) {
-                Ok(generated_sql) => {
-                    let normalized_expected = Self::normalize_sql(&sample.expected_sql);
-                    let normalized_generated = Self::normalize_sql(&generated_sql);
-
-                    if normalized_expected == normalized_generated {
-                        exact_matches += 1;
-                        exec_matches += 1;
-                    } else {
-                        let expected_results = &sample.expected_results;
-                        let generated_results = Self::execute_simulated(&generated_sql);
-
-                        if generated_results == *expected_results {
-                            exec_matches += 1;
-                            failures.push(EvalFailure {
-                                sample_index: idx,
-                                nl_query: sample.nl_query.clone(),
-                                expected_sql: sample.expected_sql.clone(),
-                                generated_sql,
-                                failure_type: FailureType::SqlMismatch,
-                            });
-                        } else {
-                            failures.push(EvalFailure {
-                                sample_index: idx,
-                                nl_query: sample.nl_query.clone(),
-                                expected_sql: sample.expected_sql.clone(),
-                                generated_sql,
-                                failure_type: FailureType::ResultMismatch,
-                            });
-                        }
-                    }
-                }
-                Err(_) => {
-                    failures.push(EvalFailure {
-                        sample_index: idx,
-                        nl_query: sample.nl_query.clone(),
-                        expected_sql: sample.expected_sql.clone(),
-                        generated_sql: String::new(),
-                        failure_type: FailureType::GenerationFailed,
-                    });
-                }
-            }
-        }
-
-        let total = samples.len();
-        let execution_accuracy = if total > 0 {
-            exec_matches as f64 / total as f64
-        } else {
-            0.0
-        };
-        let exact_match_accuracy = if total > 0 {
-            exact_matches as f64 / total as f64
-        } else {
-            0.0
-        };
-
-        Ok(EvalResult {
-            total_samples: total,
-            execution_accuracy,
-            exact_match_accuracy,
-            failures,
-        })
-    }
-
     /// 评估 NL2SQL 引擎准确率（注入真实 SQL 执行器）
     ///
-    /// 与 `evaluate` 的区别：当 SQL 精确匹配失败时，用 `executor` 真实执行
-    /// 生成的 SQL 和期望 SQL，比较执行结果是否一致（执行准确率）。
+    /// 通过 `executor` 真实执行生成的 SQL 与期望 SQL，比较执行结果是否一致（执行准确率）。
+    /// 11.0.0 收敛注记：v10.x 的模拟执行版 `evaluate()` 已按 B7-1 移除；
+    /// 纯 SQL 文本精确匹配场景可直接比较 `normalize_sql` 或注入恒返回 `json!({"sql":..., "rows":[]})` 的 mock executor。
     pub async fn evaluate_with_executor<F>(
         &self,
         samples: &[EvalSample],
@@ -234,14 +151,6 @@ impl Nl2SqlEvaluator {
             .to_lowercase()
     }
 
-    /// 模拟 SQL 执行（演示用，rows 恒空）
-    ///
-    /// **注意**：此方法为评估框架的模拟执行，不连接真实数据库。
-    /// 生产环境应注入真实执行函数以评估执行准确率。
-    fn execute_simulated(sql: &str) -> serde_json::Value {
-        serde_json::json!({"sql": sql, "rows": []})
-    }
-
     /// 生成评估报告
     pub fn generate_report(&self, result: &EvalResult) -> String {
         let mut report = String::new();
@@ -301,62 +210,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(deprecated)]
-    fn test_evaluate_exact_match() {
-        let evaluator = Nl2SqlEvaluator::new();
-        let samples = make_samples();
-        let result = evaluator
-            .evaluate(&samples, |nl| {
-                if nl.contains("用户") {
-                    Ok("SELECT * FROM users".to_string())
-                } else {
-                    Ok("SELECT COUNT(*) FROM orders".to_string())
-                }
-            })
-            .unwrap();
-
-        assert_eq!(result.exact_match_accuracy, 1.0);
-        assert_eq!(result.execution_accuracy, 1.0);
-        assert!(result.failures.is_empty());
-    }
-
-    #[test]
-    #[allow(deprecated)]
-    fn test_evaluate_with_failures() {
-        let evaluator = Nl2SqlEvaluator::new();
-        let samples = make_samples();
-        let result = evaluator
-            .evaluate(&samples, |nl| {
-                if nl.contains("用户") {
-                    Ok("SELECT * FROM users".to_string())
-                } else {
-                    Ok("SELECT * FROM orders".to_string())
-                }
-            })
-            .unwrap();
-
-        assert!(result.exact_match_accuracy < 1.0);
-        assert!(!result.failures.is_empty());
-    }
-
-    #[test]
-    #[allow(deprecated)]
-    fn test_evaluate_generation_error() {
-        let evaluator = Nl2SqlEvaluator::new();
-        let samples = make_samples();
-        let result = evaluator
-            .evaluate(&samples, |_| Err("模型不可用".to_string()))
-            .unwrap();
-
-        assert_eq!(result.execution_accuracy, 0.0);
-        assert_eq!(result.failures.len(), 2);
-        assert!(result
-            .failures
-            .iter()
-            .all(|f| f.failure_type == FailureType::GenerationFailed));
-    }
-
-    #[test]
     fn test_normalize_sql() {
         let a = Nl2SqlEvaluator::normalize_sql("SELECT  *   FROM  users");
         let b = Nl2SqlEvaluator::normalize_sql("select * from users");
@@ -377,14 +230,96 @@ mod tests {
         assert!(report.contains("精确匹配率"));
     }
 
-    #[test]
-    #[allow(deprecated)]
-    fn test_empty_samples() {
+    #[tokio::test]
+    async fn test_evaluate_exact_match() {
+        let evaluator = Nl2SqlEvaluator::new();
+        let samples = make_samples();
+        let result = evaluator
+            .evaluate_with_executor(
+                &samples,
+                |nl| {
+                    if nl.contains("用户") {
+                        Ok("SELECT * FROM users".to_string())
+                    } else {
+                        Ok("SELECT COUNT(*) FROM orders".to_string())
+                    }
+                },
+                Arc::new(SimulatedExecutor),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(result.exact_match_accuracy, 1.0);
+        assert_eq!(result.execution_accuracy, 1.0);
+        assert!(result.failures.is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_evaluate_with_failures() {
+        let evaluator = Nl2SqlEvaluator::new();
+        let samples = make_samples();
+        let result = evaluator
+            .evaluate_with_executor(
+                &samples,
+                |nl| {
+                    if nl.contains("用户") {
+                        Ok("SELECT * FROM users".to_string())
+                    } else {
+                        Ok("SELECT * FROM orders".to_string())
+                    }
+                },
+                Arc::new(SimulatedExecutor),
+            )
+            .await
+            .unwrap();
+
+        assert!(result.exact_match_accuracy < 1.0);
+        assert!(!result.failures.is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_evaluate_generation_error() {
+        let evaluator = Nl2SqlEvaluator::new();
+        let samples = make_samples();
+        let result = evaluator
+            .evaluate_with_executor(
+                &samples,
+                |_| Err("模型不可用".to_string()),
+                Arc::new(SimulatedExecutor),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(result.execution_accuracy, 0.0);
+        assert_eq!(result.failures.len(), 2);
+        assert!(result
+            .failures
+            .iter()
+            .all(|f| f.failure_type == FailureType::GenerationFailed));
+    }
+
+    #[tokio::test]
+    async fn test_empty_samples() {
         let evaluator = Nl2SqlEvaluator::new();
         let result = evaluator
-            .evaluate(&[], |_| Ok("SELECT 1".to_string()))
+            .evaluate_with_executor(
+                &[],
+                |_| Ok("SELECT 1".to_string()),
+                Arc::new(SimulatedExecutor),
+            )
+            .await
             .unwrap();
         assert_eq!(result.total_samples, 0);
         assert_eq!(result.execution_accuracy, 0.0);
+    }
+}
+
+/// 模拟执行器：替代 v10.x `evaluate()` 内建的模拟执行语义（恒回 `json!({"sql":..., "rows":[]})`）
+struct SimulatedExecutor;
+
+#[async_trait::async_trait]
+impl SqlExecutor for SimulatedExecutor {
+    async fn execute(&self, sql: &str) -> Result<serde_json::Value, String> {
+        Ok(serde_json::json!({"sql": sql, "rows": []}))
     }
 }
