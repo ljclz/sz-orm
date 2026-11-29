@@ -973,6 +973,7 @@ path = "tests/random_sql_differential.rs"
 [[test]]
 name = "semantic_invariants"
 path = "tests/semantic_invariants.rs"
+required-features = ["query-result-cache"]
 
 # 2026-11-11 证人维度深化 批③：L4 语义不变量 PG 真连深化（ignored + 环境变量门控）
 [[test]]
@@ -1004,6 +1005,53 @@ required-features = ["dialect-informix"]
 name = "integration_snowflake"
 path = "tests/integration_snowflake.rs"
 required-features = ["dialect-snowflake"]
+
+# boundary_core_test 用到 simd::SimdAvailability + value_borrowed::BorrowedValue（均 feature 门控）
+[[test]]
+name = "boundary_core_test"
+path = "tests/boundary_core_test.rs"
+required-features = ["simd", "zero-copy"]
+
+# cache_hit_rate_optimizer_test 用到 query_result_cache（feature 门控）
+[[test]]
+name = "cache_hit_rate_optimizer_test"
+path = "tests/cache_hit_rate_optimizer_test.rs"
+required-features = ["query-result-cache"]
+
+# integration_redis 用到 l2_cache::RedisBackend（redis feature 门控）
+[[test]]
+name = "integration_redis"
+path = "tests/integration_redis.rs"
+required-features = ["redis"]
+
+# dialect_advanced_test 用到 dialect::DialectKind（perf-enum-dispatch 门控）
+[[test]]
+name = "dialect_advanced_test"
+path = "tests/dialect_advanced_test.rs"
+required-features = ["perf-enum-dispatch"]
+
+# multi_tenant_security_test 用到 multi_tenant_pool（feature 门控）
+[[test]]
+name = "multi_tenant_security_test"
+path = "tests/multi_tenant_security_test.rs"
+required-features = ["multi-tenant-pool"]
+
+# simd_* 两测试用到 simd 模块（feature 门控）
+[[test]]
+name = "simd_aggregate_enhanced_test"
+path = "tests/simd_aggregate_enhanced_test.rs"
+required-features = ["simd"]
+
+[[test]]
+name = "simd_filter_bitmap_test"
+path = "tests/simd_filter_bitmap_test.rs"
+required-features = ["simd"]
+
+# value_deep_test 用到 Value::boxed_str（perf-box-str 门控）
+[[test]]
+name = "value_deep_test"
+path = "tests/value_deep_test.rs"
+required-features = ["perf-box-str"]
 
 [package.metadata.docs.rs]
 all-features = true
