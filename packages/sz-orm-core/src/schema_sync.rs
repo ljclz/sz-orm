@@ -1062,7 +1062,7 @@ async fn introspect_pg(conn: &mut dyn Connection) -> Result<Vec<TableDef>, DbErr
         .query(
             "SELECT c.table_name, c.column_name, c.data_type, c.is_nullable, \
                     c.column_default, c.character_maximum_length, \
-                    (tc.constraint_name IS NOT NULL) AS is_pk \
+                    (kcu.column_name IS NOT NULL) AS is_pk \
              FROM information_schema.columns c \
              LEFT JOIN information_schema.table_constraints tc \
                ON tc.table_schema = c.table_schema AND tc.table_name = c.table_name \
@@ -1074,6 +1074,9 @@ async fn introspect_pg(conn: &mut dyn Connection) -> Result<Vec<TableDef>, DbErr
              ORDER BY c.table_name, c.ordinal_position",
         )
         .await?;
+    // F-RT1（Task 3 红队复核条件）：is_pk 必须按列级 kcu.column_name 判定——
+    // table_constraints 无 column_name 列，按 tc.constraint_name 判定会对
+    // 有主键表的所有列恒真（表级误判），产生虚假可密性差异。
     group_metadata_rows(rows, &["column_name", "COLUMN_NAME"])
 }
 

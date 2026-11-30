@@ -124,6 +124,14 @@ async fn introspect_pg_existing_table_is_not_empty() {
         .expect("introspect must see the probe table");
     assert!(probe.get_column("id").is_some());
     assert!(probe.get_column("note").is_some());
+    // F-RT1（Task 3 复核条件）：非主键列不得被误报为主键（is_pk 列级判定）
+    let note = probe.get_column("note").expect("note column");
+    assert!(
+        !note.primary_key,
+        "non-PK column must not be reported as primary key"
+    );
+    let id = probe.get_column("id").expect("id column");
+    assert!(id.primary_key, "PK column must be reported as primary key");
 }
 
 // —— 最小 mock：仅用于验证失败关闭语义 ——
