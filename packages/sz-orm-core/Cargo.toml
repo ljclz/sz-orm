@@ -323,6 +323,8 @@ tokio = { workspace = true, features = ["full", "test-util"] }
 
 # M3-T3: 差分测试需要 sz-orm-query-builder
 sz-orm-query-builder = { path = "../sz-orm-query-builder" }
+# P0-F06（2026-11-30 生产就绪整改）：SchemaSync 内省集成测试需要真实 sqlx 适配器
+sz-orm-sqlx = { path = "../sz-orm-sqlx" }
 # v4.3.0 M2：N+1 静态检测交叉验证（静态分析 ↔ 运行时 N1QueryDetector）
 sz-orm-n1-lint = { path = "../sz-orm-n1-lint", features = ["n1-lint"] }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "mysql", "postgres", "sqlite", "chrono", "json", "uuid", "bigdecimal"] }

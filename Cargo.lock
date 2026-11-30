@@ -8205,6 +8205,7 @@ dependencies = [
  "sz-orm-rw",
  "sz-orm-search",
  "sz-orm-sql-validator",
+ "sz-orm-sqlx",
  "sz-orm-timeseries",
  "sz-orm-tracing",
  "thiserror 2.0.21",
