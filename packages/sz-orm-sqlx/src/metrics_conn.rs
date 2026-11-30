@@ -118,6 +118,18 @@ impl Connection for MetricsConn {
         self.inner.mark_session_clean()
     }
 
+    // Task 12（F-13）：prepared 句柄能力必须穿透包装层——否则工厂返回的
+    // MetricsConn 永远落到默认 None，句柄存储不会触发。指标语义：句柄获取
+    // 本身不执行查询，不计入 query 指标（与 execute/query 路径一致）。
+    #[cfg(feature = "prepared-stmt-cache")]
+    fn prepared_execute_fn<'a>(
+        &'a mut self,
+        sql: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Option<sz_orm_core::prepared_cache::ExecuteFn>> + Send + 'a>>
+    {
+        self.inner.prepared_execute_fn(sql)
+    }
+
     fn execute_with_params<'a>(
         &'a mut self,
         sql: &'a str,

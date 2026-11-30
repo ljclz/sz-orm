@@ -234,6 +234,8 @@ impl ConnectionFactory for SqlxSqliteConnectionFactory {
                 conn: Some(conn),
                 connected: true,
                 in_transaction: false,
+                #[cfg(feature = "prepared-stmt-cache")]
+                source_pool: Some(self.pool.pool.clone()),
             },
         ))))
     }
@@ -243,6 +245,12 @@ pub struct SqlxSqliteConnection {
     conn: Option<sqlx::pool::PoolConnection<sqlx::Sqlite>>,
     connected: bool,
     in_transaction: bool,
+    /// Task 12（F-13）：来源池克隆——prepared 句柄执行闭包经它取连接执行。
+    /// sqlx 0.9 的 SqliteConnection 不可 Clone，闭包无法直接绑定物理连接；
+    /// 捕获池克隆（廉价 Arc 克隆）并依赖连接归还时随 conn_id 的句柄淘汰
+    ///（pool release 路径 invalidate_conn）保证不跨连接复用失效句柄。
+    #[cfg(feature = "prepared-stmt-cache")]
+    source_pool: Option<sqlx::SqlitePool>,
 }
 
 impl Connection for SqlxSqliteConnection {
@@ -280,6 +288,98 @@ impl Connection for SqlxSqliteConnection {
                     Err(db_err)
                 }
             }
+        })
+    }
+
+    /// Task 12（F-13）：可选的 prepared 句柄能力——返回 'static 执行闭包。
+    ///
+    /// 已知边界：sqlx 0.9 的 SqliteConnection 不可 Clone，闭包无法直接绑定
+    /// 物理连接，捕获来源池克隆（廉价 Arc 克隆）经池执行；连接归还时句柄
+    /// 随 conn_id 经 `invalidate_conn` 淘汰，不会跨连接复用失效句柄。
+    /// 慢查询兜底：闭包执行套 acquire 超时（防句柄在无空闲连接时永久排队）。
+    #[cfg(feature = "prepared-stmt-cache")]
+    fn prepared_execute_fn<'a>(
+        &'a mut self,
+        sql: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Option<sz_orm_core::prepared_cache::ExecuteFn>> + Send + 'a>>
+    {
+        let Some(source_pool) = self.source_pool.clone() else {
+            return Box::pin(std::future::ready(None));
+        };
+        let sql_owned = sql.to_string();
+        Box::pin(async move {
+            Some(Arc::new(move |params: &[Value]| {
+                let pool = source_pool.clone();
+                let sql = sql_owned.clone();
+                let params: Vec<Value> = params.to_vec();
+                Box::pin(async move {
+                    let mut conn =
+                        tokio::time::timeout(std::time::Duration::from_secs(30), pool.acquire())
+                            .await
+                            .map_err(|_| DbError::PoolError(sz_orm_core::PoolError::Timeout))?
+                            .map_err(map_sqlx_error)?;
+                    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
+                    for v in &params {
+                        q = match v {
+                            Value::Null => q.bind(None::<i64>),
+                            Value::Bool(b) => q.bind(*b),
+                            Value::I8(n) => q.bind(*n),
+                            Value::I16(n) => q.bind(*n),
+                            Value::I32(n) => q.bind(*n),
+                            Value::I64(n) => q.bind(*n),
+                            Value::U8(n) => q.bind(*n),
+                            Value::U16(n) => q.bind(*n),
+                            Value::U32(n) => q.bind(*n),
+                            Value::U64(n) => q.bind(u64_to_i64(*n)?),
+                            Value::F32(f) => q.bind(*f),
+                            Value::F64(f) => q.bind(*f),
+                            Value::String(s) => q.bind(s.as_str()),
+                            Value::Decimal(s) => q.bind(s.as_str()),
+                            Value::Bytes(b) => q.bind(b.as_slice()),
+                            // 字符串类变体直接按文本绑定（与 execute_with_params 同口径）
+                            Value::Uuid(s)
+                            | Value::Date(s)
+                            | Value::DateTime(s)
+                            | Value::Time(s)
+                            | Value::Json(s) => q.bind(s.as_str()),
+                            other => q.bind(other.to_string()),
+                        };
+                    }
+                    let rows = q.fetch_all(&mut *conn).await.map_err(map_sqlx_error)?;
+                    // Task 2 口径：SQLite 解码错误不再静默转 NULL，复用同一映射
+                    let mut result: Vec<HashMap<String, Value>> = Vec::with_capacity(rows.len());
+                    let col_types: Vec<ColType> = rows
+                        .first()
+                        .map(|row| {
+                            row.columns()
+                                .iter()
+                                .map(|col| ColType::parse_sqlite(col.type_info().name()))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let col_names: Vec<String> = rows
+                        .first()
+                        .map(|row| {
+                            row.columns()
+                                .iter()
+                                .map(|col| col.name().to_string())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    for row in &rows {
+                        let mut record = HashMap::with_capacity(col_types.len());
+                        for (i, name) in col_names.iter().enumerate() {
+                            let value = row_to_value_with_coltype_sqlite(row, i, col_types[i])?;
+                            record.insert(name.clone(), value);
+                        }
+                        result.push(record);
+                    }
+                    Ok(result)
+                })
+                    as std::pin::Pin<
+                        Box<dyn std::future::Future<Output = Result<QueryRows, DbError>> + Send>,
+                    >
+            }) as sz_orm_core::prepared_cache::ExecuteFn)
         })
     }
 
@@ -3160,6 +3260,8 @@ mod tests {
             conn: None,
             connected: false,
             in_transaction: false,
+            #[cfg(feature = "prepared-stmt-cache")]
+            source_pool: None,
         }
     }
 
@@ -3184,6 +3286,8 @@ mod tests {
             conn: None,
             connected: false,
             in_transaction: true,
+            #[cfg(feature = "prepared-stmt-cache")]
+            source_pool: None,
         };
         let result = c.begin_transaction().await;
         assert!(result.is_err());
@@ -3223,6 +3327,8 @@ mod tests {
             conn: None,
             connected: true,
             in_transaction: false,
+            #[cfg(feature = "prepared-stmt-cache")]
+            source_pool: None,
         };
         assert!(!c.is_connected());
     }
@@ -3233,6 +3339,8 @@ mod tests {
             conn: None,
             connected: false,
             in_transaction: true,
+            #[cfg(feature = "prepared-stmt-cache")]
+            source_pool: None,
         };
         assert!(c.in_transaction());
         let c2 = closed_sqlite();

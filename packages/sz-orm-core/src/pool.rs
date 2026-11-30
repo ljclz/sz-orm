@@ -291,6 +291,23 @@ pub trait Connection: Send + Sync {
     /// 必须依赖本方法统一复位。
     fn mark_session_clean(&mut self) {}
 
+    /// Task 12（F-13，2026-11-30 生产就绪整改）：可选的 prepared 句柄能力。
+    ///
+    /// 能真实复用预备语句句柄的适配器（如 sz-orm-sqlx 的 SQLite 实现）覆盖本
+    /// 方法并返回一个 'static 执行闭包。已知边界：SqliteConnection 在 sqlx 0.9
+    /// 不可 Clone，闭包无法直接绑定物理连接——适配器捕获来源池克隆（廉价
+    /// Arc 克隆），连接归还时句柄随 conn_id 经 `invalidate_conn` 淘汰，不会
+    /// 跨连接复用失效句柄。默认实现返回 `None`（无句柄能力），
+    /// `query_prepared` 的 Miss 分支仅执行查询，不存句柄。
+    #[cfg(feature = "prepared-stmt-cache")]
+    fn prepared_execute_fn<'a>(
+        &'a mut self,
+        sql: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Option<crate::prepared_cache::ExecuteFn>> + Send + 'a>> {
+        let _ = sql;
+        Box::pin(std::future::ready(None))
+    }
+
     /// 参数绑定执行（INSERT/UPDATE/DELETE）
     ///
     /// 使用真实 prepared statement 绑定参数，避免 SQL 注入。
@@ -583,12 +600,17 @@ impl PooledConnection {
 
     /// R8：经由池级预处理缓存执行参数化查询
     ///
-    /// 流程：查缓存（命中直接返回）→ 未命中委托 `Connection::query_with_params`。
+    /// 流程：查缓存（命中直接返回）→ 未命中时尝试从适配器获取执行闭包
+    /// （实现 [`PreparedQueryCapability`] 的适配器）→ 存入句柄 → 执行；
+    /// 无能力适配器直接委托普通参数化查询。
     /// 缓存未启用（`SZ_ORM_PREPARED_CACHE=0`）时等价于一次普通参数化查询。
     ///
-    /// 句柄由适配器层存入（`PreparedStatementCache::store_handle`，以
-    /// [`Self::prepared_conn_id`] 为桶键）；未实现句柄存储的适配器恒为未命中，
-    /// 语义仍正确（只是没有缓存收益）。
+    /// Task 12（F-13，2026-11-30 生产就绪整改）：修复前 Miss 分支只执行查询
+    /// 不保存句柄，`prepared-stmt-cache` 启用形同虚设（无复用收益）；
+    /// 现经 [`PreparedQueryCapability`] 从适配器获取闭包并
+    /// `store_handle(conn_id, sql, tables, closure)`——适配器不能访问池私有
+    /// cache，统一由本方法存储；连接归还时句柄随 conn_id 经 `invalidate_conn`
+    /// 淘汰（pool.rs release 路径既有逻辑）。
     #[cfg(feature = "prepared-stmt-cache")]
     pub async fn query_prepared(
         &mut self,
@@ -599,9 +621,18 @@ impl PooledConnection {
         match cache {
             Some(cache) => match cache.get_or_prepare(self.conn_id, sql, params).await? {
                 PreparedLookup::Hit(rows) => Ok(rows),
-                // Task 9：Miss 分支路由到 inherent 超时包装（此前直调 self.conn
-                // 绕过超时——prepared cache 也是生产执行入口）
-                PreparedLookup::Miss => self.query_with_params(sql, params).await,
+                PreparedLookup::Miss => {
+                    // Task 12（F-13）：Miss 时从适配器获取执行闭包并存入缓存
+                    //（默认能力返回 None → 直接执行，不存句柄，语义不变）。
+                    // 表提取失败不影响执行（存空表清单，仅缺表级失效索引）。
+                    let exec_fn = self.conn.prepared_execute_fn(sql).await;
+                    if let Some(exec_fn) = exec_fn {
+                        let tables = crate::prepared_cache::extract_tables_simple(sql);
+                        cache.store_handle(self.conn_id, sql, tables, exec_fn);
+                    }
+                    // Task 9：Miss 分支路由到 inherent 超时包装（不直调 self.conn）
+                    self.query_with_params(sql, params).await
+                }
             },
             None => self.query_with_params(sql, params).await,
         }
