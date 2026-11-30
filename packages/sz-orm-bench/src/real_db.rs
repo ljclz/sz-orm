@@ -240,7 +240,13 @@ impl DatasetInitializer {
 
 /// sz-orm 真实查询执行器（通过 sz-orm-sqlx 适配器 → sz-orm-core Pool）
 pub struct SzOrmWorkload {
-    pool: sz_orm_core::Pool,
+    sqlite_pool: Option<sz_orm_core::Pool>,
+    /// Task 16（F-21，2026-11-30 生产就绪整改）：MySQL/PG 后端接入——
+    /// 修复前 SzOrm 框架对 MySQL/PostgreSQL/Oracle 返回“暂不支持”，
+    /// 无法建立跨数据库同口径性能预算；MySQL/PG 走 sz-orm Pool +
+    /// Sqlx 工厂（与 SQLite 同一条 Connection trait 通道）。
+    mysql_pool: Option<sz_orm_core::Pool>,
+    postgres_pool: Option<sz_orm_core::Pool>,
 }
 
 impl SzOrmWorkload {
@@ -257,7 +263,50 @@ impl SzOrmWorkload {
             .map_err(|e| BenchError::DbConnectFailed(e.to_string()))?;
         let pool = sz_orm_core::Pool::new(config, Arc::new(factory))
             .map_err(|e| BenchError::DbConnectFailed(e.to_string()))?;
-        Ok(Self { pool })
+        Ok(Self {
+            sqlite_pool: Some(pool),
+            mysql_pool: None,
+            postgres_pool: None,
+        })
+    }
+
+    /// Task 16（F-21）：创建 sz-orm 工作负载执行器（MySQL 后端）——
+    /// 与 SQLite 同一条 Pool + Connection trait 通道，参数化绑定同口径。
+    pub async fn new_mysql(connection: &str, pool_size: usize) -> Result<Self, BenchError> {
+        let handle = sz_orm_sqlx::MySqlPoolHandle::connect(connection)
+            .await
+            .map_err(|e| BenchError::DbConnectFailed(e.to_string()))?;
+        let factory = sz_orm_sqlx::SqlxMySqlConnectionFactory::new(Arc::new(handle));
+        let config = sz_orm_core::PoolConfigBuilder::new()
+            .max_size(pool_size as u32)
+            .build()
+            .map_err(|e| BenchError::DbConnectFailed(e.to_string()))?;
+        let pool = sz_orm_core::Pool::new(config, Arc::new(factory))
+            .map_err(|e| BenchError::DbConnectFailed(e.to_string()))?;
+        Ok(Self {
+            sqlite_pool: None,
+            mysql_pool: Some(pool),
+            postgres_pool: None,
+        })
+    }
+
+    /// Task 16（F-21）：创建 sz-orm 工作负载执行器（PostgreSQL 后端）
+    pub async fn new_postgres(connection: &str, pool_size: usize) -> Result<Self, BenchError> {
+        let handle = sz_orm_sqlx::PgPoolHandle::connect(connection)
+            .await
+            .map_err(|e| BenchError::DbConnectFailed(e.to_string()))?;
+        let factory = sz_orm_sqlx::SqlxPgConnectionFactory::new(Arc::new(handle));
+        let config = sz_orm_core::PoolConfigBuilder::new()
+            .max_size(pool_size as u32)
+            .build()
+            .map_err(|e| BenchError::DbConnectFailed(e.to_string()))?;
+        let pool = sz_orm_core::Pool::new(config, Arc::new(factory))
+            .map_err(|e| BenchError::DbConnectFailed(e.to_string()))?;
+        Ok(Self {
+            sqlite_pool: None,
+            mysql_pool: None,
+            postgres_pool: Some(pool),
+        })
     }
 
     /// 执行指定工作负载 `rounds` 轮，返回每轮延迟（微秒）
@@ -266,17 +315,42 @@ impl SzOrmWorkload {
         workload: WorkloadType,
         rounds: u32,
     ) -> Result<Vec<u64>, BenchError> {
+        // Task 16（F-21）：三后端统一入口——按池类型分发执行（同一负载/同口径）
+        if let Some(pool) = &self.sqlite_pool {
+            self.run_rounds(pool, workload, rounds).await
+        } else if let Some(pool) = &self.mysql_pool {
+            self.run_rounds(pool, workload, rounds).await
+        } else if let Some(pool) = &self.postgres_pool {
+            self.run_rounds(pool, workload, rounds).await
+        } else {
+            Err(BenchError::DbConnectFailed(
+                "no sz-orm pool initialized".into(),
+            ))
+        }
+    }
+
+    /// 共用执行循环：rounds 轮延迟采样（微秒）
+    async fn run_rounds(
+        &self,
+        pool: &sz_orm_core::Pool,
+        workload: WorkloadType,
+        rounds: u32,
+    ) -> Result<Vec<u64>, BenchError> {
         let mut latencies = Vec::with_capacity(rounds as usize);
         for _ in 0..rounds {
             let start = Instant::now();
-            self.run_single(workload).await?;
+            self.run_single(pool, workload).await?;
             latencies.push(start.elapsed().as_micros() as u64);
         }
         Ok(latencies)
     }
 
-    async fn run_single(&self, workload: WorkloadType) -> Result<(), BenchError> {
-        let mut conn = self.pool.acquire().await.map_err(|e| {
+    async fn run_single(
+        &self,
+        pool: &sz_orm_core::Pool,
+        workload: WorkloadType,
+    ) -> Result<(), BenchError> {
+        let mut conn = pool.acquire().await.map_err(|e| {
             BenchError::DbConnectFailed(format!("sz-orm pool acquire failed: {e:?}"))
         })?;
 
@@ -1158,8 +1232,17 @@ impl RealDbExecutor {
                     let wl = SzOrmWorkload::new_sqlite(conn, pool_size).await?;
                     wl.execute(workload, rounds).await
                 }
-                DbBackend::Mysql | DbBackend::Postgres | DbBackend::Oracle => Err(BenchError::QueryFailed(
-                    "sz-orm 后端暂不支持 MySQL/PostgreSQL/Oracle 基准，请用 Sqlx 或 SeaOrm 框架".into(),
+                // Task 16（F-21）：MySQL/PG 真实接入（Oracle 仍不支持，返回明确错误）
+                DbBackend::Mysql => {
+                    let wl = SzOrmWorkload::new_mysql(conn, pool_size).await?;
+                    wl.execute(workload, rounds).await
+                }
+                DbBackend::Postgres => {
+                    let wl = SzOrmWorkload::new_postgres(conn, pool_size).await?;
+                    wl.execute(workload, rounds).await
+                }
+                DbBackend::Oracle => Err(BenchError::QueryFailed(
+                    "sz-orm 后端暂不支持 Oracle 基准，请用 Sqlite/Mysql/Postgres".into(),
                 )),
             },
             FrameworkType::Sqlx => {
@@ -1167,9 +1250,11 @@ impl RealDbExecutor {
                     DbBackend::Sqlite => SqlxWorkload::new_sqlite(conn, pool_size).await?,
                     DbBackend::Mysql => SqlxWorkload::new_mysql(conn, pool_size).await?,
                     DbBackend::Postgres => SqlxWorkload::new_postgres(conn, pool_size).await?,
-                    DbBackend::Oracle => return Err(BenchError::QueryFailed(
-                        "Sqlx 后端暂不支持 Oracle 基准，请用 Sqlite/Mysql/Postgres".into(),
-                    )),
+                    DbBackend::Oracle => {
+                        return Err(BenchError::QueryFailed(
+                            "Sqlx 后端暂不支持 Oracle 基准，请用 Sqlite/Mysql/Postgres".into(),
+                        ))
+                    }
                 };
                 wl.execute(workload, rounds).await
             }
@@ -1210,7 +1295,16 @@ impl RealDbExecutor {
                         let wl = SzOrmWorkload::new_sqlite(conn, pool_size).await?;
                         let _ = wl.execute(workload, warmup_rounds).await?;
                     }
-                    DbBackend::Mysql | DbBackend::Postgres | DbBackend::Oracle => {}
+                    // Task 16（F-21）：MySQL/PG 预热同口径接入（Oracle 仍跳过）
+                    DbBackend::Mysql => {
+                        let wl = SzOrmWorkload::new_mysql(conn, pool_size).await?;
+                        let _ = wl.execute(workload, warmup_rounds).await?;
+                    }
+                    DbBackend::Postgres => {
+                        let wl = SzOrmWorkload::new_postgres(conn, pool_size).await?;
+                        let _ = wl.execute(workload, warmup_rounds).await?;
+                    }
+                    DbBackend::Oracle => {}
                 }
             }
             FrameworkType::Sqlx => {

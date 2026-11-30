@@ -40,7 +40,10 @@ default = []
 # v7.5.0 稳定性压测矩阵（默认关闭，依赖 sz-orm-fusion/chaos）
 stability-matrix = ["dep:sz-orm-fusion", "sz-orm-fusion/chaos"]
 # 启用真实 DB 基准测试（sz-orm + sqlx + sea-orm + oracle）
-real-bench = ["dep:sz-orm-core", "dep:sz-orm-sqlx", "dep:sz-orm-oracle", "dep:sqlx", "dep:tokio", "dep:sea-orm"]
+# Task 16（F-21）：转发 sz-orm-core/simd——real_db.rs 的 SIMD 加速比实测
+# 引用 sz_orm_core::simd，此前未转发导致 real-bench feature 编译失败（存量缺陷，
+# 基线 stash 对照确认与本任务无关）
+real-bench = ["dep:sz-orm-core", "dep:sz-orm-sqlx", "dep:sz-orm-oracle", "dep:sqlx", "dep:tokio", "dep:sea-orm", "sz-orm-core/simd"]
 # diesel 基准（diesel 不在本地缓存，暂不启用）
 real-bench-diesel = ["real-bench"]
 
