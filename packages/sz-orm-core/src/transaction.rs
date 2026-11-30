@@ -713,24 +713,68 @@ pub async fn run_savepoint<T>(
 
 impl Drop for Transaction {
     fn drop(&mut self) {
-        // 如果事务未被显式提交或回滚，在 drop 时尝试回滚
-        // 注意：无法在 Drop 中 await，所以这里 spawn 一个后台任务执行 rollback
-        if self.state == TransactionState::Active {
-            let conn = self.conn.clone();
-            // 尝试获取当前 tokio 运行时句柄；若不存在（如非 async 上下文）则跳过
-            if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                // spawn 后台任务：锁连接 → rollback → 连接随 Arc 释放而 Drop
-                // 若任务因 runtime 关闭未执行，连接 Drop 时由驱动/池策略兜底
-                handle.spawn(async move {
-                    let mut conn_guard = conn.lock().await;
-                    if let Some(ref mut conn) = *conn_guard {
-                        let _ = conn.rollback().await;
-                    }
-                });
-            }
-            // 标记为已回滚（即使后台任务未完成，状态机也需要前进）
-            self.state = TransactionState::RolledBack;
+        // Task 13（F-13tx，2026-11-30 生产就绪整改）：未提交/未回滚事务的 Drop
+        // 必须等待回滚完成后才返回。
+        //
+        // 修复前：spawn 后台 rollback 后立即标记 RolledBack（fire-and-forget）——
+        // drop 返回时回滚可能尚未执行（竞态：drop 后立即可见未回滚数据，
+        // transaction_drop_tests 红证据 left=1/right=0），runtime 关闭时后台
+        // 任务可能根本不执行。
+        //
+        // 修复后：独占持有连接时（Arc::try_unwrap 成功——正常路径无其他持有者），
+        // 在专用线程的临时运行时上同步驱动回滚，join 等待完成后才标记 RolledBack。
+        // 临时运行时不依赖 ambient runtime 的 flavor（无 block_in_place/
+        // block_on 的 current_thread panic 风险），sqlx 连接的回滚经其专用
+        // worker 通道执行，与驱动回滚的运行时无关；PooledConnection 包装
+        // （若未 into_inner）在该线程上无 ambient 句柄，走同步递减路径归还，
+        // 不会把开放事务连接还回池。
+        // Arc 被共享时（savepoint 协程仍在持有）退回原 spawn 后台任务行为。
+        if self.state != TransactionState::Active {
+            return;
         }
+        let conn_arc = std::mem::replace(&mut self.conn, Arc::new(Mutex::new(None)));
+        match Arc::try_unwrap(conn_arc) {
+            Ok(mutex) => {
+                let joined =
+                    std::thread::spawn(move || match tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                    {
+                        Ok(rt) => rt.block_on(async move {
+                            let mut guard = mutex.lock().await;
+                            if let Some(ref mut conn) = *guard {
+                                let _ = conn.rollback().await;
+                            }
+                        }),
+                        Err(e) => {
+                            tracing::error!(
+                                "transaction drop rollback: temp runtime build failed: {e}"
+                            );
+                        }
+                    })
+                    .join();
+                if joined.is_err() {
+                    tracing::error!("transaction drop rollback panicked on helper thread");
+                }
+            }
+            Err(shared) => {
+                // Arc 被共享：退回 spawn 后台任务（原行为，尽力而为）
+                if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                    handle.spawn(async move {
+                        let mut conn_guard = shared.lock().await;
+                        if let Some(ref mut conn) = *conn_guard {
+                            let _ = conn.rollback().await;
+                        }
+                    });
+                } else {
+                    tracing::error!(
+                        "transaction drop rollback skipped: no runtime and shared connection"
+                    );
+                }
+            }
+        }
+        // 回滚完成后（或已尽力）状态机前进
+        self.state = TransactionState::RolledBack;
     }
 }
 
