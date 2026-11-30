@@ -7,6 +7,20 @@
 
 > **补录说明（2026-10-28，TW 评测 R8）**：历史交付存在中间版本未入册的缺口。本轮依据 `docs/assessment/` 交付记录与 AGENTS.md 明文记载补录 22 个版本的条目（各条目均标注证据来源；其中 7 个版本无独立交付记录，日期为基于相邻版本时间线的推断区间）；仍无交付证据的版本（1.3.0/1.4.0、3.1.0、7.1.0、7.7.0、8.3.0、10.0.0、10.4.0、10.5.0 等）不作编造，完整交付链以 `docs/assessment/` 为准。
 
+## [11.0.0] - 2026-11-30
+
+### Changed（破坏性）
+
+- **default 瘦身（B7-3，`9b9e8272`）**：`sz-orm-core` default 由 38 项缩为四项核心缓存/流能力（`l1-cache`/`plan-cache`/`prepared-stmt-cache`/`async-row-stream`）；旧 10.13.5 全量行为迁移至 `full` 聚合 feature；修复 `dist-cache`/`dist-cache-cluster` 隐式 `redis` 耦合（补 `dep:redis` feature 声明——10.x 靠 default 恒带 redis 掩盖）；迁移指南 `docs/migration-v10-to-v11.md`
+- **deprecated API 归档（B7-1，`73b65373` + `735883a2`）**：query-builder `Query` 门面（v3.5.0 弃用）连结构体带四入口方法移除，195 处调用机械替换为 `SelectQuery::new()`/`InsertQuery::new()`/`UpdateQuery::new()`/`DeleteQuery::new()`，4 份活文档同步；model-ops `Nl2SqlEvaluator::evaluate()`（模拟执行）移除，测试迁移 `evaluate_with_executor` + SimulatedExecutor mock；tracing `InMemoryAlertHook::url()` 移除（`identifier()` 唯一入口）；fusion `MemoryFusionCache` 公共 re-export 收敛为仅 `db-fusion`（无 v2）场景，生产推荐 `TtlFusionCache`
+- **全仓版本对齐**：workspace 10.13.5 → 11.0.0；69 库包 + cli `version.workspace = true` 自动继承；包间内部依赖 99 处 `10.11.0` → `11.0.0`；root workspace.dependencies 10 处；cli 22 处、sz-orm-sqlx 1 处；下游 sz-pay（22 处）/sz-rust（21 处）同步切需求并复验编译 0 error
+
+### Fixed
+
+- `circuit_breaker.rs` items-after-test-module clippy 违规（G3 收口抓出，并行线遗留）
+- README 测试标注计数随 B7-1 测试迁移同步（21681→21689→21699，G18 --fix 三轮稳定）
+- 文档版本声明 14 处 + Security.md + knowledge-map.md/.json 同步 11.0.0（G33/G28/G12/G14 全过）
+
 ## [Unreleased]
 
 - test(sz-orm-sqlx): szrsql 2026-11-27 晚终态转绿（master tip `da1b489d7`，修复提交 `d235d50eb` "CTE/set_op 参数替换下钻根修 + lock_timeout/NOWAIT 接线与 FOR UPDATE 拒缓存"）——**SZ4（CTE+绑参扩展协议 M1 guard）/SZ13（lock_timeout 失效）双修复确认，套件 23/23 ×3 轮稳定 + 裸 socket 匿名/命名终验全过 + 零回归 integration_szrsql 8/8 + kill_recover 1/1**；SZ4/SZ13 测试注释转正已修复口径；深度差分全链五轮复评（11-20 首测 19/4 → 11-27 晚 23/23）收官，当前 master 全绿零留档（报告 §三-G，audit-verify 8 通过 0 失败）

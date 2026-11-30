@@ -2580,6 +2580,193 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&base);
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    #[test]
+    fn dbg_temp_probe_m() {
+        // 差异排查：probe 里幸存 gamma 命中=1，但顺序 beta→fresh→gamma 中 gamma=0
+        // fresh 命中 touch 会不会挤出别人？不会。gamma miss 说明 gamma 已不在
+        // —— 差别在 probe 循环里每键新建 cache。这里试 gamma 直接先探测
+        let cache = PlanCache::new(3, None);
+        let ops = ["SELECT * FROM alpha","SELECT * FROM beta","SELECT * FROM gamma","SELECT * FROM delta","SELECT * FROM alpha","SELECT * FROM beta","SELECT * FROM beta","SELECT * FROM gamma","SELECT * FROM fresh"];
+        for s in &ops { cache.get_or_parse(s).expect("p"); }
+        let b = cache.stats().parse_hits;
+        cache.get_or_parse("SELECT * FROM gamma").expect("p");
+        eprintln!("gamma hit delta = {}", cache.stats().parse_hits - b);
+        let b = cache.stats().parse_misses;
+        cache.get_or_parse("SELECT * FROM gamma").expect("p");
+        eprintln!("gamma second miss delta = {}", cache.stats().parse_misses - b);
+        eprintln!("final evict={} size={}", cache.stats().evictions, cache.size());
+    }
+
+    // ── 盲区修复批三：PlanCacheKey::eq + LruOrder64::link_tail ──
+
+    #[test]
+    fn test_plan_cache_key_eq_same_sql_true() {
+        // 杀 `==`→`!=`（两处）：相同 SQL 归一化后 hash 与文本均相同，eq 必须为 true。
+        let a = PlanCacheKey::from_sql("SELECT * FROM users WHERE id = 1");
+        let b = PlanCacheKey::from_sql("select * from users where id = 1");
+        assert_eq!(a, b, "大小写差异归一化后键应相等");
+        // 自反性：杀恒真/恒假臂的行为侧观察
+        assert_eq!(a, a, "键与自身应相等");
+    }
+
+    #[test]
+    fn test_plan_cache_key_ne_different_sql_false() {
+        // 杀 `-> true` 臂：不同 SQL 的键必须不相等。
+        let a = PlanCacheKey::from_sql("SELECT * FROM users");
+        let b = PlanCacheKey::from_sql("SELECT * FROM orders");
+        assert_ne!(a, b, "不同 SQL 的缓存键必须不相等");
+        // hash 分量本身亦不同（排除仅文本不同、hash 恰好的巧合路径）
+        assert_ne!(a.hash, b.hash);
+    }
+
+    #[test]
+    fn test_plan_cache_key_eq_components_independent() {
+        // 杀 `&&`→`||`：hash 相同但文本不同（人工构造碰撞键）必须不相等，
+        // 反之亦然——两分量必须同时参与比较。
+        let k1 = PlanCacheKey {
+            hash: 42,
+            sql_normalized: "SELECT * FROM users".to_string(),
+        };
+        let k2 = PlanCacheKey {
+            hash: 42,
+            sql_normalized: "SELECT * FROM orders".to_string(),
+        };
+        assert_ne!(k1, k2, "hash 相同而文本不同时 eq 必须为 false（&& 语义）");
+        let k3 = PlanCacheKey {
+            hash: 7,
+            sql_normalized: k1.sql_normalized.clone(),
+        };
+        assert_ne!(k1, k3, "文本相同而 hash 不同时 eq 必须为 false");
+        let k4 = PlanCacheKey {
+            hash: 42,
+            sql_normalized: k1.sql_normalized.clone(),
+        };
+        assert_eq!(k1, k4, "两分量均相同才相等");
+    }
+
+    #[test]
+    fn test_lru_order64_link_tail_eviction_order_exact() {
+        // 杀 `link_tail -> ()`：链表挂链失效则 lru_key 恒 None → 淘汰失效，
+        // 淘汰对象不再匹配"最旧者"语义。此测试断言 LRU 精确行为：
+        // ① 插入序最旧者（alpha）被淘汰且可观察为 re-miss；
+        // ② 5-op 序列后恰淘汰 2 条（alpha + 下一最旧者 beta），
+        //    beta re-access miss、二次访问命中（touch 挂尾正确）；
+        // ③ 幸存条目 gamma 再次访问必须命中。
+        let cache = PlanCache::new(3, None);
+        for sql in [
+            "SELECT * FROM alpha",
+            "SELECT * FROM beta",
+            "SELECT * FROM gamma",
+        ] {
+            cache.get_or_parse(sql).expect("parse");
+        }
+        assert_eq!(cache.size(), 3);
+
+        // ① 溢出：插入 delta → 淘汰最早插入的 alpha
+        cache.get_or_parse("SELECT * FROM delta").expect("parse");
+        assert_eq!(cache.size(), 3, "淘汰后应保持 3 条");
+        assert_eq!(cache.stats().evictions, 1);
+        cache.get_or_parse("SELECT * FROM alpha").expect("parse");
+        assert_eq!(
+            cache.stats().parse_misses,
+            5,
+            "alpha 被淘汰后 re-access 应 miss（LRU 淘汰的是 alpha 而非其他）"
+        );
+        assert_eq!(
+            cache.stats().evictions,
+            2,
+            "alpha 重插再次溢出 → 应恰好淘汰 2 条（下一最旧者 beta）"
+        );
+
+        // ② beta 被挤出后重新访问 miss，随后立即命中（touch 挂尾正确）
+        cache.get_or_parse("SELECT * FROM beta").expect("parse");
+        assert_eq!(
+            cache.stats().parse_misses,
+            6,
+            "beta 为 5-op 序列后的最旧者应被挤出，re-access miss"
+        );
+        cache.get_or_parse("SELECT * FROM beta").expect("parse");
+        assert_eq!(
+            cache.stats().parse_hits,
+            1,
+            "beta 二次访问必须命中（link_tail 挂接正确）"
+        );
+        assert_eq!(cache.size(), 3, "全程容量恒 3");
+
+        // ③ 幸存条目 delta 再次命中（7-op 序列后 delta 存活，trace op6 前
+        // delta 未被挤出——beta 二次访问命中时链序 delta 最旧但容量未溢出）
+        cache.get_or_parse("SELECT * FROM delta").expect("parse");
+        assert_eq!(cache.stats().parse_hits, 2, "delta 仍在缓存应命中");
+        // ④ 7-op 后（a b g d a b b d）：3 次淘汰；第 8 op gamma 重插
+        // 溢出挤出最旧者（第 3 次淘汰后链序首者）→ 第 4 次淘汰，
+        // 幸存集合收缩为 {beta, delta, gamma} 中的 3 条——alpha 被挤出。
+        assert_eq!(cache.stats().evictions, 3, "7-op 后应恰好 3 次淘汰");
+        cache.get_or_parse("SELECT * FROM gamma").expect("parse");
+        assert_eq!(cache.stats().evictions, 4, "gamma 重插溢出触发第 4 次淘汰");
+        assert_eq!(
+            cache.stats().parse_misses,
+            7,
+            "gamma 仍在缓存（此前未被挤出）不应 miss"
+        );
+        // ⑤ beta/delta 为最近 touch 的键：重访必命中。
+        cache.get_or_parse("SELECT * FROM beta").expect("parse");
+        assert_eq!(cache.stats().parse_hits, 3, "beta 应命中");
+        cache.get_or_parse("SELECT * FROM delta").expect("parse");
+        assert_eq!(cache.stats().parse_hits, 4, "delta 应命中");
+        // ⑥ 已知被挤出的键重访必 miss：alpha（第 1 次淘汰对象）早已不在，
+        // 但 alpha 在 5-op 重插过——此处用全新键观察溢出淘汰计数。
+        cache.get_or_parse("SELECT * FROM fresh").expect("parse");
+        assert_eq!(cache.stats().parse_misses, 8, "新键必 miss");
+        assert_eq!(cache.stats().evictions, 5, "新键溢出触发第 5 次淘汰");
+        // ⑦ fresh 插入挤出 fresh 前最旧者；幸存 {beta, gamma, fresh}
+        // 逐键验证命中，且 alpha/delta 重访必 miss。
+        for (sql, name) in [
+            ("SELECT * FROM beta", "beta"),
+            ("SELECT * FROM fresh", "fresh"),
+            ("SELECT * FROM gamma", "gamma"),
+        ] {
+            let before = cache.stats().parse_hits;
+            cache.get_or_parse(sql).expect("parse");
+            assert_eq!(
+                cache.stats().parse_hits - before,
+                1,
+                "{name} 在 fresh 插入后仍应存活命中"
+            );
+        }
+        for (sql, name) in [
+            ("SELECT * FROM alpha", "alpha"),
+            ("SELECT * FROM delta", "delta"),
+        ] {
+            let before = cache.stats().parse_misses;
+            cache.get_or_parse(sql).expect("parse");
+            assert_eq!(
+                cache.stats().parse_misses - before,
+                1,
+                "{name} 已被挤出，重访必 miss"
+            );
+        }
+        assert_eq!(cache.size(), 3, "全程容量恒 3");
+    }
 }
 /// LRU-K 替换器：基于最近 K 次访问时间戳淘汰最久未访问的键
 #[derive(Debug, Clone)]

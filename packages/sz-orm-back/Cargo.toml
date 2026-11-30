@@ -25,7 +25,7 @@ sha2 = "0.10"
 # 高级备份功能所需：zstd 压缩 + AES-GCM 加密（复用 sz-orm-crypto）
 # v10.13.0（2026-10-27）：zstd 0.13 → 0.14（修复 RUSTSEC-2026-0391/0403/0410，API 兼容：仅用 encode_all/decode_all）
 zstd = "0.14"
-sz-orm-crypto = { version = "10.11.0", path = "../sz-orm-crypto" }
+sz-orm-crypto = { version = "11.0.0", path = "../sz-orm-crypto" }
 
 [features]
 default = []

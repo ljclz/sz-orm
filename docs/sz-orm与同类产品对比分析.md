@@ -1,7 +1,7 @@
 # SZ-ORM 与同类产品深度对比分析
 # doc-sync-skip
 
-> 版本：v10.13.5 | 评估日期：2026-10-27 | 基于实际代码全量审计
+> 版本：v11.0.0 | 评估日期：2026-10-27 | 基于实际代码全量审计
 > 对比对象（不限于 Rust）：Diesel 2.2.x / SeaORM 1.1.x / SQLx 0.8.x / Hibernate 6.6.x / Entity Framework Core 8.x / SQLAlchemy 2.0.x / Django ORM 4.2.x
 > 代码基线：`Cargo.toml` workspace.package.version = "10.13.5"（[Cargo.toml:6](../Cargo.toml#L6)）
 >

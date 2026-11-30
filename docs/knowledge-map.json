@@ -1,6 +1,6 @@
 {
  "schema": "sz-orm.knowledge-map/1.0",
- "generated_for_version": "10.13.5",
+ "generated_for_version": "11.0.0",
  "node_count": 186,
  "edge_count": 214,
  "node_types": [
@@ -28,7 +28,7 @@
    "id": "project:sz-orm",
    "type": "project",
    "label": "sz-orm（鲜视达 ORM）",
-   "version": "10.13.5",
+   "version": "11.0.0",
    "workspace_members": 73,
    "description": "纯 Rust 异步 ORM 工作空间；ThinkORM 风格链式 API；37 道门禁 + 六环评测闭环"
   },

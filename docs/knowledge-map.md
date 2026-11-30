@@ -2,7 +2,7 @@
 
 > **用途**：任何 AI 或新成员读完本文档，即可对 sz-orm 建立最深入、真实、全盘的认知，并知道"下一步读什么、跑什么、改什么、验什么"。
 > **机器可读版**：[docs/knowledge-map.json](knowledge-map.json)（节点/边数组，由 `scripts/generate-knowledge-map-json.py` 从 Cargo.toml/db_type.rs/AGENTS.md/adr 目录自动生成，版本变更后重新生成即可）。
-> **维护规则**：本图随版本演进更新（当前同步至 workspace **10.13.5**）；数字一律以门禁实测为准，禁止手写。生成于 2026-11-25，依据：全量文档盘点（1501 份 md 引用图）、13 站深度差分、37 道门禁实测、多轮角色化评测。
+> **维护规则**：本图随版本演进更新（当前同步至 workspace **11.0.0**（11.0.0 待发布，crates.io 现存最新为 10.13.5））；数字一律以门禁实测为准，禁止手写。生成于 2026-11-25，依据：全量文档盘点（1501 份 md 引用图）、13 站深度差分、37 道门禁实测、多轮角色化评测。
 
 ---
 
@@ -20,7 +20,7 @@
 
 | 维度 | 事实 | 证据/口径 |
 |---|---|---|
-| 版本 | workspace **10.13.5**；crates.io 69 库包 + cli 全部 10.13.5 | Cargo.toml `workspace.package.version`；AGENTS.md「已发布」行（2026-11-22 crates.io API 逐包核实） |
+| 版本 | workspace **11.0.0**（已切换，待发布）；crates.io 现存最新 10.13.5 | Cargo.toml `workspace.package.version`；AGENTS.md「已发布」行（2026-11-22 crates.io API 逐包核实） |
 | 规模 | 72 workspace 成员（70 lib + cli + examples）；~64 万行 | AGENTS.md；G18 度量门禁 |
 | 测试 | **21630+**（2026-11-25 G18 实测，README 同步） | `scripts/check-metrics-real.py` |
 | 方言 | **29 种** = 22 默认 + 7 feature 门控（含自研 SzRSQL） | README 顶部；`DbType` 枚举 |
