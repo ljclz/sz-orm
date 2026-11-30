@@ -539,8 +539,9 @@ pub struct L2Cache {
     invalidation_bus: Option<Arc<dyn InvalidationBus>>,
     /// v9.3.0 SingleFlight 请求合并表：cache_key_string -> 在途加载协调器
     /// 使用 tokio::sync::Mutex（非 std::sync::Mutex），允许 async 上下文持有
-    /// 不介入既有锁顺序（data→access_order→table_index→stats），独立加锁
-    inflight: tokio::sync::Mutex<HashMap<String, InflightLoad>>,
+    /// 不介入既有锁顺序（data→access_order→table_index→stats），独立加锁。
+    /// Task 12（F-12）：Arc 包装——LeaderGuard 取消守卫需跨 await 持有引用。
+    inflight: std::sync::Arc<tokio::sync::Mutex<HashMap<String, InflightLoad>>>,
 }
 
 impl Default for L2Cache {
@@ -561,7 +562,7 @@ impl L2Cache {
             default_ttl: None,
             max_size: 10_000,
             invalidation_bus: None,
-            inflight: tokio::sync::Mutex::new(HashMap::new()),
+            inflight: std::sync::Arc::new(tokio::sync::Mutex::new(HashMap::new())),
         }
     }
 
@@ -941,6 +942,14 @@ impl L2Cache {
                     Ok(SharedOutcome::Failed(msg)) => {
                         return Err(crate::DbError::QueryError(msg));
                     }
+                    // Task 12（F-12）：leader 被取消——回源自己的 loader 重试，
+                    // 不再永久挂起（修复前 follower 挂在遗留 inflight 条目上）。
+                    Ok(SharedOutcome::Cancelled) => {
+                        tracing::warn!(
+                            "singleflight leader cancelled, falling back to own loader for {key_str}"
+                        );
+                        return loader().await;
+                    }
                     Err(broadcast::error::RecvError::Closed) => {
                         return Err(crate::DbError::QueryError(
                             "singleflight leader closed (panic or drop)".into(),
@@ -959,8 +968,12 @@ impl L2Cache {
         let (tx, _rx) = broadcast::channel(1);
         {
             let mut inflight = self.inflight.lock().await;
-            inflight.insert(key_str.clone(), InflightLoad { tx });
+            inflight.insert(key_str.clone(), InflightLoad { tx: tx.clone() });
         }
+        // Task 12（F-12）：取消守卫——leader future 被 drop（调用方 select!/
+        // timeout 丢弃）时由 LeaderGuard::drop 清理 inflight 并向 follower
+        // 广播 Cancelled，防止同键请求被毒化挂起。
+        let guard = LeaderGuard::new(key_str.clone(), tx, std::sync::Arc::clone(&self.inflight));
 
         // Leader 执行回源加载（既有逻辑）
         let load_result = loader().await;
@@ -987,6 +1000,8 @@ impl L2Cache {
         };
 
         // 广播结果给 Follower + 移除 inflight 条目
+        // Task 12（F-12）：正常完成路径——先解除守卫武装，Drop 不再重复清理
+        guard.disarm();
         {
             let mut inflight = self.inflight.lock().await;
             if let Some(entry) = inflight.remove(&key_str) {
@@ -1166,6 +1181,68 @@ struct InflightLoad {
 enum SharedOutcome {
     Success(crate::pool::QueryRows),
     Failed(String),
+    /// Task 12（F-12，2026-11-30 生产就绪整改）：leader 被取消时广播给
+    /// follower 的取消信号——follower 据此回源自己的 loader，不再永久挂起。
+    Cancelled,
+}
+
+/// Task 12（F-12）：SingleFlight leader 取消守卫（RAII）。
+///
+/// leader future 在 `loader().await` 期间被 drop（调用方 select!/timeout 丢弃）时，
+/// 本守卫的 Drop 兜底执行：仅当 inflight 表中该键的条目仍是本 leader 注册的
+/// sender 时才移除，并向 follower 广播 `Cancelled`——否则条目遗留，follower
+/// 永久挂起（毒化同键请求）。
+///
+/// `is_leader` 标志由 get_or_load_query 在正常完成路径置 false（此时已显式
+/// 发送结果并移除条目），Drop 不重复清理。
+struct LeaderGuard {
+    cache_key: String,
+    tx: broadcast::Sender<SharedOutcome>,
+    inflight: Arc<tokio::sync::Mutex<HashMap<String, InflightLoad>>>,
+    /// 正常完成（已显式广播+移除）时置 false，Drop 跳过
+    armed: bool,
+}
+
+impl LeaderGuard {
+    fn new(
+        cache_key: String,
+        tx: broadcast::Sender<SharedOutcome>,
+        inflight: Arc<tokio::sync::Mutex<HashMap<String, InflightLoad>>>,
+    ) -> Self {
+        Self {
+            cache_key,
+            tx,
+            inflight,
+            armed: true,
+        }
+    }
+
+    /// 正常完成路径：守卫解除武装，由 get_or_load_query 显式清理
+    fn disarm(mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for LeaderGuard {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        self.armed = false;
+        // 同步上下文（Drop 不能 await）：try_lock 拿不到锁说明另一个任务正在
+        // 持锁操作该键（极小窗口），此时跳过清理——条目会在该路径中被正常移除。
+        if let Ok(mut inflight) = self.inflight.try_lock() {
+            // 仅当条目仍是本 leader 注册的 sender 时才移除（防误删继任 leader 的条目）
+            if let Some(entry) = inflight.get(&self.cache_key) {
+                if entry.tx.same_channel(&self.tx) {
+                    let entry = inflight.remove(&self.cache_key);
+                    if let Some(entry) = entry {
+                        let _ = entry.tx.send(SharedOutcome::Cancelled);
+                    }
+                }
+            }
+        }
+    }
 }
 
 // ============================================================================
