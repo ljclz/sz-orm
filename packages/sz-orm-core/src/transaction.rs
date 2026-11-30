@@ -157,7 +157,9 @@ fn validate_savepoint_name(name: &str) -> Result<(), TxError> {
 /// 内部连接以 `Option<Box<dyn Connection>>` 形式持有：
 /// - 事务执行期间，连接存在
 /// - 调用 `take_connection()` 可在 commit/rollback 后取回连接归还到连接池
-/// - Drop 时若事务仍 Active，会尝试 spawn 后台 rollback 任务
+/// - Drop 时若事务仍 Active，会同步等待回滚完成后才返回（Task 13/F-13tx：
+///   SQLite 同步回滚完全有效；MySQL/PG 存在跨 runtime IO 约束降级路径，
+///   详见 Drop 实现注释与 transaction_drop_real_driver_tests）
 pub struct Transaction {
     conn: Arc<Mutex<Option<Box<dyn Connection>>>>,
     state: TransactionState,
@@ -717,18 +719,25 @@ impl Drop for Transaction {
         // 必须等待回滚完成后才返回。
         //
         // 修复前：spawn 后台 rollback 后立即标记 RolledBack（fire-and-forget）——
-        // drop 返回时回滚可能尚未执行（竞态：drop 后立即可见未回滚数据，
-        // transaction_drop_tests 红证据 left=1/right=0），runtime 关闭时后台
-        // 任务可能根本不执行。
+        // drop 返回时回滚可能尚未执行（竞态：drop 后立即可见未回滚数据），
+        // runtime 关闭时后台任务可能根本不执行（静默不回滚）。
         //
         // 修复后：独占持有连接时（Arc::try_unwrap 成功——正常路径无其他持有者），
         // 在专用线程的临时运行时上同步驱动回滚，join 等待完成后才标记 RolledBack。
-        // 临时运行时不依赖 ambient runtime 的 flavor（无 block_in_place/
-        // block_on 的 current_thread panic 风险），sqlx 连接的回滚经其专用
-        // worker 通道执行，与驱动回滚的运行时无关；PooledConnection 包装
-        // （若未 into_inner）在该线程上无 ambient 句柄，走同步递减路径归还，
-        // 不会把开放事务连接还回池。
-        // Arc 被共享时（savepoint 协程仍在持有）退回原 spawn 后台任务行为。
+        //
+        // 真实驱动语义（Task 13 复核 P2-1 据实修正，不得凭“worker 通道”假设）：
+        // - SQLite：sqlx-sqlite 连接内部有专用 worker 线程，回滚命令经通道交给
+        //   worker 执行，跨 runtime 安全——同步回滚完全有效；
+        // - MySQL/PostgreSQL：sqlx 连接无内部 worker，socket 注册在**创建连接的
+        //   原 runtime** IO driver 上；在临时 runtime 上驱动回滚违反 tokio
+        //   跨 runtime IO 资源约束，可能 panic（显性失败：join 捕获 + error 日志）
+        //   或回滚未同步生效。降级路径安全：连接随 drop 关闭 socket，服务端
+        //   回滚未提交事务；池归还卫生守卫（in_transaction 检查）确保开放事务
+        //   连接不会还回池。真实驱动行为级验证见
+        //   tests/transaction_drop_real_driver_tests.rs（env 门控，真库可用时复验）。
+        //
+        // Arc 被共享时（防御性分支，当前代码路径不可达——run_savepoint 经方法
+        // 操作同一锁，不克隆 Arc）退回原 spawn 后台任务行为。
         if self.state != TransactionState::Active {
             return;
         }
@@ -1240,7 +1249,7 @@ mod tests {
         Ok(())
     }
 
-    /// 验证 Drop 时若事务仍 Active，会 spawn 后台 rollback 任务
+    /// 验证 Drop 时若事务仍 Active，会同步等待回滚完成后才返回（Task 13/F-13tx）
     #[tokio::test]
     async fn test_transaction_drop_rolls_back_when_active() {
         use std::sync::atomic::{AtomicBool, Ordering};
