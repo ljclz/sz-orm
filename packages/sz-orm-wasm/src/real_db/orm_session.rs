@@ -305,7 +305,7 @@ impl WasmOrmLoopVerifier {
 mod tests {
     use super::*;
     use sz_orm_core::Value;
-    use sz_orm_query_builder::Query;
+    use sz_orm_query_builder::SelectQuery;
 
     #[test]
     fn test_query_builder_bridge_creation() {
@@ -317,7 +317,7 @@ mod tests {
     fn test_query_builder_bridge_build() {
         let bridge = WasmQueryBuilderBridge::new(Dialect::MySql, "test_token".to_string());
 
-        let query = Query::select()
+        let query = SelectQuery::new()
             .column("id")
             .from("users")
             .where_eq("id", Value::I64(1));
@@ -333,7 +333,7 @@ mod tests {
     fn test_query_builder_bridge_build_with_or() {
         let bridge = WasmQueryBuilderBridge::new(Dialect::PostgreSql, "token".to_string());
 
-        let query = Query::select()
+        let query = SelectQuery::new()
             .column("*")
             .from("orders")
             .where_eq("user_id", Value::I64(42))
@@ -350,7 +350,7 @@ mod tests {
         let bridge = WasmQueryBuilderBridge::new(Dialect::MySql, "token".to_string())
             .with_format(SerializationFormat::MessagePack);
 
-        let query = Query::select().column("id").from("users");
+        let query = SelectQuery::new().column("id").from("users");
         let request = bridge.build(query).unwrap();
         assert!(request.query.sql.contains("SELECT"));
     }
