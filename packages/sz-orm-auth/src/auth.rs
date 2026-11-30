@@ -156,6 +156,11 @@ pub struct JwtAuthenticator {
     /// - `Some(verifier)`：`authenticate` 调用 `verifier.verify_password` 获取 user_id
     /// - `None`：保留旧行为（不验证密码），但 `eprintln!` 警告生产环境必须配置
     password_verifier: Option<Arc<dyn PasswordVerifier>>,
+    /// 受众配置（P0-F02，2026-11-30 生产就绪整改）
+    ///
+    /// verify_token 要求 claims.aud 与本列表有交集；为空时所有 access token
+    /// 拒绝（失败关闭），调用方必须显式调用 [`Self::with_audiences`]。
+    audiences: Vec<String>,
 }
 
 impl JwtAuthenticator {
@@ -175,6 +180,7 @@ impl JwtAuthenticator {
             issuer: issuer.into(),
             expiration,
             password_verifier: None,
+            audiences: Vec::new(),
         }
     }
 
@@ -200,7 +206,18 @@ impl JwtAuthenticator {
             issuer: issuer.into(),
             expiration,
             password_verifier: None,
+            audiences: Vec::new(),
         })
+    }
+
+    /// 配置受众列表（P0-F02，2026-11-30 生产就绪整改）
+    ///
+    /// verify_token 要求 access token 的 `aud` claim 与本列表有交集；
+    /// 未调用本方法时按无受众配置处理——所有 access token 拒绝（失败关闭）。
+    /// `authenticate`/`refresh_token` 签发的令牌自动携带本受众列表。
+    pub fn with_audiences(mut self, audiences: Vec<String>) -> Self {
+        self.audiences = audiences;
+        self
     }
 
     /// 配置密码验证器（v0.2.1 新增，修复 Critical S-1）
@@ -239,11 +256,13 @@ impl JwtAuthenticator {
         let exp = current_timestamp_secs() + (self.expiration as i64);
         // v4.8.0 修复 Critical C-2：访问/刷新令牌必须带 token_use 类型声明，
         // 防止窃取的访问令牌被 refresh 端点接受导致无限续期（黑帽实证）。
+        // P0-F02：签发时同步写入受众，确保签发面与 verify_token 校验面一致。
         let claims = JwtClaims::new(credentials.username.clone(), exp)
             .with_issuer(self.issuer.clone())
             .with_roles(vec!["user".to_string()])
             .with_user_id(user_id)
-            .with_token_use("access");
+            .with_token_use("access")
+            .with_audiences(self.audiences.clone());
 
         let access_token = self.encoder.encode(&claims)?;
         let refresh_claims = JwtClaims::new(credentials.username.clone(), exp + 86400)
@@ -261,14 +280,29 @@ impl JwtAuthenticator {
         }
 
         let claims = self.encoder.decode(token)?;
+        // P0-F02（2026-11-30 生产就绪整改）：verify_token 严格校验——
+        // 仅接受 token_use=access、iss 与本认证器一致、aud 与配置受众有交集的
+        // 令牌。此前只解码不校验，合法 refresh token 可被当作 access token 使用
+        // （类型混淆），共享密钥的跨服务令牌替换同样无法防御。
+        if !claims.is_token_use("access") {
+            return Err(AuthError::TokenInvalid(
+                "Token is not an access token (missing token_use=access)".to_string(),
+            ));
+        }
+        if claims.iss.as_deref() != Some(self.issuer.as_str()) {
+            return Err(AuthError::TokenInvalid(format!(
+                "Token issuer mismatch: expected {:?}",
+                self.issuer
+            )));
+        }
+        if !claims.audiences_intersect(&self.audiences) {
+            return Err(AuthError::TokenInvalid(
+                "Token audience not accepted (missing or no intersection with configured audiences)"
+                    .to_string(),
+            ));
+        }
         // v0.2.1 修复 Critical S-2：从 claims.user_id 恢复正确的 user.id
-        let user_id = claims.user_id.unwrap_or_else(|| {
-            eprintln!(
-                "[warn] JwtAuthenticator::verify_token: token has no user_id claim \
-                 (legacy token); falling back to user.id=0 (Critical S-2)"
-            );
-            0
-        });
+        let user_id = claims.user_id.unwrap_or(0);
         let user = User::new(user_id, claims.sub.clone())
             .with_roles(claims.roles.clone())
             .with_permissions(claims.permissions.clone());
@@ -299,7 +333,8 @@ impl JwtAuthenticator {
             .with_roles(claims.roles)
             .with_permissions(claims.permissions)
             .with_user_id(claims.user_id.unwrap_or(0))
-            .with_token_use("access");
+            .with_token_use("access")
+            .with_audiences(self.audiences.clone());
         let new_access_token = self.encoder.encode(&new_claims)?;
 
         Ok(Token::new(new_access_token, self.expiration))
@@ -355,8 +390,13 @@ mod tests {
     }
 
     /// 构造配置了 MockPasswordVerifier 的 JwtAuthenticator
+    ///
+    /// P0-F02：同步显式配置受众——verify_token 严格校验后，签发面
+    /// （authenticate 写入 aud）与校验面（audiences 交集）必须一致，
+    /// 否则 roundtrip 测试会因「未配置受众 → 全部拒绝」而失败。
     fn auth_with_verifier(secret: &str, issuer: &str, exp: u64) -> JwtAuthenticator {
         JwtAuthenticator::new(secret, issuer, exp)
+            .with_audiences(vec!["test-audience".to_string()])
             .with_password_verifier(std::sync::Arc::new(MockPasswordVerifier))
     }
 
@@ -549,5 +589,141 @@ mod tests {
             "expected Err(AuthError::Config) when password_verifier is None, got {:?}",
             result
         );
+    }
+
+    // ---- P0-F02（2026-11-30 生产就绪整改）：verify_token 严格校验 access 用途/签发方/受众 ----
+
+    const TEST_SECRET: &str = "0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn refresh_token_is_rejected_as_access_token() {
+        use crate::jwt::{JwtClaims, JwtEncoder};
+
+        let auth = JwtAuthenticator::new(TEST_SECRET, "issuer-a", 3600)
+            .with_audiences(vec!["api".to_string()]);
+        let refresh = JwtEncoder::new(TEST_SECRET)
+            .encode(
+                &JwtClaims::new("user", 4_000_000_000)
+                    .with_user_id(1)
+                    .with_issuer("issuer-a")
+                    .with_audiences(vec!["api".to_string()])
+                    .with_token_use("refresh"),
+            )
+            .unwrap();
+        let err = auth
+            .verify_token(&refresh)
+            .err()
+            .expect("refresh token must be rejected as access token");
+        assert!(
+            matches!(err, AuthError::TokenInvalid(_)),
+            "refresh token must be rejected as access token, got {err:?}"
+        );
+    }
+
+    #[test]
+    fn access_token_without_token_use_is_rejected() {
+        use crate::jwt::{JwtClaims, JwtEncoder};
+
+        let auth = JwtAuthenticator::new(TEST_SECRET, "issuer-a", 3600)
+            .with_audiences(vec!["api".to_string()]);
+        let legacy = JwtEncoder::new(TEST_SECRET)
+            .encode(
+                &JwtClaims::new("user", 4_000_000_000)
+                    .with_user_id(1)
+                    .with_issuer("issuer-a")
+                    .with_audiences(vec!["api".to_string()]),
+            )
+            .unwrap();
+        let err = auth
+            .verify_token(&legacy)
+            .err()
+            .expect("legacy access token without token_use must be rejected");
+        assert!(matches!(err, AuthError::TokenInvalid(_)));
+    }
+
+    #[test]
+    fn token_from_other_issuer_or_audience_is_rejected() {
+        use crate::jwt::{JwtClaims, JwtEncoder};
+        let encoder = JwtEncoder::new(TEST_SECRET);
+
+        // 同密钥不同 issuer
+        let auth_a = JwtAuthenticator::new(TEST_SECRET, "issuer-a", 3600)
+            .with_audiences(vec!["api".to_string()]);
+        let forged_iss = encoder
+            .encode(
+                &JwtClaims::new("user", 4_000_000_000)
+                    .with_user_id(1)
+                    .with_issuer("issuer-b")
+                    .with_audiences(vec!["api".to_string()])
+                    .with_token_use("access"),
+            )
+            .unwrap();
+        assert!(matches!(
+            auth_a.verify_token(&forged_iss),
+            Err(AuthError::TokenInvalid(_))
+        ));
+
+        // 同密钥同 issuer，不同受众
+        let forged_aud = encoder
+            .encode(
+                &JwtClaims::new("user", 4_000_000_000)
+                    .with_user_id(1)
+                    .with_issuer("issuer-a")
+                    .with_audiences(vec!["other-service".to_string()])
+                    .with_token_use("access"),
+            )
+            .unwrap();
+        assert!(matches!(
+            auth_a.verify_token(&forged_aud),
+            Err(AuthError::TokenInvalid(_))
+        ));
+
+        // 无 aud claim 的 access token 同样拒绝
+        let no_aud = encoder
+            .encode(
+                &JwtClaims::new("user", 4_000_000_000)
+                    .with_user_id(1)
+                    .with_issuer("issuer-a")
+                    .with_token_use("access"),
+            )
+            .unwrap();
+        assert!(matches!(
+            auth_a.verify_token(&no_aud),
+            Err(AuthError::TokenInvalid(_))
+        ));
+    }
+
+    #[test]
+    fn authenticator_without_audiences_rejects_all_access_tokens() {
+        use crate::jwt::{JwtClaims, JwtEncoder};
+
+        // 未调用 with_audiences：失败关闭——所有 access token 拒绝，
+        // 调用方必须显式配置受众。
+        let auth = JwtAuthenticator::new(TEST_SECRET, "issuer-a", 3600);
+        let token = JwtEncoder::new(TEST_SECRET)
+            .encode(
+                &JwtClaims::new("user", 4_000_000_000)
+                    .with_user_id(1)
+                    .with_issuer("issuer-a")
+                    .with_audiences(vec!["api".to_string()])
+                    .with_token_use("access"),
+            )
+            .unwrap();
+        let err = auth
+            .verify_token(&token)
+            .err()
+            .expect("access token must be rejected without audiences config");
+        assert!(matches!(err, AuthError::TokenInvalid(_)));
+    }
+
+    #[test]
+    fn authenticate_then_verify_roundtrip_with_audiences() {
+        let auth = auth_with_verifier(TEST_SECRET, "issuer-a", 3600)
+            .with_audiences(vec!["api".to_string()]);
+        let token = auth
+            .authenticate(&Credentials::new("erin", "pw"))
+            .expect("authenticate");
+        let user = auth.verify_token(&token.access_token).expect("verify");
+        assert_eq!(user.username, "erin");
     }
 }

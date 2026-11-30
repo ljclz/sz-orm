@@ -61,6 +61,12 @@ pub struct JwtClaims {
     /// 窃取的访问令牌可送入 refresh 端点无限续期（exp 永续重置）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub token_use: Option<String>,
+    /// 受众（P0-F02 新增，2026-11-30 生产就绪整改）
+    ///
+    /// 跨服务令牌替换防护：verify_token 要求 claims.aud 与认证器配置的
+    /// 受众有交集；共享密钥的多个服务不会接受彼此的令牌。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aud: Option<Vec<String>>,
 }
 
 impl JwtClaims {
@@ -74,6 +80,7 @@ impl JwtClaims {
             permissions: Vec::new(),
             user_id: None,
             token_use: None,
+            aud: None,
         }
     }
 
@@ -107,6 +114,20 @@ impl JwtClaims {
     /// 是否为指定用途的令牌
     pub fn is_token_use(&self, token_use: &str) -> bool {
         self.token_use.as_deref() == Some(token_use)
+    }
+
+    /// 设置受众列表（P0-F02）：verify_token 要求与认证器配置受众有交集
+    pub fn with_audiences(mut self, aud: Vec<String>) -> Self {
+        self.aud = Some(aud);
+        self
+    }
+
+    /// claims.aud 与配置受众是否有交集
+    pub fn audiences_intersect(&self, configured: &[String]) -> bool {
+        match &self.aud {
+            Some(aud) => aud.iter().any(|a| configured.contains(a)),
+            None => false,
+        }
     }
 
     pub fn is_expired(&self) -> bool {

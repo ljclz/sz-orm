@@ -299,7 +299,10 @@ impl AppState {
         Self {
             dialect_factory: get_dialect(DbType::MySQL).expect("MySQL 方言可用"),
             hasher: Pbkdf2Hasher::new(),
-            jwt: JwtAuthenticator::new(jwt_secret, "shop.example.com", 3600),
+            // P0-F02：verify_token 严格校验 token_use/iss/aud——示例签发与校验
+            // 使用同一受众，保持签发面与校验面一致。
+            jwt: JwtAuthenticator::new(jwt_secret, "shop.example.com", 3600)
+                .with_audiences(vec!["shop.example.com".to_string()]),
             limiter: SlidingWindowRateLimiter::new(5, Duration::from_secs(60)),
             scheduler: CronScheduler::new(),
             auditor: SqlAuditor::new(),
