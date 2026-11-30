@@ -159,6 +159,10 @@ mod tests {
         assert!(r, "恰 10% 应回退");
         let (p2, r2) = compute_change(109.999, 100.0);
         assert!(!r2, "9.999% 不得回退");
+        assert!(
+            (p2 - 9.999).abs() < 1e-9,
+            "9.999% 精确百分比亦断言（防 r2 恒真退化为幻影）"
+        );
         let (p3, r3) = compute_change(90.0, 100.0);
         assert_eq!(p3, -10.0);
         assert!(r3, "负向 10% 亦回退（abs）");

@@ -3723,7 +3723,7 @@ mod tests {
 
     #[cfg(feature = "typed-dsl")]
     mod aggregate_ext_tests {
-        use super::tests::{ColAge, ColHeight, ColId, ColName, ColScore, UsersTable};
+        use super::tests::{ColAge, ColHeight, ColId, ColName, ColScore};
         use crate::dialect::MySqlDialect;
         use crate::typed_ast::TypedExpression;
         use crate::typed_ast::{Avg, Count, CountStar, Extract, Max, Min, Sum};
