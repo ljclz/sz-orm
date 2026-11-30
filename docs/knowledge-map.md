@@ -29,7 +29,7 @@
 | 深度差分 | **13 站引擎** + SzRSQL 自身，能力块→对应物逐站验证 | docs/assessment/2026-11-* 系列 |
 | 门禁 | **37 道**（核心 25 + 增强 26~37） | AGENTS.md 门禁清单（G33 以行数为权威） |
 | 异步运行时 | 仅 Tokio（ADR-0011） | docs/adr/0011 |
-| Rust | 1.81+（2021 edition） | Cargo.toml `rust-version` |
+| Rust | 1.94+（2021 edition，与 sqlx 0.9 要求对齐） | Cargo.toml `rust-version` |
 | 生产试点 | sz-pay（6 个 sz-orm 包） | AGENTS.md |
 | 诚实声明 | 单作者；部分方言仅 SQL 生成无真驱动；RocketMQ 为 stub；对象存储 6/7 为内存 mock；组件默认"需手动接入" | README 诚实声明；AGENTS.md 约束 11 |
 

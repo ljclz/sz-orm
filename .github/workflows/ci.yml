@@ -254,7 +254,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        rust: [stable]
+        # Task 15（F-15）：工具链矩阵——MSRV 1.94（与 sqlx 0.9 要求对齐）+ stable
+        rust: ["1.94", "stable"]
     steps:
       - uses: actions/checkout@v4
 

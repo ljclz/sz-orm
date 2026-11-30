@@ -3,7 +3,7 @@
 > **Rust 异步 ORM 工作空间（生产就绪）**，兼容 ThinkORM 风格 API
 > v11.0.0 · 73 工作空间成员 · 21701+ 测试 · 29 种方言 · 已发布 crates.io
 
-[![Rust](https://img.shields.io/badge/rust-1.81.0+-orange.svg)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/rust-1.94.0+-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-21701+-green.svg)](#测试)
 [![Dialects](https://img.shields.io/badge/dialects-29-red.svg)](#支持的数据库)
@@ -103,7 +103,7 @@ println!("{}", report.to_json().unwrap());
 | 代码规模 | **~639,200 LOC**（src ~504,900 + tests ~131,400 + benches ~2,700 + examples ~200） |
 | 项目成熟度 | **早期生产可用（内部项目）**（sz-pay 生产试点，crates.io 已发布 sz-orm-core） |
 | 异步运行时 | Tokio 1.40+ |
-| Rust 最低版本 | 1.81.0+（Cargo.toml rust-version = "1.81"） |
+| Rust 最低版本 | 1.94.0+（Cargo.toml rust-version = "1.94"，与 sqlx 0.9 要求对齐） |
 | sqlx 版本 | 0.9.0 |
 | 已知 Bug | **0** |
 | `panic!`/`unimplemented!`/`todo!`/`unreachable!` | **0**（生产代码） |

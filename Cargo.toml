@@ -5,7 +5,9 @@ resolver = "2"
 [workspace.package]
 version = "11.0.0"
 edition = "2021"
-rust-version = "1.81"
+# Task 15（F-15，2026-11-30 生产就绪整改）：MSRV 与默认 sqlx 0.9 依赖对齐——
+# sqlx 0.9 要求 rustc 1.94（此前声明 1.81 无法编译默认适配器，属 MSRV 声明失真）
+rust-version = "1.94"
 authors = ["SZ-ORM Team"]
 license = "MIT"
 repository = "https://github.com/ljclz/sz-orm"

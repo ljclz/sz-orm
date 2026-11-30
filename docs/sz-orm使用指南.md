@@ -59,7 +59,7 @@ SZ-ORM 是一套**生产可用（内部项目）的纯 Rust ORM 工作空间**�
 
 | 依赖 | 版本 |
 |------|------|
-| Rust toolchain | 1.81+（rust-version = "1.81"） |
+| Rust toolchain | 1.94+（rust-version = "1.94"，与 sqlx 0.9 要求对齐） |
 | 异步运行时 | tokio 1.40+ |
 | 数据库（可选） | MySQL 8+/9.x、PostgreSQL 14+/18、SQLite 3.35+、Oracle 23ai |
 

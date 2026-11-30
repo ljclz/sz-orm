@@ -3,7 +3,7 @@
 > **Rust asynchronous ORM workspace (production ready)**, ThinkORM-style API compatible
 > v11.0.0 · 73 workspace members · 21701+ tests · 29 dialects (22 by default, 7 feature-gated) · sz-orm-core published on crates.io
 
-[![Rust](https://img.shields.io/badge/rust-1.81.0+-orange.svg)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/rust-1.94.0+-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-21701+-green.svg)](#tests)
 [![Dialects](https://img.shields.io/badge/dialects-29-red.svg)](#supported-databases)
@@ -137,7 +137,7 @@ println!("{}", report.to_json().unwrap());
 | Code size | **~639,200 LOC** (src ~504,900 + tests ~131,400 + benches ~2,700 + examples ~200) |
 | Project maturity | **Early production ready (internal project)** (sz-pay production pilot, crates.io has published sz-orm-core) |
 | Async runtime | Tokio 1.40+ |
-| Minimum Rust version | 1.81.0+ (Cargo.toml rust-version = "1.81") |
+| Minimum Rust version | 1.94.0+ (Cargo.toml rust-version = "1.94", aligned with sqlx 0.9 requirement) |
 | sqlx version | 0.9.0 |
 | Known bugs | **0** |
 | `panic!`/`unimplemented!`/`todo!`/`unreachable!` | **0** (production code) |
