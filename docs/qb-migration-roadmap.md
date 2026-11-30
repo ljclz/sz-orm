@@ -36,12 +36,12 @@ sz-orm 存在两个 QueryBuilder 实现：
 
 详见 `docs/qb-migration-known-issues.md`（如有）。
 
-## 5. deprecated API 清单
+## 5. deprecated API 清单（11.0.0 更新：已全部移除）
 
-| API | file:line | 迁移目标 | 处置 |
+| API | 原 file:line | 替代 | 处置 |
 |-----|-----------|---------|------|
-| `Query` struct | `packages/sz-orm-query-builder/src/lib.rs:221` | `sz_orm_core::QueryBuilder<M>` | 保留+迁移指引 |
-| `Query::select()` | `packages/sz-orm-query-builder/src/lib.rs:230` | `QueryBuilder<M>::select()` | 保留+迁移指引 |
-| `Query::insert()` | `packages/sz-orm-query-builder/src/lib.rs:239` | `QueryBuilder<M>::insert()` | 保留+迁移指引 |
-| `Query::update()` | `packages/sz-orm-query-builder/src/lib.rs:248` | `QueryBuilder<M>::update()` | 保留+迁移指引 |
-| `Query::delete()` | `packages/sz-orm-query-builder/src/lib.rs:257` | `QueryBuilder<M>::delete()` | 保留+迁移指引 |
+| `Query` struct | 原 `packages/sz-orm-query-builder/src/lib.rs:221` | `sz_orm_core::QueryBuilder<M>` | **11.0.0 已移除** |
+| `Query::select()` | 原 `packages/sz-orm-query-builder/src/lib.rs:230` | `SelectQuery::new()` 或 `QueryBuilder<M>::select()` | **11.0.0 已移除** |
+| `Query::insert()` | 原 `packages/sz-orm-query-builder/src/lib.rs:239` | `InsertQuery::new()` 或 `QueryBuilder<M>::insert()` | **11.0.0 已移除** |
+| `Query::update()` | 原 `packages/sz-orm-query-builder/src/lib.rs:248` | `UpdateQuery::new()` 或 `QueryBuilder<M>::update()` | **11.0.0 已移除** |
+| `Query::delete()` | 原 `packages/sz-orm-query-builder/src/lib.rs:257` | `DeleteQuery::new()` 或 `QueryBuilder<M>::delete()` | **11.0.0 已移除** |

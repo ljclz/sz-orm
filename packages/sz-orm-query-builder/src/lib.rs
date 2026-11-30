@@ -12,10 +12,10 @@
 //!
 //! ```rust
 //! use sz_orm_core::DbType;
-//! use sz_orm_query_builder::{Query, SelectQuery};
+//! use sz_orm_query_builder::{SelectQuery, InsertQuery, UpdateQuery, DeleteQuery};
 //!
 //! // SELECT
-//! let sql = Query::select()
+//! let sql = SelectQuery::new()
 //!     .column("id")
 //!     .column("name")
 //!     .from("users")
@@ -27,7 +27,7 @@
 //! assert!(sql.contains("FROM `users`"));
 //!
 //! // INSERT
-//! let sql = Query::insert()
+//! let sql = InsertQuery::new()
 //!     .into_table("users")
 //!     .value("name", "'Alice'")
 //!     .value("age", "30")
@@ -35,7 +35,7 @@
 //! assert!(sql.contains("INSERT INTO `users`"));
 //!
 //! // UPDATE
-//! let sql = Query::update()
+//! let sql = UpdateQuery::new()
 //!     .table("users")
 //!     .set("name", "'Bob'")
 //!     .where_clause("id = 1")
@@ -43,7 +43,7 @@
 //! assert!(sql.contains("UPDATE `users`"));
 //!
 //! // DELETE
-//! let sql = Query::delete()
+//! let sql = DeleteQuery::new()
 //!     .from_table("users")
 //!     .where_clause("id = 1")
 //!     .build();
@@ -59,6 +59,12 @@
 //! | Applicable scenarios | Full ORM workflow | Pure SQL construction, dynamic queries |
 //! | Dependencies | All of sz-orm-core | Only dialect module |
 //! | Independent publish | No | Yes |
+//!
+//! # 11.0.0 门面归档（B7-1）
+//!
+//! v3.5.0 起进入渐进弃用的门面 `Query::select()/insert()/update()/delete()` 已于 11.0.0 移除；
+//! 请直接使用 `SelectQuery::new()` / `InsertQuery::new()` / `UpdateQuery::new()` / `DeleteQuery::new()`。
+//! 标准 CRUD 推荐迁移到 `sz_orm_core::QueryBuilder<M>`（编译期类型安全，见 docs/query-builder-guide.md）。
 
 use sz_orm_core::{DbType, Value};
 
@@ -204,65 +210,6 @@ fn check_where_injection(condition: &str) {
     }
 }
 
-/// Query builder entry point
-///
-/// # Gradual deprecation notice (v3.5.0)
-///
-/// Since v3.5.0, `sz-orm-query-builder` has entered gradual deprecation.
-/// Please evaluate [docs/query-builder-guide.md](../../../docs/query-builder-guide.md)
-/// to choose an appropriate approach:
-///
-/// - **Standard CRUD**: recommended to migrate to `sz_orm_core::QueryBuilder<M>` (compile-time type safety)
-/// - **Complex SQL (UNION/CTE/window functions)**: may continue using this crate (not removed yet)
-///
-/// This crate is **not immediately removed** in v3.5.0; the API is fully compatible,
-/// only a `#[deprecated]` warning is added. A decision on whether to merge into
-/// `sz-orm-core` or keep it standalone will be evaluated in v4.0.0.
-#[deprecated(
-    since = "3.5.0",
-    note = "v3.5.0: 请评估 docs/query-builder-guide.md 选择合适方案。标准 CRUD 推荐迁移到 sz_orm_core::QueryBuilder<M>"
-)]
-pub struct Query;
-
-#[allow(deprecated)]
-impl Query {
-    /// Create a SELECT query
-    #[deprecated(
-        since = "3.5.0",
-        note = "v3.5.0: 推荐迁移到 sz_orm_core::QueryBuilder<M>::select()。详见 docs/query-builder-guide.md"
-    )]
-    pub fn select() -> SelectQuery {
-        SelectQuery::new()
-    }
-
-    /// Create an INSERT query
-    #[deprecated(
-        since = "3.5.0",
-        note = "v3.5.0: 推荐迁移到 sz_orm_core::QueryBuilder<M>::insert()。详见 docs/query-builder-guide.md"
-    )]
-    pub fn insert() -> InsertQuery {
-        InsertQuery::new()
-    }
-
-    /// Create an UPDATE query
-    #[deprecated(
-        since = "3.5.0",
-        note = "v3.5.0: 推荐迁移到 sz_orm_core::QueryBuilder<M>::update()。详见 docs/query-builder-guide.md"
-    )]
-    pub fn update() -> UpdateQuery {
-        UpdateQuery::new()
-    }
-
-    /// Create a DELETE query
-    #[deprecated(
-        since = "3.5.0",
-        note = "v3.5.0: 推荐迁移到 sz_orm_core::QueryBuilder<M>::delete()。详见 docs/query-builder-guide.md"
-    )]
-    pub fn delete() -> DeleteQuery {
-        DeleteQuery::new()
-    }
-}
-
 /// Parameterized JOIN ON condition (P2 fix #68: JOIN injection risk)
 ///
 /// Compared to the original `joins: Vec<String>` strings, this structure separates the
@@ -378,14 +325,14 @@ impl SelectQuery {
     ///
     /// ```
     /// use sz_orm_core::DbType;
-    /// use sz_orm_query_builder::Query;
+    /// use sz_orm_query_builder::SelectQuery;
     ///
-    /// let inner = Query::select()
+    /// let inner = SelectQuery::new()
     ///     .column("id")
     ///     .column("amount")
     ///     .from("orders")
     ///     .build(DbType::MySQL);
-    /// let sql = Query::select()
+    /// let sql = SelectQuery::new()
     ///     .column("id")
     ///     .from_subquery(&inner, "t")
     ///     .build(DbType::MySQL);
@@ -452,10 +399,10 @@ impl SelectQuery {
     // 使用示例：
     // ```
     // use sz_orm_core::{DbType, Value};
-    // use sz_orm_query_builder::Query;
+    // use sz_orm_query_builder::SelectQuery;
     //
     // // 列对列等值连接（最常见场景，无参数）
-    // let sql = Query::select()
+    // let sql = SelectQuery::new()
     //     .column("u.id")
     //     .from("users u")
     //     .inner_join_on("orders o", "u.id", "o.user_id")
@@ -463,7 +410,7 @@ impl SelectQuery {
     // // INNER JOIN `orders` o ON `u`.`id` = `o`.`user_id`
     //
     // // 参数化 ON 条件（用户输入作为参数绑定）
-    // let built = Query::select()
+    // let built = SelectQuery::new()
     //     .column("u.id")
     //     .from("users u")
     //     .inner_join_param("orders o", "o.status", " = ?", Value::String("paid".into()))
@@ -664,9 +611,9 @@ impl SelectQuery {
     // 使用示例：
     // ```
     // use sz_orm_core::DbType;
-    // use sz_orm_query_builder::Query;
+    // use sz_orm_query_builder::SelectQuery;
     //
-    // let built = Query::select()
+    // let built = SelectQuery::new()
     //     .column("id")
     //     .from("users")
     //     .where_eq("age", Value::I32(18))           // age > 18
@@ -1279,9 +1226,9 @@ impl SelectQuery {
     ///
     /// ```
     /// use sz_orm_core::{DbType, Value};
-    /// use sz_orm_query_builder::Query;
+    /// use sz_orm_query_builder::SelectQuery;
     ///
-    /// let built = Query::select()
+    /// let built = SelectQuery::new()
     ///     .column("id")
     ///     .from("users")
     ///     .where_eq("age", Value::I32(18))
@@ -1489,10 +1436,10 @@ impl SetOperator {
 ///
 /// ```ignore
 /// use sz_orm_core::DbType;
-/// use sz_orm_query_builder::Query;
+/// use sz_orm_query_builder::SelectQuery;
 ///
-/// let q1 = Query::select().column("id").from("active_users");
-/// let q2 = Query::select().column("id").from("pending_users");
+/// let q1 = SelectQuery::new().column("id").from("active_users");
+/// let q2 = SelectQuery::new().column("id").from("pending_users");
 /// let sql = q1.union(q2).build(DbType::MySQL);
 /// // SELECT `id` FROM `active_users` UNION SELECT `id` FROM `pending_users`
 /// ```
@@ -1787,9 +1734,9 @@ impl InsertQuery {
     ///
     /// ```
     /// use sz_orm_core::DbType;
-    /// use sz_orm_query_builder::Query;
+    /// use sz_orm_query_builder::InsertQuery;
     ///
-    /// let sql = Query::insert()
+    /// let sql = InsertQuery::new()
     ///     .into_table("users")
     ///     .value("id", "1")
     ///     .value("name", "'Alice'")
@@ -1813,9 +1760,9 @@ impl InsertQuery {
     ///
     /// ```
     /// use sz_orm_core::DbType;
-    /// use sz_orm_query_builder::Query;
+    /// use sz_orm_query_builder::InsertQuery;
     ///
-    /// let sql = Query::insert()
+    /// let sql = InsertQuery::new()
     ///     .into_table("users")
     ///     .value("id", "1")
     ///     .value("name", "'Alice'")
@@ -1853,9 +1800,9 @@ impl InsertQuery {
     ///
     /// ```
     /// use sz_orm_core::DbType;
-    /// use sz_orm_query_builder::Query;
+    /// use sz_orm_query_builder::InsertQuery;
     ///
-    /// let sql = Query::insert()
+    /// let sql = InsertQuery::new()
     ///     .into_table("users")
     ///     .value("id", "1")
     ///     .value("name", "'Alice'")
@@ -1895,9 +1842,9 @@ impl InsertQuery {
     ///
     /// ```
     /// use sz_orm_core::DbType;
-    /// use sz_orm_query_builder::Query;
+    /// use sz_orm_query_builder::InsertQuery;
     ///
-    /// let sql = Query::insert()
+    /// let sql = InsertQuery::new()
     ///     .into_table("users")
     ///     .value("name", "'Alice'")
     ///     .returning(&["id", "created_at"])
@@ -2627,7 +2574,7 @@ mod tests {
 
     #[test]
     fn test_select_basic() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .column("name")
             .from("users")
@@ -2640,7 +2587,7 @@ mod tests {
 
     #[test]
     fn test_select_star() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .all_columns()
             .from("users")
             .build(DbType::MySQL);
@@ -2650,7 +2597,7 @@ mod tests {
 
     #[test]
     fn test_select_distinct() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .distinct()
             .column("name")
             .from("users")
@@ -2660,7 +2607,7 @@ mod tests {
 
     #[test]
     fn test_select_with_where() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("users")
             .where_clause("age > 18")
@@ -2672,7 +2619,7 @@ mod tests {
     #[test]
 
     fn test_select_with_inner_join() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .inner_join("orders o", "u.id = o.user_id")
@@ -2682,7 +2629,7 @@ mod tests {
 
     #[test]
     fn test_select_with_left_join() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .left_join("profiles p", "u.id = p.user_id")
@@ -2692,7 +2639,7 @@ mod tests {
 
     #[test]
     fn test_select_with_order_by() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("users")
             .order_by("created_at", true)
@@ -2703,7 +2650,7 @@ mod tests {
 
     #[test]
     fn test_select_with_limit_offset() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("users")
             .limit(10)
@@ -2715,7 +2662,7 @@ mod tests {
 
     #[test]
     fn test_select_paginate() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("users")
             .paginate(3, 20)
@@ -2727,7 +2674,7 @@ mod tests {
 
     #[test]
     fn test_select_with_group_by_having() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("status")
             .from("users")
             .group_by("status")
@@ -2739,7 +2686,7 @@ mod tests {
 
     #[test]
     fn test_select_postgres_dialect() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("users")
             .build(DbType::PostgreSQL);
@@ -2749,7 +2696,7 @@ mod tests {
 
     #[test]
     fn test_select_sqlite_dialect() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("users")
             .build(DbType::Sqlite);
@@ -2758,7 +2705,7 @@ mod tests {
 
     #[test]
     fn test_select_multiple_joins() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .inner_join("orders o", "u.id = o.user_id")
@@ -2770,7 +2717,7 @@ mod tests {
 
     #[test]
     fn test_select_columns_multiple() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .columns(&["id", "name", "email"])
             .from("users")
             .build(DbType::MySQL);
@@ -2779,7 +2726,7 @@ mod tests {
 
     #[test]
     fn test_select_no_columns_defaults_star() {
-        let sql = Query::select().from("users").build(DbType::MySQL);
+        let sql = SelectQuery::new().from("users").build(DbType::MySQL);
         assert!(sql.contains("SELECT *"));
     }
 
@@ -2787,7 +2734,7 @@ mod tests {
 
     #[test]
     fn test_insert_basic() {
-        let sql = Query::insert()
+        let sql = InsertQuery::new()
             .into_table("users")
             .value("name", "'Alice'")
             .value("age", "30")
@@ -2799,7 +2746,7 @@ mod tests {
 
     #[test]
     fn test_insert_values_batch() {
-        let sql = Query::insert()
+        let sql = InsertQuery::new()
             .into_table("users")
             .values(&[("name", "'Bob'"), ("age", "25"), ("email", "'bob@x.com'")])
             .build();
@@ -2809,13 +2756,13 @@ mod tests {
 
     #[test]
     fn test_insert_empty_returns_empty() {
-        let sql = Query::insert().into_table("users").build();
+        let sql = InsertQuery::new().into_table("users").build();
         assert_eq!(sql, "");
     }
 
     #[test]
     fn test_insert_with_dialect() {
-        let sql = Query::insert()
+        let sql = InsertQuery::new()
             .into_table("users")
             .value("name", "'Alice'")
             .build_with_dialect(DbType::PostgreSQL);
@@ -2827,7 +2774,7 @@ mod tests {
 
     #[test]
     fn test_update_basic() {
-        let sql = Query::update()
+        let sql = UpdateQuery::new()
             .table("users")
             .set("name", "'Bob'")
             .where_clause("id = 1")
@@ -2839,7 +2786,7 @@ mod tests {
 
     #[test]
     fn test_update_multiple_sets() {
-        let sql = Query::update()
+        let sql = UpdateQuery::new()
             .table("users")
             .sets(&[("name", "'Bob'"), ("age", "30")])
             .where_clause("id = 1")
@@ -2849,7 +2796,7 @@ mod tests {
 
     #[test]
     fn test_update_no_where() {
-        let sql = Query::update()
+        let sql = UpdateQuery::new()
             .table("users")
             .set("status", "'active'")
             .build();
@@ -2859,13 +2806,13 @@ mod tests {
 
     #[test]
     fn test_update_empty_returns_empty() {
-        let sql = Query::update().table("users").build();
+        let sql = UpdateQuery::new().table("users").build();
         assert_eq!(sql, "");
     }
 
     #[test]
     fn test_update_with_dialect() {
-        let sql = Query::update()
+        let sql = UpdateQuery::new()
             .table("users")
             .set("name", "'Bob'")
             .build_with_dialect(DbType::PostgreSQL);
@@ -2877,7 +2824,7 @@ mod tests {
 
     #[test]
     fn test_delete_basic() {
-        let sql = Query::delete()
+        let sql = DeleteQuery::new()
             .from_table("users")
             .where_clause("id = 1")
             .build();
@@ -2887,14 +2834,14 @@ mod tests {
 
     #[test]
     fn test_delete_no_where() {
-        let sql = Query::delete().from_table("users").build();
+        let sql = DeleteQuery::new().from_table("users").build();
         assert!(sql.contains("DELETE FROM `users`"));
         assert!(!sql.contains("WHERE"));
     }
 
     #[test]
     fn test_delete_multiple_wheres() {
-        let sql = Query::delete()
+        let sql = DeleteQuery::new()
             .from_table("users")
             .where_clause("id > 100")
             .where_clause("status = 'inactive'")
@@ -2904,13 +2851,13 @@ mod tests {
 
     #[test]
     fn test_delete_empty_returns_empty() {
-        let sql = Query::delete().build();
+        let sql = DeleteQuery::new().build();
         assert_eq!(sql, "");
     }
 
     #[test]
     fn test_delete_with_dialect() {
-        let sql = Query::delete()
+        let sql = DeleteQuery::new()
             .from_table("users")
             .where_clause("id = 1")
             .build_with_dialect(DbType::PostgreSQL);
@@ -2922,7 +2869,7 @@ mod tests {
     #[test]
     fn test_full_crud_flow() {
         // CREATE (用 INSERT 模拟)
-        let insert = Query::insert()
+        let insert = InsertQuery::new()
             .into_table("users")
             .value("name", "'Alice'")
             .value("age", "30")
@@ -2930,7 +2877,7 @@ mod tests {
         assert!(insert.contains("INSERT INTO"));
 
         // READ
-        let select = Query::select()
+        let select = SelectQuery::new()
             .column("id")
             .column("name")
             .from("users")
@@ -2945,7 +2892,7 @@ mod tests {
         assert!(select.contains("LIMIT"));
 
         // UPDATE
-        let update = Query::update()
+        let update = UpdateQuery::new()
             .table("users")
             .set("name", "'Bob'")
             .where_clause("id = 1")
@@ -2955,7 +2902,7 @@ mod tests {
         assert!(update.contains("WHERE"));
 
         // DELETE
-        let delete = Query::delete()
+        let delete = DeleteQuery::new()
             .from_table("users")
             .where_clause("id = 1")
             .build();
@@ -2964,7 +2911,7 @@ mod tests {
 
     #[test]
     fn test_complex_select_query() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .distinct()
             .columns(&["u.id", "u.name", "o.total"])
             .from("users u")
@@ -2993,7 +2940,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "SQL injection detected")]
     fn test_select_where_rejects_semicolon_drop() {
-        let _ = Query::select()
+        let _ = SelectQuery::new()
             .column("id")
             .from("users")
             .where_clause("1=1; DROP TABLE users")
@@ -3003,7 +2950,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "SQL injection detected")]
     fn test_select_where_rejects_semicolon_space_drop() {
-        let _ = Query::select()
+        let _ = SelectQuery::new()
             .column("id")
             .from("users")
             .where_clause("1=1; DROP TABLE users")
@@ -3013,7 +2960,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "SQL injection detected")]
     fn test_select_where_rejects_line_comment() {
-        let _ = Query::select()
+        let _ = SelectQuery::new()
             .column("id")
             .from("users")
             .where_clause("id = 1 -- DROP TABLE users")
@@ -3023,7 +2970,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "SQL injection detected")]
     fn test_select_where_rejects_block_comment() {
-        let _ = Query::select()
+        let _ = SelectQuery::new()
             .column("id")
             .from("users")
             .where_clause("id = 1 /* comment */ OR 1=1")
@@ -3033,7 +2980,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "SQL injection detected")]
     fn test_update_where_rejects_delete() {
-        let _ = Query::update()
+        let _ = UpdateQuery::new()
             .table("users")
             .set("name", "'x'")
             .where_clause("1=1; DELETE FROM users")
@@ -3043,7 +2990,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "SQL injection detected")]
     fn test_update_where_rejects_line_comment() {
-        let _ = Query::update()
+        let _ = UpdateQuery::new()
             .table("users")
             .set("name", "'x'")
             .where_clause("id = 1 -- bypass")
@@ -3053,7 +3000,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "SQL injection detected")]
     fn test_delete_where_rejects_drop() {
-        let _ = Query::delete()
+        let _ = DeleteQuery::new()
             .from_table("users")
             .where_clause("1=1; DROP TABLE users")
             .build();
@@ -3062,7 +3009,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "SQL injection detected")]
     fn test_delete_where_rejects_block_comment() {
-        let _ = Query::delete()
+        let _ = DeleteQuery::new()
             .from_table("users")
             .where_clause("id = 1 /* */ OR 1=1")
             .build();
@@ -3071,7 +3018,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "SQL injection detected")]
     fn test_delete_where_rejects_line_comment() {
-        let _ = Query::delete()
+        let _ = DeleteQuery::new()
             .from_table("users")
             .where_clause("id = 1--")
             .build();
@@ -3080,7 +3027,7 @@ mod tests {
     #[test]
     fn test_safe_where_clauses_pass() {
         // 这些是合法的 WHERE 条件，不应触发 panic——同时验证生成 SQL 包含预期的 WHERE 子句
-        let sql_str = Query::select()
+        let sql_str = SelectQuery::new()
             .column("id")
             .from("users")
             .where_clause("age > 18")
@@ -3100,7 +3047,7 @@ mod tests {
             "SELECT 应包含日期条件"
         );
 
-        let sql_str = Query::update()
+        let sql_str = UpdateQuery::new()
             .table("users")
             .set("name", "'x'")
             .where_clause("id = 1")
@@ -3110,7 +3057,7 @@ mod tests {
         assert!(sql_str.contains("WHERE"), "UPDATE 应包含 WHERE 子句");
         assert!(sql_str.contains("id = 1"), "UPDATE WHERE 应包含 id = 1");
 
-        let sql_str = Query::delete()
+        let sql_str = DeleteQuery::new()
             .from_table("users")
             .where_clause("id = 1")
             .build();
@@ -3128,7 +3075,7 @@ mod tests {
     fn test_mutant_block_comment_open_only() {
         // 杀死：`contains("/*") || contains("*/")` → `&&` 变异
         // 仅含 `/*` 无 `*/`，`||` 应 panic，`&&` 不会 panic
-        let _ = Query::select()
+        let _ = SelectQuery::new()
             .column("id")
             .from("users")
             .where_clause("id = 1 /* OR 1=1")
@@ -3139,7 +3086,7 @@ mod tests {
     #[should_panic(expected = "SQL injection detected")]
     fn test_mutant_block_comment_close_only() {
         // 仅含 `*/` 无 `/*`
-        let _ = Query::select()
+        let _ = SelectQuery::new()
             .column("id")
             .from("users")
             .where_clause("id = 1 */")
@@ -3149,7 +3096,7 @@ mod tests {
     #[test]
     fn test_mutant_insert_dialect_table_no_columns_returns_empty() {
         // 杀死 `||` → `&&` 变异：有 table 无 columns → `||` 返回空，`&&` 不返回空
-        let sql = Query::insert()
+        let sql = InsertQuery::new()
             .into_table("users")
             .build_with_dialect(DbType::MySQL);
         assert_eq!(sql, "", "有表无列时应返回空字符串");
@@ -3158,7 +3105,7 @@ mod tests {
     #[test]
     fn test_mutant_update_dialect_table_no_sets_returns_empty() {
         // 杀死 `||` → `&&` 变异
-        let sql = Query::update()
+        let sql = UpdateQuery::new()
             .table("users")
             .build_with_dialect(DbType::MySQL);
         assert_eq!(sql, "", "有表无 SET 时应返回空字符串");
@@ -3167,7 +3114,7 @@ mod tests {
     #[test]
     fn test_mutant_update_dialect_no_table_with_sets_returns_empty() {
         // 杀死 `delete !` 变异：无表有 SET → 应返回空
-        let sql = Query::update()
+        let sql = UpdateQuery::new()
             .set("name", "'x'")
             .build_with_dialect(DbType::MySQL);
         assert_eq!(sql, "", "无表有 SET 时应返回空字符串");
@@ -3176,7 +3123,7 @@ mod tests {
     #[test]
     fn test_mutant_delete_dialect_no_table_returns_empty() {
         // 杀死 `delete !` 变异
-        let sql = Query::delete()
+        let sql = DeleteQuery::new()
             .where_clause("id = 1")
             .build_with_dialect(DbType::MySQL);
         assert_eq!(sql, "", "无表时应返回空字符串");
@@ -3185,7 +3132,7 @@ mod tests {
     #[test]
     fn test_mutant_select_right_join() {
         // 杀死 `right_join -> Self` → `Default::default()` 变异
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .right_join("orders o", "u.id = o.user_id")
@@ -3197,7 +3144,7 @@ mod tests {
     fn test_mutant_all_columns_with_extra() {
         // 杀死 `all_columns -> Self` → `Default::default()` 变异
         // 原始：`SELECT *, `extra` FROM`；变异体（default）：`SELECT `extra` FROM`
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .all_columns()
             .column("extra")
             .from("users")
@@ -3212,7 +3159,7 @@ mod tests {
     fn test_mutant_update_dialect_no_where_no_where_clause() {
         // 杀死 `delete !` 在 build_with_dialect WHERE 守卫
         // 原始：`if !self.wheres.is_empty()`，变异体：`if self.wheres.is_empty()`
-        let sql = Query::update()
+        let sql = UpdateQuery::new()
             .table("users")
             .set("name", "'x'")
             .build_with_dialect(DbType::MySQL);
@@ -3225,7 +3172,7 @@ mod tests {
     #[test]
     fn test_mutant_delete_dialect_no_where_no_where_clause() {
         // 杀死 `delete !` 在 DeleteQuery::build_with_dialect WHERE 守卫
-        let sql = Query::delete()
+        let sql = DeleteQuery::new()
             .from_table("users")
             .build_with_dialect(DbType::MySQL);
         assert!(
@@ -3240,7 +3187,7 @@ mod tests {
 
     #[test]
     fn test_cte_single_with_clause() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .column("name")
             .from("active_users")
@@ -3256,7 +3203,7 @@ mod tests {
 
     #[test]
     fn test_cte_multiple_with_clauses() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("combined")
             .with_cte("a", "SELECT id FROM table_a")
@@ -3270,7 +3217,7 @@ mod tests {
 
     #[test]
     fn test_cte_recursive_with_clause() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .column("parent_id")
             .from("tree")
@@ -3281,7 +3228,7 @@ mod tests {
 
     #[test]
     fn test_cte_no_cte_no_with_prefix() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("users")
             .build(DbType::MySQL);
@@ -3293,7 +3240,7 @@ mod tests {
 
     #[test]
     fn test_window_function_raw_expr() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .column("salary")
             .from("employees")
@@ -3304,7 +3251,7 @@ mod tests {
 
     #[test]
     fn test_row_number_helper_with_partition() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("name")
             .column("dept")
             .from("employees")
@@ -3317,7 +3264,7 @@ mod tests {
 
     #[test]
     fn test_row_number_helper_without_partition() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("name")
             .from("employees")
             .row_number("", "salary DESC", "rn")
@@ -3328,7 +3275,7 @@ mod tests {
 
     #[test]
     fn test_rank_helper() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("name")
             .from("scores")
             .rank("", "score DESC", "rank_num")
@@ -3338,7 +3285,7 @@ mod tests {
 
     #[test]
     fn test_dense_rank_helper_with_partition() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("name")
             .from("scores")
             .dense_rank("class", "score DESC", "dr")
@@ -3348,7 +3295,7 @@ mod tests {
 
     #[test]
     fn test_multiple_window_functions() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("name")
             .column("salary")
             .from("employees")
@@ -3363,7 +3310,7 @@ mod tests {
 
     #[test]
     fn test_window_function_with_cte_combined() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("name")
             .from("ranked")
             .with_cte(
@@ -3381,7 +3328,7 @@ mod tests {
 
     #[test]
     fn test_for_update_basic() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .column("balance")
             .from("accounts")
@@ -3394,7 +3341,7 @@ mod tests {
 
     #[test]
     fn test_for_update_with_nowait() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("accounts")
             .where_clause("id = 1")
@@ -3405,7 +3352,7 @@ mod tests {
 
     #[test]
     fn test_for_update_with_skip_locked() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("accounts")
             .where_clause("id = 1")
@@ -3416,7 +3363,7 @@ mod tests {
 
     #[test]
     fn test_for_update_with_limit_and_order() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("jobs")
             .order_by("priority", false)
@@ -3430,7 +3377,7 @@ mod tests {
 
     #[test]
     fn test_no_for_update_by_default() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("users")
             .build(DbType::MySQL);
@@ -3449,8 +3396,8 @@ mod tests {
 
     #[test]
     fn test_union_basic() {
-        let q1 = Query::select().column("id").from("active_users");
-        let q2 = Query::select().column("id").from("pending_users");
+        let q1 = SelectQuery::new().column("id").from("active_users");
+        let q2 = SelectQuery::new().column("id").from("pending_users");
         let sql = q1.union(q2).build(DbType::MySQL);
         assert!(sql.contains("SELECT `id` FROM `active_users`"));
         assert!(sql.contains(" UNION "));
@@ -3459,42 +3406,42 @@ mod tests {
 
     #[test]
     fn test_union_all_basic() {
-        let q1 = Query::select().column("id").from("table_a");
-        let q2 = Query::select().column("id").from("table_b");
+        let q1 = SelectQuery::new().column("id").from("table_a");
+        let q2 = SelectQuery::new().column("id").from("table_b");
         let sql = q1.union_all(q2).build(DbType::MySQL);
         assert!(sql.contains(" UNION ALL "));
     }
 
     #[test]
     fn test_intersect_basic() {
-        let q1 = Query::select().column("id").from("table_a");
-        let q2 = Query::select().column("id").from("table_b");
+        let q1 = SelectQuery::new().column("id").from("table_a");
+        let q2 = SelectQuery::new().column("id").from("table_b");
         let sql = q1.intersect(q2).build(DbType::MySQL);
         assert!(sql.contains(" INTERSECT "));
     }
 
     #[test]
     fn test_except_basic() {
-        let q1 = Query::select().column("id").from("table_a");
-        let q2 = Query::select().column("id").from("table_b");
+        let q1 = SelectQuery::new().column("id").from("table_a");
+        let q2 = SelectQuery::new().column("id").from("table_b");
         let sql = q1.except(q2).build(DbType::MySQL);
         assert!(sql.contains(" EXCEPT "));
     }
 
     #[test]
     fn test_union_chained_multiple() {
-        let q1 = Query::select().column("id").from("t1");
-        let q2 = Query::select().column("id").from("t2");
-        let q3 = Query::select().column("id").from("t3");
+        let q1 = SelectQuery::new().column("id").from("t1");
+        let q2 = SelectQuery::new().column("id").from("t2");
+        let q3 = SelectQuery::new().column("id").from("t3");
         let sql = q1.union(q2).union(q3).build(DbType::MySQL);
         assert_eq!(sql.matches("UNION").count(), 2);
     }
 
     #[test]
     fn test_union_mixed_operators() {
-        let q1 = Query::select().column("id").from("t1");
-        let q2 = Query::select().column("id").from("t2");
-        let q3 = Query::select().column("id").from("t3");
+        let q1 = SelectQuery::new().column("id").from("t1");
+        let q2 = SelectQuery::new().column("id").from("t2");
+        let q3 = SelectQuery::new().column("id").from("t3");
         let sql = q1.union(q2).intersect(q3).build(DbType::MySQL);
         assert!(sql.contains(" UNION "));
         assert!(sql.contains(" INTERSECT "));
@@ -3502,8 +3449,8 @@ mod tests {
 
     #[test]
     fn test_union_with_order_by_limit() {
-        let q1 = Query::select().column("id").from("t1");
-        let q2 = Query::select().column("id").from("t2");
+        let q1 = SelectQuery::new().column("id").from("t1");
+        let q2 = SelectQuery::new().column("id").from("t2");
         let sql = q1
             .union(q2)
             .order_by("id", true)
@@ -3517,8 +3464,8 @@ mod tests {
 
     #[test]
     fn test_union_postgres_dialect() {
-        let q1 = Query::select().column("id").from("t1");
-        let q2 = Query::select().column("id").from("t2");
+        let q1 = SelectQuery::new().column("id").from("t1");
+        let q2 = SelectQuery::new().column("id").from("t2");
         let sql = q1.union(q2).build(DbType::PostgreSQL);
         assert!(sql.contains("\"id\""));
         assert!(sql.contains(" UNION "));
@@ -3526,11 +3473,11 @@ mod tests {
 
     #[test]
     fn test_union_with_where_clauses() {
-        let q1 = Query::select()
+        let q1 = SelectQuery::new()
             .column("id")
             .from("active_users")
             .where_clause("age > 18");
-        let q2 = Query::select()
+        let q2 = SelectQuery::new()
             .column("id")
             .from("pending_users")
             .where_clause("age > 18");
@@ -3544,7 +3491,7 @@ mod tests {
     #[test]
     fn test_cte_window_for_update_combined() {
         // 复杂查询：CTE + 窗口函数 + FOR UPDATE
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .column("salary")
             .from("ranked_salaries")
@@ -3563,7 +3510,7 @@ mod tests {
     #[test]
     fn test_complex_window_aggregation() {
         // 运行总和 + 排名
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("user_id")
             .column("amount")
             .from("transactions")
@@ -3583,7 +3530,7 @@ mod tests {
     #[test]
     fn test_select_where_eq_params() {
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_eq("age", Value::I32(18))
@@ -3596,7 +3543,7 @@ mod tests {
     #[test]
     fn test_select_multiple_where_params() {
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_eq("age", Value::I32(18))
@@ -3609,7 +3556,7 @@ mod tests {
     #[test]
     fn test_select_or_where_eq_params() {
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_eq("age", Value::I32(18))
@@ -3622,7 +3569,7 @@ mod tests {
     #[test]
     fn test_select_where_in_params() {
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_in("id", vec![Value::I32(1), Value::I32(2), Value::I32(3)])
@@ -3633,7 +3580,7 @@ mod tests {
 
     #[test]
     fn test_select_where_in_empty() {
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_in("id", vec![])
@@ -3645,7 +3592,7 @@ mod tests {
     #[test]
     fn test_select_where_between_params() {
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_between("age", Value::I32(18), Value::I32(65))
@@ -3656,7 +3603,7 @@ mod tests {
 
     #[test]
     fn test_select_where_null_params() {
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_null("deleted_at")
@@ -3667,7 +3614,7 @@ mod tests {
 
     #[test]
     fn test_select_where_not_null_params() {
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_not_null("email")
@@ -3678,7 +3625,7 @@ mod tests {
     #[test]
     fn test_select_mixed_raw_and_param_where() {
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_clause("age > 18")
@@ -3691,7 +3638,7 @@ mod tests {
     #[test]
     fn test_select_param_where_with_order_limit() {
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_eq("age", Value::I32(18))
@@ -3706,7 +3653,7 @@ mod tests {
     #[test]
     fn test_select_param_where_postgres_dialect() {
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_eq("age", Value::I32(18))
@@ -3719,7 +3666,7 @@ mod tests {
         // 参数化查询下，恶意输入作为参数绑定，不会改变 SQL 结构
         use sz_orm_core::Value;
         let malicious = "'; DROP TABLE users; --".to_string();
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from("users")
             .where_eq("name", Value::String(malicious.clone()))
@@ -3735,7 +3682,7 @@ mod tests {
     #[test]
     fn test_update_where_eq_params() {
         use sz_orm_core::Value;
-        let built = Query::update()
+        let built = UpdateQuery::new()
             .table("users")
             .set("name", "'Bob'")
             .where_eq("id", Value::I64(1))
@@ -3748,7 +3695,7 @@ mod tests {
     #[test]
     fn test_update_where_in_params() {
         use sz_orm_core::Value;
-        let built = Query::update()
+        let built = UpdateQuery::new()
             .table("users")
             .set("status", "'inactive'")
             .where_in("id", vec![Value::I64(1), Value::I64(2)])
@@ -3760,7 +3707,7 @@ mod tests {
     #[test]
     fn test_delete_where_eq_params() {
         use sz_orm_core::Value;
-        let built = Query::delete()
+        let built = DeleteQuery::new()
             .from_table("users")
             .where_eq("id", Value::I64(1))
             .build_with_params(DbType::MySQL);
@@ -3772,7 +3719,7 @@ mod tests {
     #[test]
     fn test_delete_where_between_params() {
         use sz_orm_core::Value;
-        let built = Query::delete()
+        let built = DeleteQuery::new()
             .from_table("logs")
             .where_between(
                 "created_at",
@@ -3788,12 +3735,12 @@ mod tests {
 
     #[test]
     fn test_from_subquery_basic() {
-        let inner = Query::select()
+        let inner = SelectQuery::new()
             .column("id")
             .column("amount")
             .from("orders")
             .build(DbType::MySQL);
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from_subquery(&inner, "t")
             .build(DbType::MySQL);
@@ -3805,11 +3752,11 @@ mod tests {
 
     #[test]
     fn test_from_subquery_postgres_dialect() {
-        let inner = Query::select()
+        let inner = SelectQuery::new()
             .column("id")
             .from("orders")
             .build(DbType::PostgreSQL);
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from_subquery(&inner, "t")
             .build(DbType::PostgreSQL);
@@ -3821,13 +3768,13 @@ mod tests {
 
     #[test]
     fn test_from_subquery_with_where_and_order() {
-        let inner = Query::select()
+        let inner = SelectQuery::new()
             .column("id")
             .column("amount")
             .from("orders")
             .where_clause("amount > 100")
             .build(DbType::MySQL);
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .column("amount")
             .from_subquery(&inner, "t")
@@ -3844,12 +3791,12 @@ mod tests {
     #[test]
     fn test_from_subquery_with_params() {
         use sz_orm_core::Value;
-        let inner = Query::select()
+        let inner = SelectQuery::new()
             .column("id")
             .from("orders")
             .where_eq("amount", Value::I32(100))
             .build_with_params(DbType::MySQL);
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("id")
             .from_subquery(&inner.sql, "t")
             .where_eq("t.id", Value::I64(1))
@@ -3866,7 +3813,7 @@ mod tests {
     #[test]
     fn test_from_subquery_overrides_from_table() {
         // 后调用者覆盖前者：from() 后 from_subquery()
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from("users")
             .from_subquery("SELECT id FROM orders", "t")
@@ -3878,7 +3825,7 @@ mod tests {
     #[test]
     fn test_from_table_overrides_from_subquery() {
         // 后调用者覆盖前者：from_subquery() 后 from()
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("id")
             .from_subquery("SELECT id FROM orders", "t")
             .from("users")
@@ -3889,7 +3836,7 @@ mod tests {
 
     #[test]
     fn test_from_subquery_no_from_when_neither_set() {
-        let sql = Query::select().column("id").build(DbType::MySQL);
+        let sql = SelectQuery::new().column("id").build(DbType::MySQL);
         assert!(!sql.contains("FROM"));
     }
 
@@ -3897,7 +3844,7 @@ mod tests {
 
     #[test]
     fn test_insert_returning_postgres() {
-        let sql = Query::insert()
+        let sql = InsertQuery::new()
             .into_table("users")
             .value("name", "'Alice'")
             .returning(&["id", "created_at"])
@@ -3910,7 +3857,7 @@ mod tests {
 
     #[test]
     fn test_insert_returning_sqlite() {
-        let sql = Query::insert()
+        let sql = InsertQuery::new()
             .into_table("users")
             .value("name", "'Alice'")
             .returning(&["id"])
@@ -3923,7 +3870,7 @@ mod tests {
 
     #[test]
     fn test_insert_returning_all() {
-        let sql = Query::insert()
+        let sql = InsertQuery::new()
             .into_table("users")
             .value("name", "'Alice'")
             .returning_all()
@@ -3937,7 +3884,7 @@ mod tests {
     #[test]
     fn test_insert_returning_mysql_skipped() {
         // MySQL 不支持 RETURNING，应跳过
-        let sql = Query::insert()
+        let sql = InsertQuery::new()
             .into_table("users")
             .value("name", "'Alice'")
             .returning(&["id"])
@@ -3951,7 +3898,7 @@ mod tests {
     #[test]
     fn test_insert_returning_with_upsert_postgres() {
         // ON CONFLICT + RETURNING 组合（PostgreSQL 经典用法）
-        let sql = Query::insert()
+        let sql = InsertQuery::new()
             .into_table("users")
             .value("id", "1")
             .value("name", "'Alice'")
@@ -3965,7 +3912,7 @@ mod tests {
     #[test]
     fn test_insert_returning_build_mysql_style_skipped() {
         // build() 是 MySQL 风格硬编码，不应渲染 RETURNING
-        let sql = Query::insert()
+        let sql = InsertQuery::new()
             .into_table("users")
             .value("name", "'Alice'")
             .returning(&["id"])
@@ -3975,7 +3922,7 @@ mod tests {
 
     #[test]
     fn test_update_returning_postgres() {
-        let sql = Query::update()
+        let sql = UpdateQuery::new()
             .table("users")
             .set("status", "'active'")
             .where_clause("id = 1")
@@ -3987,7 +3934,7 @@ mod tests {
 
     #[test]
     fn test_update_returning_sqlite() {
-        let sql = Query::update()
+        let sql = UpdateQuery::new()
             .table("users")
             .set("status", "'active'")
             .returning(&["id"])
@@ -3997,7 +3944,7 @@ mod tests {
 
     #[test]
     fn test_update_returning_mysql_skipped() {
-        let sql = Query::update()
+        let sql = UpdateQuery::new()
             .table("users")
             .set("status", "'active'")
             .returning(&["id"])
@@ -4008,7 +3955,7 @@ mod tests {
     #[test]
     fn test_update_returning_with_params() {
         use sz_orm_core::Value;
-        let built = Query::update()
+        let built = UpdateQuery::new()
             .table("users")
             .set("status", "'active'")
             .where_eq("id", Value::I64(1))
@@ -4021,7 +3968,7 @@ mod tests {
 
     #[test]
     fn test_delete_returning_postgres() {
-        let sql = Query::delete()
+        let sql = DeleteQuery::new()
             .from_table("users")
             .where_clause("id = 1")
             .returning(&["id", "name"])
@@ -4032,7 +3979,7 @@ mod tests {
 
     #[test]
     fn test_delete_returning_sqlite() {
-        let sql = Query::delete()
+        let sql = DeleteQuery::new()
             .from_table("users")
             .where_clause("id = 1")
             .returning(&["id"])
@@ -4042,7 +3989,7 @@ mod tests {
 
     #[test]
     fn test_delete_returning_mysql_skipped() {
-        let sql = Query::delete()
+        let sql = DeleteQuery::new()
             .from_table("users")
             .where_clause("id = 1")
             .returning(&["id"])
@@ -4053,7 +4000,7 @@ mod tests {
     #[test]
     fn test_delete_returning_with_params() {
         use sz_orm_core::Value;
-        let built = Query::delete()
+        let built = DeleteQuery::new()
             .from_table("users")
             .where_eq("id", Value::I64(1))
             .returning(&["id", "name"])
@@ -4066,7 +4013,7 @@ mod tests {
     #[test]
     fn test_returning_star_not_quoted() {
         // `*` 在 RETURNING 中不应被引号包裹
-        let sql = Query::insert()
+        let sql = InsertQuery::new()
             .into_table("users")
             .value("name", "'Alice'")
             .returning(&["*"])
@@ -4079,7 +4026,7 @@ mod tests {
 
     #[test]
     fn test_inner_join_on_column_eq() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .inner_join_on("orders o", "u.id", "o.user_id")
@@ -4092,7 +4039,7 @@ mod tests {
 
     #[test]
     fn test_left_join_on_column_eq() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .left_join_on("profiles p", "u.id", "p.user_id")
@@ -4102,7 +4049,7 @@ mod tests {
 
     #[test]
     fn test_right_join_on_column_eq() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .right_join_on("orders o", "u.id", "o.user_id")
@@ -4112,7 +4059,7 @@ mod tests {
 
     #[test]
     fn test_inner_join_on_postgres_dialect() {
-        let sql = Query::select()
+        let sql = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .inner_join_on("orders o", "u.id", "o.user_id")
@@ -4128,7 +4075,7 @@ mod tests {
     #[test]
     fn test_inner_join_param_binds_value() {
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .inner_join_param("orders o", "o.status", " = ?", Value::String("paid".into()))
@@ -4147,7 +4094,7 @@ mod tests {
     #[test]
     fn test_left_join_param_binds_value() {
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .left_join_param("orders o", "o.status", " = ?", Value::String("paid".into()))
@@ -4161,7 +4108,7 @@ mod tests {
     #[test]
     fn test_right_join_param_binds_value() {
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .right_join_param("orders o", "o.status", " = ?", Value::String("paid".into()))
@@ -4177,7 +4124,7 @@ mod tests {
         // 参数化 JOIN 下，恶意输入作为参数绑定，不会改变 SQL 结构
         use sz_orm_core::Value;
         let malicious = "'; DROP TABLE orders; --".to_string();
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .inner_join_param(
@@ -4199,7 +4146,7 @@ mod tests {
     fn test_mixed_raw_and_param_join() {
         // 混合使用原始 inner_join 和参数化 inner_join_param
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .inner_join("orders o", "u.id = o.user_id")
@@ -4223,7 +4170,7 @@ mod tests {
     fn test_param_join_with_where_params_combined() {
         // 参数化 JOIN + 参数化 WHERE 联合使用
         use sz_orm_core::Value;
-        let built = Query::select()
+        let built = SelectQuery::new()
             .column("u.id")
             .from("users u")
             .inner_join_param("orders o", "o.status", " = ?", Value::String("paid".into()))

@@ -1003,13 +1003,13 @@ sz-orm-query-builder 是不绑定 Model 的纯 SQL 构造器，可独立编译�
 | 依赖 | sz-orm-core 全部 | 仅 dialect 模块 |
 | 独立发布 | 否 | 是 |
 
-**快速入门**：
+**快速入门**（11.0.0 起门面 `Query` 已移除，直接使用各语句构造器）：
 ```rust
 use sz_orm_core::DbType;
-use sz_orm_query_builder::Query;
+use sz_orm_query_builder::{SelectQuery, InsertQuery, UpdateQuery, DeleteQuery};
 
 // SELECT
-let sql = Query::select()
+let sql = SelectQuery::new()
     .column("id")
     .column("name")
     .from("users")
@@ -1020,7 +1020,7 @@ let sql = Query::select()
 // → SELECT `id`, `name` FROM `users` WHERE age > 18 ORDER BY `id` ASC LIMIT 10
 
 // INSERT
-let sql = Query::insert()
+let sql = InsertQuery::new()
     .into_table("users")
     .value("name", "'Alice'")
     .value("age", "30")
@@ -1028,7 +1028,7 @@ let sql = Query::insert()
 // → INSERT INTO `users` (`name`, `age`) VALUES ('Alice', 30)
 
 // UPDATE
-let sql = Query::update()
+let sql = UpdateQuery::new()
     .table("users")
     .set("name", "'Bob'")
     .where_clause("id = 1")
@@ -1036,7 +1036,7 @@ let sql = Query::update()
 // → UPDATE `users` SET `name` = 'Bob' WHERE id = 1
 
 // DELETE
-let sql = Query::delete()
+let sql = DeleteQuery::new()
     .from_table("users")
     .where_clause("id = 1")
     .build();
@@ -1959,9 +1959,9 @@ SZ-ORM 提供两个查询构造器，适用于不同场景：
 // 标准 CRUD 用 QueryBuilder<M>
 let user = User::query(&pool).where_eq("id", 1).find_one().await?;
 
-// 复杂报表用 Query
-use sz_orm_query_builder::Query;
-let report_sql = Query::select()
+// 复杂报表用独立查询构建器（11.0.0 起门面 Query 已移除，直接用 SelectQuery::new()）
+use sz_orm_query_builder::SelectQuery;
+let report_sql = SelectQuery::new()
     .column("DATE(created_at)")
     .column("COUNT(*)")
     .from("orders")

@@ -413,7 +413,7 @@ pub trait Storage: Send + Sync {
 
 | 类型 | 说明 |
 |------|------|
-| `Query` | 查询入口（`Query::select()` / `insert()` / `update()` / `delete()`） |
+| `SelectQuery` | SELECT 查询入口（`SelectQuery::new()`；11.0.0 起门面 `Query` 已移除） |
 | `SelectQuery` | SELECT 查询构建器（`columns` / `from` / `where_clause` / `order_by` / `limit` / `offset`） |
 | `InsertQuery` | INSERT 查询构建器（支持 `UpsertStrategy`：`DoNothing` / `DoUpdate`） |
 | `UpdateQuery` | UPDATE 查询构建器 |

@@ -99,8 +99,8 @@ let users: Vec<User> = User::query(&pool)
 - **报表查询**：不需要 Model 绑定的聚合/统计查询
 
 ```rust
-// Query 示例
-let sql = Query::select()
+// 独立构建器示例（11.0.0 起门面 Query 已移除，直接用 SelectQuery::new()）
+let sql = SelectQuery::new()
     .columns(["id", "name", "total"])
     .from("orders")
     .join("users", "orders.user_id = users.id")
@@ -112,17 +112,17 @@ let sql = Query::select()
 
 ## 5. 迁移建议
 
-### 5.1 从 `QueryBuilder<M>` 迁移到 `Query`
+### 5.1 从 `QueryBuilder<M>` 迁移到独立构建器
 
 1. 识别不支持的高级查询（UNION/CTE/窗口函数）
-2. 仅对这部分查询使用 `Query`
+2. 仅对这部分查询使用独立构建器（`SelectQuery::new()` 等）
 3. 保持其余查询使用 `QueryBuilder<M>`（享受类型安全）
 4. **不建议全量迁移**——会丢失编译期校验和自动化能力
 
-### 5.2 从 `Query` 迁移到 `QueryBuilder<M>`
+### 5.2 从 `Query`（11.0.0 已移除）迁移到 `QueryBuilder<M>`
 
 1. 为查询涉及的表实现 `Model` trait
-2. 将 `Query` 调用替换为 `QueryBuilder<M>` 链式调用
+2. 将 `Query` 调用替换为 `QueryBuilder<M>` 链式调用（或 `SelectQuery::new()` 等直接构造器）
 3. 利用 `QueryBuilder<M>` 的自动软删除/多租户能力简化代码
 4. **推荐对标准 CRUD 迁移**——获得类型安全和自动化
 
@@ -134,8 +134,8 @@ let sql = Query::select()
 // 标准 CRUD 用 QueryBuilder<M>
 let user = User::query(&pool).where_eq("id", 1).find_one().await?;
 
-// 复杂报表用 Query
-let report_sql = Query::select()
+// 复杂报表用独立构建器
+let report_sql = SelectQuery::new()
     .column("DATE(created_at)")
     .column("COUNT(*)")
     .from("orders")
@@ -146,25 +146,25 @@ let rows = pool.query(&report_sql).await?;
 
 ## 6. 详细迁移指南（v10.9.0 深化）
 
-### 6.1 deprecated API 清单与迁移路径
+### 6.1 已移除 API 清单与迁移路径（11.0.0 B7-1 归档）
 
-| deprecated API | file:line | 迁移目标 | 迁移类型 |
+| 已移除 API | 原位置 | 替代 | 迁移类型 |
 |----------------|-----------|---------|---------|
-| `Query` struct | `sz-orm-query-builder/src/lib.rs:221` | `sz_orm_core::QueryBuilder<M>` | 标准 CRUD |
-| `Query::select()` | `sz-orm-query-builder/src/lib.rs:230` | `QueryBuilder<M>::select()` | 标准 CRUD |
-| `Query::insert()` | `sz-orm-query-builder/src/lib.rs:239` | `QueryBuilder<M>::insert()` | 标准 CRUD |
-| `Query::update()` | `sz-orm-query-builder/src/lib.rs:248` | `QueryBuilder<M>::update()` | 标准 CRUD |
-| `Query::delete()` | `sz-orm-query-builder/src/lib.rs:257` | `QueryBuilder<M>::delete()` | 标准 CRUD |
+| `Query` struct | 原 `sz-orm-query-builder/src/lib.rs:221` | `sz_orm_core::QueryBuilder<M>` | 标准 CRUD |
+| `Query::select()` | 原 `sz-orm-query-builder/src/lib.rs:230` | `SelectQuery::new()` 或 `QueryBuilder<M>::select()` | 标准 CRUD |
+| `Query::insert()` | 原 `sz-orm-query-builder/src/lib.rs:239` | `InsertQuery::new()` 或 `QueryBuilder<M>::insert()` | 标准 CRUD |
+| `Query::update()` | 原 `sz-orm-query-builder/src/lib.rs:248` | `UpdateQuery::new()` 或 `QueryBuilder<M>::update()` | 标准 CRUD |
+| `Query::delete()` | 原 `sz-orm-query-builder/src/lib.rs:257` | `DeleteQuery::new()` 或 `QueryBuilder<M>::delete()` | 标准 CRUD |
 
-**处置结论**：5 处 deprecated API 全部保留（向后兼容），不移除。标准 CRUD 推荐迁移到 `QueryBuilder<M>`，复杂 SQL（UNION/CTE/窗口函数）继续使用 `Query`。
+**处置结论（11.0.0 更新）**：5 处 deprecated API 已于 11.0.0 全部移除（B7-1 归档）。仍在使用门面的下游请按下表迁移：标准 CRUD 迁移到 `QueryBuilder<M>`，复杂 SQL（UNION/CTE/窗口函数）改用 `SelectQuery::new()` 等直接构造器。
 
 ### 6.2 SELECT 迁移示例
 
-**迁移前（deprecated）**：
+**迁移前（11.0.0 已移除）**：
 ```rust
-use sz_orm_query_builder::Query;
+use sz_orm_query_builder::SelectQuery;
 
-let sql = Query::select()
+let sql = SelectQuery::new()
     .columns(["id", "name", "status"])
     .from("users")
     .where_clause("status", "=", "active")
@@ -188,7 +188,7 @@ let users: Vec<User> = User::query(&pool)
 ```
 
 **行为差异**：
-| 维度 | `Query::select()` | `QueryBuilder<M>::select()` |
+| 维度 | `SelectQuery::new()` | `QueryBuilder<M>::select()` |
 |------|-------------------|---------------------------|
 | 返回类型 | `String`（SQL 字符串） | `Vec<M>`（反序列化模型） |
 | 参数化 | 手动 `bind()` | 自动参数化 |
@@ -199,11 +199,11 @@ let users: Vec<User> = User::query(&pool)
 
 ### 6.3 INSERT 迁移示例
 
-**迁移前（deprecated）**：
+**迁移前（11.0.0 已移除）**：
 ```rust
-use sz_orm_query_builder::Query;
+use sz_orm_query_builder::InsertQuery;
 
-let sql = Query::insert()
+let sql = InsertQuery::new()
     .into("users")
     .values(vec![("name", "Alice"), ("status", "active")])
     .to_sql(MySql)?;
@@ -219,11 +219,11 @@ let id: i64 = User::query(&pool).insert(&user).await?;
 
 ### 6.4 UPDATE 迁移示例
 
-**迁移前（deprecated）**：
+**迁移前（11.0.0 已移除）**：
 ```rust
-use sz_orm_query_builder::Query;
+use sz_orm_query_builder::UpdateQuery;
 
-let sql = Query::update()
+let sql = UpdateQuery::new()
     .table("users")
     .set(vec![("status", "inactive")])
     .where_clause("id", "=", 42)
@@ -242,11 +242,11 @@ let affected = User::query(&pool)
 
 ### 6.5 DELETE 迁移示例
 
-**迁移前（deprecated）**：
+**迁移前（11.0.0 已移除）**：
 ```rust
-use sz_orm_query_builder::Query;
+use sz_orm_query_builder::DeleteQuery;
 
-let sql = Query::delete()
+let sql = DeleteQuery::new()
     .from("users")
     .where_clause("id", "=", 42)
     .to_sql(MySql)?;
@@ -262,12 +262,12 @@ let deleted = User::query(&pool).where_eq("id", 42).delete().await?;
 
 ### 6.6 迁移步骤清单
 
-1. **识别**：运行 `qb_migration_lint` 检测代码中 `sz_orm_query_builder::Query` 使用
-2. **分类**：标准 CRUD → 迁移到 `QueryBuilder<M>`；复杂 SQL（UNION/CTE/窗口）→ 保留 `Query`
+1. **识别**：运行 `qb_migration_lint` 检测代码中 `sz_orm_query_builder::Query` 使用（11.0.0 起该门面已移除，lint 面向存量下游代码）
+2. **分类**：标准 CRUD → 迁移到 `QueryBuilder<M>`；复杂 SQL（UNION/CTE/窗口）→ 改用 `SelectQuery::new()` 等直接构造器
 3. **实现 Model trait**：为查询涉及的表实现 `sz_orm_core::Model` trait
 4. **替换 API**：按 6.2~6.5 示例替换调用
 5. **验证**：运行 `cargo test` 确认行为不变
-6. **复杂场景人工审查**：UNION/CTE/窗口函数等 `QueryBuilder<M>` 不支持的查询保留 `Query`
+6. **复杂场景人工审查**：UNION/CTE/窗口函数等 `QueryBuilder<M>` 不支持的查询改用直接构造器
 
 ### 6.7 feature gate 差异
 
@@ -283,9 +283,9 @@ let deleted = User::query(&pool).where_eq("id", 42).delete().await?;
 | 维度 | 推荐 |
 |------|------|
 | 标准 CRUD | `QueryBuilder<M>` |
-| 复杂查询（UNION/CTE/窗口） | `Query` |
-| 跨 ORM 使用 | `Query` |
+| 复杂查询（UNION/CTE/窗口） | `SelectQuery::new()` 等直接构造器 |
+| 跨 ORM 使用 | `SelectQuery::new()` 等直接构造器 |
 | 团队协作 | `QueryBuilder<M>` |
-| 动态 SQL | `Query` |
-| 报表统计 | `Query` |
+| 动态 SQL | `SelectQuery::new()` 等直接构造器 |
+| 报表统计 | `SelectQuery::new()` 等直接构造器 |
 | 最佳实践 | **混合使用** |

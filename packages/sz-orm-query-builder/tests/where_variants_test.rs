@@ -1,15 +1,15 @@
 //! v9.2.0 M18: query-builder 未覆盖 where_* 变体方法覆盖
-
-#![allow(deprecated)]
+//!
+//! 11.0.0（B7-1b）：原经 `Query::select()` 门面构造，现直接使用 `SelectQuery::new()` 等底层构造器。
 
 use sz_orm_core::{DbType, Value};
-use sz_orm_query_builder::Query;
+use sz_orm_query_builder::{DeleteQuery, InsertQuery, SelectQuery, UpdateQuery};
 
 // ---- SelectQuery where_ne/gt/ge/lt/le/like/not_in ----
 
 #[test]
 fn test_select_where_ne() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_ne("age", Value::I32(18))
@@ -20,7 +20,7 @@ fn test_select_where_ne() {
 
 #[test]
 fn test_select_where_gt() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_gt("age", Value::I32(18))
@@ -31,7 +31,7 @@ fn test_select_where_gt() {
 
 #[test]
 fn test_select_where_ge() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_ge("age", Value::I32(18))
@@ -42,7 +42,7 @@ fn test_select_where_ge() {
 
 #[test]
 fn test_select_where_lt() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_lt("age", Value::I32(65))
@@ -53,7 +53,7 @@ fn test_select_where_lt() {
 
 #[test]
 fn test_select_where_le() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_le("age", Value::I32(30))
@@ -64,7 +64,7 @@ fn test_select_where_le() {
 
 #[test]
 fn test_select_where_like() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_like("name", Value::String("%abc%".to_string()))
@@ -75,7 +75,7 @@ fn test_select_where_like() {
 
 #[test]
 fn test_select_where_not_in() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_not_in(
@@ -92,7 +92,7 @@ fn test_select_where_not_in() {
 
 #[test]
 fn test_select_where_not_in_empty() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_not_in("status", vec![])
@@ -105,7 +105,7 @@ fn test_select_where_not_in_empty() {
 
 #[test]
 fn test_select_or_where_ne() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_eq("a", Value::I32(1))
@@ -118,7 +118,7 @@ fn test_select_or_where_ne() {
 
 #[test]
 fn test_select_or_where_gt() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_eq("a", Value::I32(1))
@@ -130,7 +130,7 @@ fn test_select_or_where_gt() {
 
 #[test]
 fn test_select_or_where_ge() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_eq("a", Value::I32(1))
@@ -142,7 +142,7 @@ fn test_select_or_where_ge() {
 
 #[test]
 fn test_select_or_where_lt() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_eq("a", Value::I32(1))
@@ -154,7 +154,7 @@ fn test_select_or_where_lt() {
 
 #[test]
 fn test_select_or_where_le() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_eq("a", Value::I32(1))
@@ -166,7 +166,7 @@ fn test_select_or_where_le() {
 
 #[test]
 fn test_select_or_where_like() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_eq("a", Value::I32(1))
@@ -179,7 +179,7 @@ fn test_select_or_where_like() {
 
 #[test]
 fn test_select_or_where_in() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_eq("a", Value::I32(1))
@@ -192,7 +192,7 @@ fn test_select_or_where_in() {
 
 #[test]
 fn test_select_or_where_between() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_eq("a", Value::I32(1))
@@ -205,7 +205,7 @@ fn test_select_or_where_between() {
 
 #[test]
 fn test_select_or_where_null() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_eq("a", Value::I32(1))
@@ -218,7 +218,7 @@ fn test_select_or_where_null() {
 
 #[test]
 fn test_select_or_where_not_null() {
-    let b = Query::select()
+    let b = SelectQuery::new()
         .column("id")
         .from("t")
         .where_eq("a", Value::I32(1))
@@ -233,7 +233,7 @@ fn test_select_or_where_not_null() {
 
 #[test]
 fn test_insert_on_conflict_do_nothing() {
-    let sql = Query::insert()
+    let sql = InsertQuery::new()
         .into_table("users")
         .value("id", "1")
         .value("name", "'Alice'")
@@ -245,7 +245,7 @@ fn test_insert_on_conflict_do_nothing() {
 
 #[test]
 fn test_insert_on_duplicate_key_update() {
-    let sql = Query::insert()
+    let sql = InsertQuery::new()
         .into_table("users")
         .value("id", "1")
         .value("name", "'Alice'")
@@ -257,7 +257,7 @@ fn test_insert_on_duplicate_key_update() {
 
 #[test]
 fn test_insert_replace() {
-    let sql = Query::insert()
+    let sql = InsertQuery::new()
         .into_table("users")
         .value("id", "1")
         .value("name", "'Alice'")
@@ -270,7 +270,7 @@ fn test_insert_replace() {
 
 #[test]
 fn test_update_where_ne() {
-    let b = Query::update()
+    let b = UpdateQuery::new()
         .table("users")
         .set("name", "'x'")
         .where_ne("id", Value::I64(1))
@@ -281,7 +281,7 @@ fn test_update_where_ne() {
 
 #[test]
 fn test_update_where_gt() {
-    let b = Query::update()
+    let b = UpdateQuery::new()
         .table("users")
         .set("name", "'x'")
         .where_gt("age", Value::I32(18))
@@ -291,7 +291,7 @@ fn test_update_where_gt() {
 
 #[test]
 fn test_update_where_ge() {
-    let b = Query::update()
+    let b = UpdateQuery::new()
         .table("users")
         .set("name", "'x'")
         .where_ge("age", Value::I32(18))
@@ -301,7 +301,7 @@ fn test_update_where_ge() {
 
 #[test]
 fn test_update_where_lt() {
-    let b = Query::update()
+    let b = UpdateQuery::new()
         .table("users")
         .set("name", "'x'")
         .where_lt("age", Value::I32(65))
@@ -311,7 +311,7 @@ fn test_update_where_lt() {
 
 #[test]
 fn test_update_where_le() {
-    let b = Query::update()
+    let b = UpdateQuery::new()
         .table("users")
         .set("name", "'x'")
         .where_le("age", Value::I32(30))
@@ -321,7 +321,7 @@ fn test_update_where_le() {
 
 #[test]
 fn test_update_where_like() {
-    let b = Query::update()
+    let b = UpdateQuery::new()
         .table("users")
         .set("name", "'x'")
         .where_like("name", Value::String("%test%".to_string()))
@@ -333,7 +333,7 @@ fn test_update_where_like() {
 
 #[test]
 fn test_delete_where_ne() {
-    let b = Query::delete()
+    let b = DeleteQuery::new()
         .from_table("users")
         .where_ne("id", Value::I64(1))
         .build_with_params(DbType::MySQL);
@@ -343,7 +343,7 @@ fn test_delete_where_ne() {
 
 #[test]
 fn test_delete_where_gt() {
-    let b = Query::delete()
+    let b = DeleteQuery::new()
         .from_table("users")
         .where_gt("age", Value::I32(100))
         .build_with_params(DbType::MySQL);
@@ -352,7 +352,7 @@ fn test_delete_where_gt() {
 
 #[test]
 fn test_delete_where_ge() {
-    let b = Query::delete()
+    let b = DeleteQuery::new()
         .from_table("users")
         .where_ge("age", Value::I32(100))
         .build_with_params(DbType::MySQL);
@@ -361,7 +361,7 @@ fn test_delete_where_ge() {
 
 #[test]
 fn test_delete_where_lt() {
-    let b = Query::delete()
+    let b = DeleteQuery::new()
         .from_table("users")
         .where_lt("age", Value::I32(0))
         .build_with_params(DbType::MySQL);
@@ -370,7 +370,7 @@ fn test_delete_where_lt() {
 
 #[test]
 fn test_delete_where_le() {
-    let b = Query::delete()
+    let b = DeleteQuery::new()
         .from_table("users")
         .where_le("age", Value::I32(0))
         .build_with_params(DbType::MySQL);
@@ -379,7 +379,7 @@ fn test_delete_where_le() {
 
 #[test]
 fn test_delete_where_like() {
-    let b = Query::delete()
+    let b = DeleteQuery::new()
         .from_table("users")
         .where_like("name", Value::String("%tmp%".to_string()))
         .build_with_params(DbType::MySQL);
