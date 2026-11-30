@@ -220,7 +220,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn test_normalize_sql() {
         let a = Nl2SqlEvaluator::normalize_sql("SELECT  *   FROM  users");
@@ -325,4 +324,3 @@ mod tests {
         assert_eq!(result.execution_accuracy, 0.0);
     }
 }
-
