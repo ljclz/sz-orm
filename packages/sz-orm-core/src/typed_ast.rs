@@ -2858,6 +2858,16 @@ mod tests {
         assert_eq!(params, vec!["42"]);
     }
 
+    /// T3.1a-2 Literal<i16> 序列化（i16 缺失 exact 断言——变异 334:9 replace to_sql 空串存活）
+    #[test]
+    fn test_t3_literal_i16_to_sql() {
+        let dialect = MySqlDialect;
+        let lit = Literal::new(-300i16);
+        let (sql, params) = lit.to_sql(&dialect);
+        assert_eq!(sql, "?");
+        assert_eq!(params, vec!["-300"]);
+    }
+
     /// T3.1b Literal<f64> 序列化
     #[test]
     fn test_t3_literal_f64_to_sql() {
