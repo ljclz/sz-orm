@@ -436,72 +436,36 @@ impl PyPool {
         create_transaction(pool)
     }
 
-    /// 开启事务（返回事务标识符，0 表示失败）
+    /// 开启事务
+    ///
+    /// P0-F07（2026-11-30 生产就绪整改，破坏性变更）：legacy bool API 每次
+    /// 重新 acquire 连接，无法保证 BEGIN/COMMIT 落在同一物理连接，破坏事务
+    /// 原子性——统一失败关闭并指向真实事务 API。
     fn begin_transaction(&self) -> PyResult<bool> {
-        let pool = self
-            .inner
-            .as_ref()
-            .ok_or_else(|| PyRuntimeError::new_err("pool not connected"))?;
-        let pool = pool.clone();
-        runtime()
-            .block_on(async move {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("acquire: {e}")))?;
-                conn.execute("BEGIN")
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("begin: {e}")))
-            })
-            .map(|_| true)
-            .map_err(|e: PyErr| e)
+        Err(PyRuntimeError::new_err(
+            "legacy begin_transaction() cannot guarantee a fixed connection; use Pool.create_transaction() instead",
+        ))
     }
 
-    /// 提交事务
+    /// 提交事务（已废弃，失败关闭）
     fn commit_transaction(&self) -> PyResult<bool> {
-        let pool = self
-            .inner
-            .as_ref()
-            .ok_or_else(|| PyRuntimeError::new_err("pool not connected"))?;
-        let pool = pool.clone();
-        runtime()
-            .block_on(async move {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("acquire: {e}")))?;
-                conn.execute("COMMIT")
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("commit: {e}")))
-            })
-            .map(|_| true)
-            .map_err(|e: PyErr| e)
+        Err(PyRuntimeError::new_err(
+            "legacy commit_transaction() cannot guarantee a fixed connection; use Pool.create_transaction() + Transaction.commit() instead",
+        ))
     }
 
-    /// 回滚事务
+    /// 回滚事务（已废弃，失败关闭）
     fn rollback_transaction(&self) -> PyResult<bool> {
-        let pool = self
-            .inner
-            .as_ref()
-            .ok_or_else(|| PyRuntimeError::new_err("pool not connected"))?;
-        let pool = pool.clone();
-        runtime()
-            .block_on(async move {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("acquire: {e}")))?;
-                conn.execute("ROLLBACK")
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("rollback: {e}")))
-            })
-            .map(|_| true)
-            .map_err(|e: PyErr| e)
+        Err(PyRuntimeError::new_err(
+            "legacy rollback_transaction() cannot guarantee a fixed connection; use Pool.create_transaction() + Transaction.rollback() instead",
+        ))
     }
 
-    /// 在事务内执行 SQL
-    fn execute_transaction(&self, sql: &str) -> PyResult<u64> {
-        self.execute(sql)
+    /// 在事务内执行 SQL（已废弃，失败关闭）
+    fn execute_transaction(&self, _sql: &str) -> PyResult<u64> {
+        Err(PyRuntimeError::new_err(
+            "legacy execute_transaction() cannot guarantee a fixed connection; use Pool.create_transaction() + Transaction.execute() instead",
+        ))
     }
 
     /// 插入记录（table, json_data）→ 影响行数
