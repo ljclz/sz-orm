@@ -2321,7 +2321,15 @@ impl<M: Model> QueryBuilder<M> {
                         match enhancer.enhance_query(table, &tid.to_string()) {
                             Ok(Some(c)) => Some((c.sql_fragment, c.params)),
                             Ok(None) => None,
-                            Err(_) => None,
+                            // P0-F08（2026-11-30 生产就绪整改）：RLS 增强器错误
+                            // （策略冲突/配额拒绝）失败关闭——注入拒绝全部行的谓词，
+                            // 保留一条错误日志记录原始策略冲突，不再静默省略 RLS。
+                            Err(e) => {
+                                tracing::error!(
+                                    "RLS enhancer failed for table {table:?} (tenant {tid}), failing closed: {e}"
+                                );
+                                Some(("1 = 0".to_string(), Vec::new()))
+                            }
                         }
                     } else {
                         None
@@ -3875,6 +3883,32 @@ mod tests {
             Some(&Value::String("active".into())),
             "CTE param must survive RLS slow path; sql = {sql}"
         );
+    }
+
+    // P0-F08（2026-11-30 生产就绪整改）：RLS 增强器错误必须失败关闭。
+    // 策略属于租户 2、请求属于租户 1 → enhance_query 返回 RlsPolicyConflict；
+    // 修复前 `Err(_) => None` 静默省略 RLS 条件（fail-open），修复后必须产生
+    // `1 = 0` 拒绝全部行的谓词。
+    #[cfg(feature = "tenant-quota-rls-enhanced")]
+    #[test]
+    fn rls_policy_conflict_fails_closed() {
+        use std::sync::Arc;
+
+        let enhancer = Arc::new(crate::tenant_quota_rls::RlsPolicyEnhancer::new());
+        enhancer
+            .with_policy(crate::tenant_quota_rls::EnhancedRlsPolicy::new(
+                "users",
+                crate::tenant_security::Principal::new(2, vec![]),
+            ))
+            .expect("policy registration");
+
+        let qb = QueryBuilder::<TestModel>::new(get_dialect(DbType::Sqlite).unwrap())
+            .table("users")
+            .with_tenant_id(1)
+            .with_rls_policy_enhancer(enhancer);
+
+        let (sql, _) = qb.build_select_with_params();
+        assert!(sql.contains("1 = 0"), "SQL must fail closed: {sql}");
     }
 
     #[test]

@@ -740,6 +740,11 @@ impl KeyVault {
     }
 
     /// 获取密钥（按 ID），同时递增使用计数
+    ///
+    /// P0-F08 家族（2026-11-30 生产就绪整改）：失败关闭——
+    /// `Revoked`（任何操作禁止）与 `Expired`（禁止新操作，需轮换）密钥
+    /// 一律拒绝检索（返回 `None`），不再把密钥材料带出去交由调用方自检状态；
+    /// 拒绝路径不递增使用计数、不记 Retrieval 审计。
     pub fn get_key(&self, key_id: &str) -> Option<KeyEntry> {
         let entry = self
             .store
@@ -747,6 +752,12 @@ impl KeyVault {
             .expect("store lock")
             .get(key_id)
             .cloned()?;
+        if matches!(
+            entry.metadata.status,
+            KeyStatus::Revoked | KeyStatus::Expired
+        ) {
+            return None;
+        }
         *self
             .usage_counters
             .write()
@@ -1693,8 +1704,28 @@ mod tests {
             .generate_key("test", KeyAlgorithm::Aes256Gcm, KeyPurpose::Encryption)
             .unwrap();
         vault.revoke_key(&key_id).unwrap();
-        let entry = vault.get_key(&key_id).unwrap();
-        assert_eq!(entry.metadata.status, KeyStatus::Revoked);
+        // P0-F08 家族（2026-11-30 生产就绪整改）：revoked 密钥不可用于任何操作，
+        // get_key 必须拒绝（返回 None），而不是把密钥材料带出去由调用方自检。
+        // 旧断言（返回 entry 且 status==Revoked）固化了 fail-open 语义，已废弃。
+        assert!(
+            vault.get_key(&key_id).is_none(),
+            "revoked key must not be retrievable"
+        );
+    }
+
+    #[test]
+    fn revoked_key_cannot_be_retrieved() {
+        // 测试位于 key_management.rs 内部，类型经 use super::* 已在作用域。
+        let vault = KeyVault::new(RotationPolicy::Never);
+        let id = vault
+            .generate_key("api-key", KeyAlgorithm::HmacSha256, KeyPurpose::Signing)
+            .unwrap();
+        assert!(
+            vault.get_key(&id).is_some(),
+            "active key must be retrievable"
+        );
+        vault.revoke_key(&id).unwrap();
+        assert!(vault.get_key(&id).is_none(), "revoked key must be rejected");
     }
 
     #[test]
