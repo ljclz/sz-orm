@@ -1026,6 +1026,7 @@ impl MySqlPoolHandle {
     /// 中不暴露，本层无法消费（登记为已知边界，见 unified_pool.rs `validate_tls`）。
     pub async fn connect_with_tls(
         url: &str,
+        max_connections: u32,
         tls: &sz_orm_core::TlsConfig,
     ) -> Result<Self, DbError> {
         let mut opts = sqlx::mysql::MySqlConnectOptions::from_str(url)
@@ -1043,7 +1044,7 @@ impl MySqlPoolHandle {
             opts = opts.ssl_client_cert(cert).ssl_client_key(key);
         }
         let pool = sqlx::pool::PoolOptions::<sqlx::MySql>::new()
-            .max_connections(10)
+            .max_connections(max_connections)
             .acquire_timeout(std::time::Duration::from_secs(30))
             .idle_timeout(Some(std::time::Duration::from_secs(600)))
             .max_lifetime(Some(std::time::Duration::from_secs(1800)))
@@ -2256,6 +2257,7 @@ impl PgPoolHandle {
     /// 中不暴露，本层无法消费（登记为已知边界，见 unified_pool.rs `validate_tls`）。
     pub async fn connect_with_tls(
         url: &str,
+        max_connections: u32,
         tls: &sz_orm_core::TlsConfig,
     ) -> Result<Self, DbError> {
         let mut opts = sqlx::postgres::PgConnectOptions::from_str(url)
@@ -2273,7 +2275,7 @@ impl PgPoolHandle {
             opts = opts.ssl_client_cert(cert).ssl_client_key(key);
         }
         let pool = sqlx::pool::PoolOptions::<sqlx::Postgres>::new()
-            .max_connections(10)
+            .max_connections(max_connections)
             .acquire_timeout(std::time::Duration::from_secs(30))
             .idle_timeout(Some(std::time::Duration::from_secs(600)))
             .max_lifetime(Some(std::time::Duration::from_secs(1800)))

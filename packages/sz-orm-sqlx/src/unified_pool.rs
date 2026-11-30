@@ -92,21 +92,26 @@ impl UnifiedPool {
         }
         let factory: Arc<dyn ConnectionFactory> = match backend {
             AnyBackend::MySql => {
+                // Task 10（2026-11-30 生产就绪整改）：内层池容量对齐外层 max_size，
+                // 消除「外层按 max_size 记账、内层固定 10」的确定性 acquire 超时。
                 let handle = Arc::new(match tls {
-                    Some(tls) => MySqlPoolHandle::connect_with_tls(dsn, tls).await?,
-                    None => MySqlPoolHandle::connect(dsn).await?,
+                    Some(tls) => {
+                        MySqlPoolHandle::connect_with_tls(dsn, config.max_size, tls).await?
+                    }
+                    None => MySqlPoolHandle::connect_with_max(dsn, config.max_size).await?,
                 });
                 Arc::new(SqlxMySqlConnectionFactory::new(handle))
             }
             AnyBackend::Postgres => {
                 let handle = Arc::new(match tls {
-                    Some(tls) => PgPoolHandle::connect_with_tls(dsn, tls).await?,
-                    None => PgPoolHandle::connect(dsn).await?,
+                    Some(tls) => PgPoolHandle::connect_with_tls(dsn, config.max_size, tls).await?,
+                    None => PgPoolHandle::connect_with_max(dsn, config.max_size).await?,
                 });
                 Arc::new(SqlxPgConnectionFactory::new(handle))
             }
             AnyBackend::Sqlite => {
-                let handle = Arc::new(SqlitePoolHandle::connect(dsn).await?);
+                let handle =
+                    Arc::new(SqlitePoolHandle::connect_with_max(dsn, config.max_size).await?);
                 Arc::new(SqlxSqliteConnectionFactory::new(handle))
             }
             AnyBackend::Oracle => {
