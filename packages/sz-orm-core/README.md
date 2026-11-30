@@ -18,7 +18,8 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-sz-orm-core = "1.0"
+# 10.13 为 crates.io 当前已发布 minor（workspace 11.0.0 尚未发布；发布后可升）
+sz-orm-core = "10.13"
 ```
 
 ## License

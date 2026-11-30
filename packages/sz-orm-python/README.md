@@ -2,11 +2,17 @@
 
 Python bindings for sz-orm-core: async ORM with Model, QueryBuilder, Pool, Transaction.
 
-## 安装
+## 安装（从源码构建）
+
+**PyPI 上没有 `sz-orm` 包**（截至 2026-12-01 从未发布；独立 0.1.0 版本线仅 crates 侧）。
+请从仓库源码构建扩展模块（需要 Rust 工具链 + maturin）：
 
 ```bash
-pip install sz-orm
+git clone <this-repo> && cd packages/sz-orm-python
+maturin develop --release   # 或 maturin build 生成 wheel 后 pip install <wheel>
 ```
+
+> 构建细节与模块名（`sz_orm`）见 `pyproject.toml` 与 `Cargo.toml`。
 
 ## 基本用法
 

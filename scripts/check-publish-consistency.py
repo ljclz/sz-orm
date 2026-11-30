@@ -66,25 +66,49 @@ def fetch_crates_io_max_version(crate_name: str):
 
 
 def _ver_key(v: str):
-    """把版本号解析为 (major, minor) 整数元组，避免 '10.7' > '10.13.0' 式字符串误判。"""
+    """把版本号解析为完整 semver 整数元组 (major, minor, patch)。
+
+    Task 18（F-20）增强：此前仅取 major.minor，无法发现 10.13 与 10.13.5、
+    11.0.0 之间的完整版本漂移（'10.13' 与 '10.13.5' 的 (10,13) 键相等，
+    补丁级漂移被吞）；非数字段按 0 处理，长度不足补 0 对齐三元组。"""
     parts = v.strip().split(".")
-    try:
-        return tuple(int(p) for p in parts[:2])
-    except ValueError:
-        return (0, 0)
+    nums = []
+    for p in parts[:3]:
+        try:
+            nums.append(int(p))
+        except ValueError:
+            nums.append(0)
+    while len(nums) < 3:
+        nums.append(0)
+    return tuple(nums)
 
 
 def check_crates_io_claims(ws_version: str) -> int:
-    """校验 README/README.zh 中声明的 crates.io 版本是否已发布。"""
+    """校验 README/README.zh/STABILITY/包级 README 中声明的 crates.io 版本是否已发布。
+
+    Task 18（F-20）增强：扫描范围从根双 README 扩展到 STABILITY.md 与
+    packages/*/README.md（历史漂移点：STABILITY 版本线、core README 安装示例）。
+    """
     print("\n  --- crates.io 远程校验（--check-crates-io）---")
-    readmes = [os.path.join(ROOT, "README.md"), os.path.join(ROOT, "README.zh.md")]
-    # 收集 README 中出现的 sz-orm-core / sz-orm-sqlx 版本声明（含注释中的备选行）
+    readmes = [
+        os.path.join(ROOT, "README.md"),
+        os.path.join(ROOT, "README.zh.md"),
+        os.path.join(ROOT, "STABILITY.md"),
+    ]
+    pkg_dir = os.path.join(ROOT, "packages")
+    if os.path.isdir(pkg_dir):
+        for d in sorted(os.listdir(pkg_dir)):
+            for name in ("README.md", "README.zh.md"):
+                p = os.path.join(pkg_dir, d, name)
+                if os.path.isfile(p):
+                    readmes.append(p)
+    # 收集 sz-orm-core / sz-orm-sqlx 版本声明（含注释中的备选行）
     claims = {}  # crate -> set(version)
     for rm in readmes:
         if not os.path.isfile(rm):
             continue
         txt = open(rm, encoding="utf-8", errors="replace").read()
-        for m in re.finditer(r"sz-orm-(core|sqlx)\s*=\s*\"(\d+\.\d+)", txt):
+        for m in re.finditer(r"sz-orm-(core|sqlx)\s*=\s*\"(\d+\.\d+(?:\.\d+)?)\"", txt):
             claims.setdefault("sz-orm-" + m.group(1), set()).add(m.group(2))
 
     if not claims:

@@ -324,11 +324,11 @@ See [CHANGELOG.md](CHANGELOG.md) and [Upgrade Guide](docs/v3.3.0-upgrade-guide.m
 - **`DbType::DuckDB`**: new enum variant, `as_str()` / `from_str()` / `default_port()` all supported
 - 10 unit tests covering table creation, table alteration, type mapping
 
-### Redis Distributed Cache Backend Enabled by Default
+### Redis Distributed Cache Backend (opt-in feature)
 
 - **`RedisBackend`** (Fix #39): based on redis 0.27 + `tokio-comp` + `connection-manager` (auto-reconnect connection pool)
 - Supports `GET` / `SET EX` / `DEL` / `SCAN` + pipeline batch delete (avoids `KEYS` blocking main thread)
-- **Enabled by default**: `redis` feature added to `default`, `RedisBackend::new("redis://127.0.0.1:6379/0")` works out of the box
+- **Opt-in, not enabled by default** (erratum 2026-12-01, Task 18/F-20): the `redis` feature is NOT in `sz-orm-core` default features — enable it explicitly with `features = ["redis"]` and wire the backend into `L2Cache` yourself; see `sz-orm-core/Cargo.toml` for the authoritative feature list
 - Added 1 unit test (invalid URL error path) + 4 real integration tests (`--ignored`, requires local Redis service)
 
 ### crates.io Publication
@@ -637,7 +637,7 @@ let sql = sql_string!("SELECT * FROM users WHERE id = ?"; params: 1); // OK — 
 | GBase 8s | `GBaseDialect` (delegates to `SqlServerDialect`; TDS-gateway boundary documented) | — (dbaccess CLI channel) | ✅ Matrix GB1~GB3 | 9088 |
 | PolarDB | `PolarDbDialect` (delegates to PG dialect family; PolarDB for PostgreSQL only — PolarDB-X uses the MySQL family) | — | ✅ Matrix PLX1~PLX6 (PolarDB-X all-in-one image) | — |
 | DuckDB | `DuckDBDialect` (independent impl, supports INSERT OR IGNORE) | — | ⚠️ SQL generation + SQLite differential only | — |
-| Redis | NoSQL (no SQL dialect, L2Cache distributed cache backend enabled by default) | — | — | 6379 |
+| Redis | NoSQL (no SQL dialect; L2Cache distributed cache backend available via the opt-in `redis` feature) | — | — | 6379 |
 | MongoDB | NoSQL | — | — | 27017 |
 | VectorDB | Vector database | sz-orm-vector | — | 19530 |
 | PureJsDb | JS engine DB | — | — | — |
