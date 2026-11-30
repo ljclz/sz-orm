@@ -18,7 +18,7 @@
 | 批次 | 模块 | 行数 | 优先理由 | 状态 |
 |------|------|------|----------|------|
 | B2 | l2_cache.rs | 4058 | 缓存核心，击穿/穿透/失效路径多 | **完成（2026-11-27 收官）：225 变异体，147C/22M/55U/1T，viable 杀率 147/170 = 86.5%**（≥70% 达标）；missed 形态分析见 §三 B2 执行记录 |
-| B3 | typed_ast.rs | 3709 | SQL 生成正确性核心（Concat 等历史缺陷区） | **重跑中（2026-11-29：僵死双批清理后独占恢复，78/109 已测；MISSED 预分析 13 处全集中 Max/Min/Sum/Avg 聚合 to_sql 臂（:964/:982/:1000/:1018）——聚合 SQL 断言盲区，跑完后按修复批二方法论补测）** |
+| B3 | typed_ast.rs | 3709 | SQL 生成正确性核心（Concat 等历史缺陷区） | **typed-dsl 全量重跑中（2026-11-30：schtasks 双任务托管，436 变异体，`--features typed-dsl`）。根因实锤：此前分片轮未带 `--features typed-dsl`——typed_dsl_ext 系 feature 门控模块，变异编译 cfg 不含 typed-dsl 时代码不激活、cfg(test) 补测同步失效 → extract/聚合臂假 MISSED（45/109 CAUGHT 系 delete-arm 编译差异非真实杀灭）。补测 commit `2d009fa`（aggregate_ext_tests 8 测试 + dialect 四方言 cfg 守卫）+ required-features 修复 `822cc91`（9 个自动发现测试，shard2 baseline 反复失败根因）。手动突变实证 arm1/arm4 可杀。** |
 | B4 | result_map.rs | 2759 | 结果集映射，数据正确性面 | **暂停让位（2026-11-29 凌晨：独占运行曾越过 baseline 达 16/99，随后外部拉起三批并行任务挤占构建锁致其中断；机器同时活跃 target 达 5 个、磁盘 51G 逼近红线——B4 错峰待外部批次完成后重启，启动脚本 D:/tmp/mut-b4-start.cmd 就绪）** |
 | B5 | migration.rs | 2646 | DDL/迁移，schema 破坏风险 | 待跑 |
 | B6 | tenant_quota_rls.rs | 2398 | 租户隔离/配额，安全面 | 待跑 |
@@ -95,7 +95,10 @@
 
 1. cargo-mutants Windows tmp 竞态：必须 `--jobs 2`。
 2. 独立 `CARGO_TARGET_DIR`：并行变异跑共享 target 会 link.exe 1104 互杀。
-3. feature 门控模块须 `-- --features <feat>` 透传，否则全 missed 假象。
+3. **feature 门控模块须顶层级 `--features <feat>` 透传（控制编译 cfg），仅 `-- --features` 不够**——B3 教训（2026-11-30）：typed_dsl_ext 门控代码在 cfg 缺 typed-dsl 时不编译，cfg(test) 补测同步失效，产生成片假 MISSED。
 4. 增量缓存假 MISSED：touch 重编译 + 手动应用突变实证可杀后再计杀率。
 5. 中断后必须 `grep -rln "changed by cargo-mutants"` 检查残留并 `git checkout` 恢复。
 6. 跨包核心逻辑需 `--test-package` 消除变异盲区（如 pool 回归测试在 sz-orm-sqlx）。
+7. **分片跑必须各自 `-o` 输出目录**——共享 mutants.out 会被后启轮 iterate 归档覆盖（B3 shard1 数据丢失教训）。
+8. **长跑实例托管：schtasks 计划任务 > wmic process call create > PowerShell Start-Process**（后者拉起的实例几小时后随机早夭）；判活用 wmic ProcessId 计数，tasklist 管道中文表头乱码致 grep 误判。
+9. **D:\tmp 会被外部磁盘清理整体清空**——变异 worktree/log/cmd 放 /d/tmp 有被删风险，跑前确认关键产物仍在；丢失后 `git worktree prune` + 重建（注意 main 被主仓占用时用 `--detach`）。
