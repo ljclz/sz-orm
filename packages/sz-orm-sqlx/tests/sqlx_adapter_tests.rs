@@ -18,6 +18,72 @@ async fn setup_sqlite_factory() -> Arc<SqlxSqliteConnectionFactory> {
     Arc::new(SqlxSqliteConnectionFactory::new(pool))
 }
 
+// P0-F05（2026-11-30 生产就绪整改）：SQLite 解码错误不得静默转 NULL。
+// INTEGER 列存入不可解析文本时，query/query_values/query_stream 各路径
+// 必须返回 Err（sqlx ColumnDecodeError），而不是 Ok(Value::Null)。
+#[tokio::test]
+async fn sqlite_type_decode_error_is_not_null() {
+    let factory = setup_sqlite_factory().await;
+    let mut conn = factory.create().await.unwrap();
+    conn.execute("CREATE TABLE t_bad_decode (v INTEGER NOT NULL)")
+        .await
+        .unwrap();
+    conn.execute("INSERT INTO t_bad_decode (v) VALUES ('not-an-integer')")
+        .await
+        .unwrap();
+
+    let decoded = conn.query("SELECT v FROM t_bad_decode").await;
+    assert!(
+        decoded.is_err(),
+        "decode error must propagate, not become NULL"
+    );
+}
+
+#[tokio::test]
+async fn sqlite_query_values_decode_error_is_not_null() {
+    let factory = setup_sqlite_factory().await;
+    let mut conn = factory.create().await.unwrap();
+    conn.execute("CREATE TABLE t_bad_decode_v (v INTEGER NOT NULL)")
+        .await
+        .unwrap();
+    conn.execute("INSERT INTO t_bad_decode_v (v) VALUES ('not-an-integer')")
+        .await
+        .unwrap();
+
+    let decoded = conn.query_values("SELECT v FROM t_bad_decode_v").await;
+    assert!(
+        decoded.is_err(),
+        "query_values decode error must propagate, not become NULL"
+    );
+}
+
+#[tokio::test]
+async fn sqlite_decode_error_surfaces_through_pool() {
+    let pool = Pool::new(
+        PoolConfigBuilder::new().build().unwrap(),
+        setup_sqlite_factory().await,
+    )
+    .expect("pool");
+    {
+        let mut conn = pool.acquire().await.expect("acquire");
+        conn.execute("CREATE TABLE t_bad_decode_p (v INTEGER NOT NULL)")
+            .await
+            .unwrap();
+        conn.execute("INSERT INTO t_bad_decode_p (v) VALUES ('nope')")
+            .await
+            .unwrap();
+    }
+
+    let rows = pool
+        .query_with_timeout("SELECT v FROM t_bad_decode_p")
+        .await;
+    assert!(
+        rows.is_err(),
+        "pool query path must surface decode errors, got {:?}",
+        rows
+    );
+}
+
 #[tokio::test]
 async fn test_sqlx_adapter_basic_connect() {
     let pool = SqlitePoolHandle::connect("sqlite::memory:").await;
