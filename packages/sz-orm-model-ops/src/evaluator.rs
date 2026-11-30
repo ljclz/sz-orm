@@ -315,8 +315,11 @@ mod tests {
 }
 
 /// 模拟执行器：替代 v10.x `evaluate()` 内建的模拟执行语义（恒回 `json!({"sql":..., "rows":[]})`）
+/// 仅测试可达（下方 `#[cfg(test)] mod tests` 构造）——cfg(test) 门控避免 dead-code 误报。
+#[cfg(test)]
 struct SimulatedExecutor;
 
+#[cfg(test)]
 #[async_trait::async_trait]
 impl SqlExecutor for SimulatedExecutor {
     async fn execute(&self, sql: &str) -> Result<serde_json::Value, String> {
