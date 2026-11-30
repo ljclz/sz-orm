@@ -445,142 +445,6 @@ impl GlobalBreakerCoordinator {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_circuit_breaker_starts_closed() {
-        let mut cb = DefaultCircuitBreaker::new(3, Duration::from_secs(60));
-        assert_eq!(cb.state(), CircuitState::Closed);
-        assert!(cb.can_execute());
-    }
-
-    #[test]
-    fn test_circuit_breaker_trips_after_threshold() {
-        let mut cb = DefaultCircuitBreaker::new(3, Duration::from_secs(60));
-        cb.record_failure();
-        cb.record_failure();
-        assert_eq!(cb.state(), CircuitState::Closed);
-        cb.record_failure();
-        assert_eq!(cb.state(), CircuitState::Open);
-        assert!(!cb.can_execute());
-    }
-
-    #[test]
-    fn test_circuit_breaker_success_resets() {
-        let mut cb = DefaultCircuitBreaker::new(2, Duration::from_secs(60));
-        cb.record_failure();
-        cb.record_success();
-        assert_eq!(cb.state(), CircuitState::Closed);
-        // 成功后失败计数已清零，需重新积累阈值
-        cb.record_failure();
-        assert_eq!(cb.state(), CircuitState::Closed);
-        cb.record_failure();
-        assert_eq!(cb.state(), CircuitState::Open);
-    }
-
-    #[test]
-    fn test_circuit_breaker_half_open_after_timeout() {
-        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_millis(10));
-        cb.record_failure();
-        assert_eq!(cb.state(), CircuitState::Open);
-        // 超时后 can_execute 自动进入 HalfOpen 并放行
-        std::thread::sleep(Duration::from_millis(20));
-        assert!(cb.can_execute());
-        assert_eq!(cb.state(), CircuitState::HalfOpen);
-    }
-
-    #[test]
-    fn test_circuit_breaker_half_open_success_closes() {
-        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_millis(10));
-        cb.record_failure();
-        std::thread::sleep(Duration::from_millis(20));
-        assert!(cb.can_execute()); // HalfOpen
-        cb.record_success();
-        assert_eq!(cb.state(), CircuitState::Closed);
-    }
-
-    #[test]
-    fn test_circuit_breaker_half_open_failure_reopens() {
-        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_millis(10));
-        cb.record_failure();
-        std::thread::sleep(Duration::from_millis(20));
-        assert!(cb.can_execute()); // HalfOpen
-        cb.record_failure();
-        assert_eq!(cb.state(), CircuitState::Open);
-        assert!(!cb.can_execute());
-    }
-
-    #[test]
-    fn test_circuit_breaker_reset() {
-        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_secs(60));
-        cb.record_failure();
-        assert_eq!(cb.state(), CircuitState::Open);
-        assert!(cb.reset());
-        assert_eq!(cb.state(), CircuitState::Closed);
-        assert!(cb.can_execute());
-        // 已关闭时 reset 返回 false
-        assert!(!cb.reset());
-    }
-}
-
-#[cfg(all(test, feature = "prod-circuit-tuning"))]
-mod prod_tests {
-    use super::*;
-
-    #[test]
-    fn test_circuit_breaker_prod_config_validate_ok() {
-        let config = CircuitBreakerProdConfig::new(10, Duration::from_secs(60));
-        assert!(config.validate().is_ok());
-    }
-
-    #[test]
-    fn test_circuit_breaker_prod_config_threshold_zero_rejected() {
-        let config = CircuitBreakerProdConfig::new(0, Duration::from_secs(60));
-        let err = config.validate().unwrap_err();
-        assert!(err
-            .to_string()
-            .contains("failure_threshold must be positive"));
-    }
-
-    #[test]
-    fn test_circuit_breaker_prod_config_timeout_zero_rejected() {
-        let config = CircuitBreakerProdConfig::new(10, Duration::ZERO);
-        assert!(config.validate().is_err());
-    }
-
-    #[test]
-    fn test_circuit_breaker_stats_after_trips() {
-        let mut cb = DefaultCircuitBreaker::new(3, Duration::from_secs(60));
-        cb.record_failure();
-        cb.record_failure();
-        cb.record_failure();
-        let stats = cb.stats();
-        assert_eq!(stats.state, CircuitState::Open);
-        assert_eq!(stats.consecutive_failures, 3);
-        assert_eq!(stats.total_trips, 1);
-    }
-
-    #[test]
-    fn test_circuit_breaker_stats_no_trips() {
-        let cb = DefaultCircuitBreaker::new(5, Duration::from_secs(60));
-        let stats = cb.stats();
-        assert_eq!(stats.state, CircuitState::Closed);
-        assert_eq!(stats.total_trips, 0);
-    }
-
-    #[test]
-    fn test_circuit_breaker_total_trips_increments() {
-        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_secs(60));
-        cb.record_failure();
-        assert_eq!(cb.stats().total_trips, 1);
-        cb.record_success();
-        cb.record_failure();
-        assert_eq!(cb.stats().total_trips, 2);
-    }
-}
-// ============================================================================
 // v7.3.0 错误率熔断器（基于滑动窗口错误率阈值 + 可配半开探测）
 // ============================================================================
 
@@ -757,3 +621,140 @@ impl CircuitBreaker for ErrorRateCircuitBreaker {
         changed
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_circuit_breaker_starts_closed() {
+        let mut cb = DefaultCircuitBreaker::new(3, Duration::from_secs(60));
+        assert_eq!(cb.state(), CircuitState::Closed);
+        assert!(cb.can_execute());
+    }
+
+    #[test]
+    fn test_circuit_breaker_trips_after_threshold() {
+        let mut cb = DefaultCircuitBreaker::new(3, Duration::from_secs(60));
+        cb.record_failure();
+        cb.record_failure();
+        assert_eq!(cb.state(), CircuitState::Closed);
+        cb.record_failure();
+        assert_eq!(cb.state(), CircuitState::Open);
+        assert!(!cb.can_execute());
+    }
+
+    #[test]
+    fn test_circuit_breaker_success_resets() {
+        let mut cb = DefaultCircuitBreaker::new(2, Duration::from_secs(60));
+        cb.record_failure();
+        cb.record_success();
+        assert_eq!(cb.state(), CircuitState::Closed);
+        // 成功后失败计数已清零，需重新积累阈值
+        cb.record_failure();
+        assert_eq!(cb.state(), CircuitState::Closed);
+        cb.record_failure();
+        assert_eq!(cb.state(), CircuitState::Open);
+    }
+
+    #[test]
+    fn test_circuit_breaker_half_open_after_timeout() {
+        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_millis(10));
+        cb.record_failure();
+        assert_eq!(cb.state(), CircuitState::Open);
+        // 超时后 can_execute 自动进入 HalfOpen 并放行
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(cb.can_execute());
+        assert_eq!(cb.state(), CircuitState::HalfOpen);
+    }
+
+    #[test]
+    fn test_circuit_breaker_half_open_success_closes() {
+        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_millis(10));
+        cb.record_failure();
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(cb.can_execute()); // HalfOpen
+        cb.record_success();
+        assert_eq!(cb.state(), CircuitState::Closed);
+    }
+
+    #[test]
+    fn test_circuit_breaker_half_open_failure_reopens() {
+        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_millis(10));
+        cb.record_failure();
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(cb.can_execute()); // HalfOpen
+        cb.record_failure();
+        assert_eq!(cb.state(), CircuitState::Open);
+        assert!(!cb.can_execute());
+    }
+
+    #[test]
+    fn test_circuit_breaker_reset() {
+        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_secs(60));
+        cb.record_failure();
+        assert_eq!(cb.state(), CircuitState::Open);
+        assert!(cb.reset());
+        assert_eq!(cb.state(), CircuitState::Closed);
+        assert!(cb.can_execute());
+        // 已关闭时 reset 返回 false
+        assert!(!cb.reset());
+    }
+}
+
+#[cfg(all(test, feature = "prod-circuit-tuning"))]
+mod prod_tests {
+    use super::*;
+
+    #[test]
+    fn test_circuit_breaker_prod_config_validate_ok() {
+        let config = CircuitBreakerProdConfig::new(10, Duration::from_secs(60));
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn test_circuit_breaker_prod_config_threshold_zero_rejected() {
+        let config = CircuitBreakerProdConfig::new(0, Duration::from_secs(60));
+        let err = config.validate().unwrap_err();
+        assert!(err
+            .to_string()
+            .contains("failure_threshold must be positive"));
+    }
+
+    #[test]
+    fn test_circuit_breaker_prod_config_timeout_zero_rejected() {
+        let config = CircuitBreakerProdConfig::new(10, Duration::ZERO);
+        assert!(config.validate().is_err());
+    }
+
+    #[test]
+    fn test_circuit_breaker_stats_after_trips() {
+        let mut cb = DefaultCircuitBreaker::new(3, Duration::from_secs(60));
+        cb.record_failure();
+        cb.record_failure();
+        cb.record_failure();
+        let stats = cb.stats();
+        assert_eq!(stats.state, CircuitState::Open);
+        assert_eq!(stats.consecutive_failures, 3);
+        assert_eq!(stats.total_trips, 1);
+    }
+
+    #[test]
+    fn test_circuit_breaker_stats_no_trips() {
+        let cb = DefaultCircuitBreaker::new(5, Duration::from_secs(60));
+        let stats = cb.stats();
+        assert_eq!(stats.state, CircuitState::Closed);
+        assert_eq!(stats.total_trips, 0);
+    }
+
+    #[test]
+    fn test_circuit_breaker_total_trips_increments() {
+        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_secs(60));
+        cb.record_failure();
+        assert_eq!(cb.stats().total_trips, 1);
+        cb.record_success();
+        cb.record_failure();
+        assert_eq!(cb.stats().total_trips, 2);
+    }
+}
+// ============================================================================
