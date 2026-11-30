@@ -1004,7 +1004,7 @@ impl MySqlPoolHandle {
     }
 
     /// 容量显式版 connect（2026-10-28 P3-4，PERFV2-03）：与外层 `PoolConfig::max_size` 对齐，
-    /// 避免"外层按 max_size 记账、内层硬编码 10"的双层上限不一致（详见 SqlitePoolHandle::connect_with_max）。
+    /// 避免“外层按 max_size 记账、内层硬编码 10”的双层上限不一致（详见 SqlitePoolHandle::connect_with_max）。
     pub async fn connect_with_max(url: &str, max_connections: u32) -> Result<Self, DbError> {
         let pool = sqlx::pool::PoolOptions::<sqlx::MySql>::new()
             .max_connections(max_connections)
@@ -1012,6 +1012,42 @@ impl MySqlPoolHandle {
             .idle_timeout(Some(std::time::Duration::from_secs(600)))
             .max_lifetime(Some(std::time::Duration::from_secs(1800)))
             .connect(url)
+            .await
+            .map_err(map_sqlx_error)?;
+        Ok(Self { pool })
+    }
+
+    /// P0-F03（2026-11-30 生产就绪整改）：TLS 感知建连——
+    /// 将 `TlsConfig` 注入 `MySqlConnectOptions`：强制 `VerifyCa`（拒绝降级到明文），
+    /// 注入 CA 与可选客户端证书/私钥。配置预校验（文件存在性）由
+    /// `UnifiedPool::validate_tls` 先行完成。
+    ///
+    /// 已知边界：`TlsConfig.min_version` 在 sqlx 0.9 的 `MySqlConnectOptions`
+    /// 中不暴露，本层无法消费（登记为已知边界，见 unified_pool.rs `validate_tls`）。
+    pub async fn connect_with_tls(
+        url: &str,
+        tls: &sz_orm_core::TlsConfig,
+    ) -> Result<Self, DbError> {
+        let mut opts = sqlx::mysql::MySqlConnectOptions::from_str(url)
+            .map_err(map_sqlx_error)?
+            // 强制加密并验证 CA：sqlx 无「仅启用但不验证」的中间档位可选时，
+            // VerifyCa 是显式启用 TLS 的最低可接受档位（Preferred 会静默降级明文）
+            .ssl_mode(sqlx::mysql::MySqlSslMode::VerifyCa);
+        if let Some(ca) = tls.ca_cert_path.as_deref() {
+            opts = opts.ssl_ca(ca);
+        }
+        if let (Some(cert), Some(key)) = (
+            tls.client_cert_path.as_deref(),
+            tls.client_key_path.as_deref(),
+        ) {
+            opts = opts.ssl_client_cert(cert).ssl_client_key(key);
+        }
+        let pool = sqlx::pool::PoolOptions::<sqlx::MySql>::new()
+            .max_connections(10)
+            .acquire_timeout(std::time::Duration::from_secs(30))
+            .idle_timeout(Some(std::time::Duration::from_secs(600)))
+            .max_lifetime(Some(std::time::Duration::from_secs(1800)))
+            .connect_with(opts)
             .await
             .map_err(map_sqlx_error)?;
         Ok(Self { pool })
@@ -2211,6 +2247,42 @@ impl PgPoolHandle {
 
     /// 容量显式版 connect（2026-10-28 P3-4，PERFV2-03）：与外层 `PoolConfig::max_size` 对齐，
     /// 避免"外层按 max_size 记账、内层硬编码 10"的双层上限不一致（详见 SqlitePoolHandle::connect_with_max）。
+    /// P0-F03（2026-11-30 生产就绪整改）：TLS 感知建连——
+    /// 将 `TlsConfig` 注入 `PgConnectOptions`：强制 `VerifyFull`（仅加密 + CA 验证 + 主机名校验，
+    /// 拒绝降级到明文），注入 CA 与可选客户端证书/私钥。配置预校验（文件存在性）由
+    /// `UnifiedPool::validate_tls` 先行完成。
+    ///
+    /// 已知边界：`TlsConfig.min_version` 在 sqlx 0.9 的 `PgConnectOptions`
+    /// 中不暴露，本层无法消费（登记为已知边界，见 unified_pool.rs `validate_tls`）。
+    pub async fn connect_with_tls(
+        url: &str,
+        tls: &sz_orm_core::TlsConfig,
+    ) -> Result<Self, DbError> {
+        let mut opts = sqlx::postgres::PgConnectOptions::from_str(url)
+            .map_err(map_sqlx_error)?
+            // 强制 TLS 并完整校验（CA + 主机名）：Prefer 会静默降级明文，
+            // 显式启用 TLS 的最低可接受档位为 VerifyCa；默认取更严格的 VerifyFull
+            .ssl_mode(sqlx::postgres::PgSslMode::VerifyFull);
+        if let Some(ca) = tls.ca_cert_path.as_deref() {
+            opts = opts.ssl_root_cert(ca);
+        }
+        if let (Some(cert), Some(key)) = (
+            tls.client_cert_path.as_deref(),
+            tls.client_key_path.as_deref(),
+        ) {
+            opts = opts.ssl_client_cert(cert).ssl_client_key(key);
+        }
+        let pool = sqlx::pool::PoolOptions::<sqlx::Postgres>::new()
+            .max_connections(10)
+            .acquire_timeout(std::time::Duration::from_secs(30))
+            .idle_timeout(Some(std::time::Duration::from_secs(600)))
+            .max_lifetime(Some(std::time::Duration::from_secs(1800)))
+            .connect_with(opts)
+            .await
+            .map_err(map_sqlx_error)?;
+        Ok(Self { pool })
+    }
+
     pub async fn connect_with_max(url: &str, max_connections: u32) -> Result<Self, DbError> {
         let pool = sqlx::pool::PoolOptions::<sqlx::Postgres>::new()
             .max_connections(max_connections)
