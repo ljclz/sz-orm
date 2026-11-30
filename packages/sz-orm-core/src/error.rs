@@ -54,6 +54,10 @@ pub enum DbError {
     /// 连接超时
     ConnectionTimeout(String),
 
+    /// Task 9（2026-11-30 生产就绪整改）：查询执行超时（PooledConnection
+    /// inherent 执行入口统一受 `PoolConfig.query_timeout` 约束）
+    QueryTimeout(std::time::Duration),
+
     /// 连接池错误
     PoolError(PoolError),
 
@@ -296,6 +300,7 @@ impl DbError {
     pub fn redacted_summary(&self) -> String {
         match self {
             DbError::QueryError(_) => "query failed".to_string(),
+            DbError::QueryTimeout(_) => "query timeout".to_string(),
             DbError::ConnectionError(_)
             | DbError::ConnectionRefused(_)
             | DbError::ConnectionTimeout(_) => "database connection failed".to_string(),
@@ -328,6 +333,7 @@ impl DbError {
             DbError::Contextual { source, .. } => source.root_cause_is_retryable(),
             DbError::ConnectionError(_)
             | DbError::ConnectionTimeout(_)
+            | DbError::QueryTimeout(_)
             | DbError::PoolError(PoolError::Timeout) => true,
             _ => false,
         }
@@ -341,6 +347,7 @@ impl DbError {
             DbError::ConnectionError(_) => "DB002",
             DbError::ConnectionRefused(_) => "DB003",
             DbError::ConnectionTimeout(_) => "DB004",
+            DbError::QueryTimeout(_) => "DB005",
             DbError::PoolError(e) => e.error_code(),
             DbError::CacheError(e) => e.error_code(),
             DbError::TxError(_) => "DB007",
@@ -389,6 +396,7 @@ impl DbError {
             DbError::Unsupported(_) => 501,
             DbError::ConnectionError(_) | DbError::ConnectionRefused(_) => 502,
             DbError::ConnectionTimeout(_) => 504,
+            DbError::QueryTimeout(_) => 504,
             DbError::PoolError(e) => match e {
                 PoolError::Timeout => 504,
                 PoolError::Exhausted | PoolError::Closed | PoolError::ConnectionFailed(_) => 503,
@@ -420,6 +428,7 @@ impl DbError {
             DbError::Contextual { source, .. } => source.grpc_status_code(),
             DbError::InvalidInput(_) | DbError::Validation(_) | DbError::ConfigError(_) => 3,
             DbError::ConnectionTimeout(_) => 4,
+            DbError::QueryTimeout(_) => 4,
             DbError::PoolError(PoolError::Timeout) => 4,
             DbError::NotFound(_) => 5,
             DbError::AlreadyExists(_) | DbError::UniqueViolation(_) => 6,
@@ -448,6 +457,7 @@ impl fmt::Display for DbError {
             DbError::ConnectionError(s) => write!(f, "Connection error: {}", s),
             DbError::ConnectionRefused(s) => write!(f, "Connection refused: {}", s),
             DbError::ConnectionTimeout(s) => write!(f, "Connection timeout: {}", s),
+            DbError::QueryTimeout(t) => write!(f, "Query timeout after {:?}", t),
             DbError::PoolError(e) => write!(f, "Pool error: {}", e),
             DbError::CacheError(e) => write!(f, "Cache error: {}", e),
             DbError::TxError(e) => write!(f, "Transaction error: {}", e),
