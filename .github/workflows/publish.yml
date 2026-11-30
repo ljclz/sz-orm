@@ -1,5 +1,22 @@
 name: Publish to crates.io
 
+# Task 17（F-19，2026-11-30 生产就绪整改）：发布矩阵从 workspace 元数据动态生成，
+# 按内部依赖拓扑分批顺序发布。
+#
+# 修复前：手写 37 包清单（73 个 workspace 成员只覆盖一部分——缺 sz-orm-oracle/
+# sz-orm-mssql 等），矩阵并行执行无拓扑编排（macros 可能晚于 core 发布），
+# 打包 --no-verify 且失败恢复不可控。
+# 修复后：
+# - 清单由 scripts/check-publish-matrix.py --batches 从 cargo metadata 动态生成
+#   （publish 字段非 false 的全部 crate），禁止手写清单；
+# - 拓扑批次顺序执行（batch 0 → N），同批内按名称序；每包先 dry-run 校验
+#   打包完整性，失败即阻断后续批次（set -e）；
+# - 真实发布仅在 release 触发或 workflow_dispatch 显式选择 dry_run=false；
+#   dry-run 模式（默认）不写注册表，可在 fork/PR 环境验证打包。
+#
+# 批次门禁：python scripts/check-publish-matrix.py（覆盖完整性 + 拓扑合法性，
+# 随仓库门禁执行；脚本含 --self-test 夹具自测）。
+
 on:
   release:
     types: [published]
@@ -12,63 +29,54 @@ on:
 
 jobs:
   publish:
-    name: Publish ${{ matrix.package }}
+    name: Publish (topology batches)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        package:
-          - sz-orm-macros
-          - sz-orm-core
-          - sz-orm-sqlx
-          - sz-orm-sql-validator
-          - sz-orm-query-builder
-          - sz-orm-batch
-          - sz-orm-postgis
-          - sz-orm-timeseries
-          - sz-orm-vector
-          - sz-orm-search
-          - sz-orm-es
-          - sz-orm-queue
-          - sz-orm-mqtt
-          - sz-orm-websocket
-          - sz-orm-observability
-          - sz-orm-tracing
-          - sz-orm-logger
-          - sz-orm-health
-          - sz-orm-audit
-          - sz-orm-masking
-          - sz-orm-swagger
-          - sz-orm-crypto
-          - sz-orm-auth
-          - sz-orm-limit
-          - sz-orm-scheduler
-          - sz-orm-config
-          - sz-orm-storage
-          - sz-orm-grpc
-          - sz-orm-graphql
-          - sz-orm-dtx
-          - sz-orm-rw
-          - sz-orm-sharding
-          - sz-orm-ai
-          - sz-orm-lc
-          - sz-orm-wasm
-          - sz-orm-mig
-          - sz-orm-back
-
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Verify
-        run: |
-          cargo verify-project
-          cargo package -p ${{ matrix.package }} --no-verify
+      - name: Verify publish matrix gate (coverage + topology)
+        run: python scripts/check-publish-matrix.py
 
-      - name: Publish
-        if: ${{ !inputs.dry_run }}
+      - name: Generate topology batches from cargo metadata
+        id: batches
+        run: |
+          BATCHES_JSON=$(python scripts/check-publish-matrix.py --batches)
+          echo "batches=${BATCHES_JSON}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish batches in dependency order (dry-run first, then real)
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: cargo publish -p ${{ matrix.package }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          BATCHES='${{ steps.batches.outputs.batches }}'
+          echo "Topology batches: ${BATCHES}"
+
+          BATCH_INDEX=0
+          echo "$BATCHES" | python3 -c '
+          import json, subprocess, sys
+
+          batches = json.load(sys.stdin)
+          dry_run = sys.argv[1] == "true"
+
+          for i, batch in enumerate(batches):
+              print(f"=== Batch {i} ({len(batch)} crates) ===")
+              for crate in batch:
+                  print(f"-- dry-run publish {crate} (validates packaging)")
+                  subprocess.run(
+                      ["cargo", "publish", "-p", crate, "--dry-run", "--locked"],
+                      check=True,
+                  )
+                  if not dry_run:
+                      print(f"-- REAL publish {crate}")
+                      subprocess.run(
+                          ["cargo", "publish", "-p", crate, "--locked"],
+                          check=True,
+                      )
+                  else:
+                      print(f"-- dry_run=true: skip real publish for {crate}")
+          print("All batches completed in dependency order.")
+          ' "$DRY_RUN"
