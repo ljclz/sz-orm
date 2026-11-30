@@ -98,3 +98,71 @@ pub fn compute_change(current: f64, baseline: f64) -> (f64, bool) {
     let is_regression = change_percent.abs() >= 10.0;
     (change_percent, is_regression)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn point(name: &str, change_percent: f64, is_regression: bool) -> RegressionPoint {
+        RegressionPoint {
+            path: BenchPath::QueryBuild,
+            name: name.to_string(),
+            current_mean_ns: 0.0,
+            baseline_mean_ns: 0.0,
+            change_percent,
+            is_regression,
+        }
+    }
+
+    // ── 盲区修复批三：RegressionReport::from_points 计数方向 ──
+
+    #[test]
+    fn test_from_points_counts_regression_and_improvement_exactly() {
+        // 杀 `p.change_percent > 0.0` 的 `<`→`>` 突变（回退/改善互换）与
+        // is_regression && 过滤突变：混合序列必须逐点正确分桶。
+        let report = RegressionReport::from_points(vec![
+            point("r1", 25.0, true),   // 回退：is_regression && >0
+            point("r2", -30.0, true),  // is_regression 但 change<0 → 改善
+            point("i1", -12.5, false), // 改善
+            point("n1", 0.0, false),   // 零变化：两侧过滤器均不计
+            point("n2", 5.0, false),   // is_regression=false → 不计回退
+        ]);
+        assert_eq!(report.regression_count, 1, "仅 r1 计入回退");
+        assert_eq!(report.improvement_count, 2, "r2/i1 计入改善，n1/n2 不计");
+        assert_eq!(report.points.len(), 5, "点集必须原样保留");
+        assert!(report.timestamp > 0, "时间戳必须为正");
+    }
+
+    #[test]
+    fn test_from_points_direction_is_sign_not_flag_driven() {
+        // 方向语义：change_percent 符号决定改善/回退分桶（与 is_regression
+        // 交叉验证）——`>`→`>=` 突变会把 0.0 点误计入改善/回退 → 杀灭。
+        let report = RegressionReport::from_points(vec![
+            point("zero", 0.0, true),   // 0.0 + is_regression：>0 不成立 → 不计回退
+            point("zero2", 0.0, false), // 0.0：<0 不成立 → 不计改善
+        ]);
+        assert_eq!(report.regression_count, 0, "0.0 不得计入回退（> 严格）");
+        assert_eq!(report.improvement_count, 0, "0.0 不得计入改善（< 严格）");
+
+        let empty = RegressionReport::from_points(vec![]);
+        assert_eq!(empty.regression_count, 0);
+        assert_eq!(empty.improvement_count, 0);
+        assert!(empty.points.is_empty());
+    }
+
+    #[test]
+    fn test_compute_change_boundaries() {
+        // 配套 compute_change 边界：恰 10.0% 触发回退（abs >= 10），
+        // 9.99% 不触发；baseline=0 安全返回 (0.0, false)。
+        let (p, r) = compute_change(110.0, 100.0);
+        assert_eq!(p, 10.0);
+        assert!(r, "恰 10% 应回退");
+        let (p2, r2) = compute_change(109.999, 100.0);
+        assert!(!r2, "9.999% 不得回退");
+        let (p3, r3) = compute_change(90.0, 100.0);
+        assert_eq!(p3, -10.0);
+        assert!(r3, "负向 10% 亦回退（abs）");
+        let (p4, r4) = compute_change(5.0, 0.0);
+        assert_eq!((p4, r4), (0.0, false), "baseline=0 必须安全返回");
+    }
+}

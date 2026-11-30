@@ -777,6 +777,65 @@ mod core_link_protector_tests {
         );
     }
 
+    // ── 盲区修复批三：with_mismatch_warning 构造函数 + CacheDegradation::insert ──
+
+    #[test]
+    fn test_with_mismatch_warning_preserves_fields_exactly() {
+        // 杀 `with_mismatch_warning -> Default::default()` 突变：
+        // 突变版返回全 Default（data=None/is_degraded=false/strategy=ReturnCache/
+        // mismatch_warning=false）。用 from_cache 构造非默认状态后链式调用，
+        // 逐字段断言精确值——突变版在每个字段上都会偏离。
+        let row: HashMap<String, String> =
+            [("col".to_string(), "x".to_string())].into_iter().collect();
+        let result = DegradationResult::from_cache(vec![row]).with_mismatch_warning();
+        assert!(result.mismatch_warning, "必须翻转 mismatch_warning");
+        assert!(result.is_degraded, "is_degraded 不得被重置");
+        assert_eq!(
+            result.degradation_strategy,
+            DegradationStrategy::ReturnCache,
+            "strategy 不得被重置"
+        );
+        let data = result.data.expect("data 不得被丢弃");
+        assert_eq!(data.len(), 1);
+        assert_eq!(data[0].get("col").map(String::as_str), Some("x"));
+
+        // fast_fail 路径：data=None 语义同样不得被 Default 改写为 Some(vec![])
+        let ff = DegradationResult::fast_fail().with_mismatch_warning();
+        assert!(ff.mismatch_warning);
+        assert!(ff.data.is_none(), "fast_fail 的 data=None 不得被改写");
+        assert_eq!(ff.degradation_strategy, DegradationStrategy::FastFail);
+    }
+
+    #[test]
+    fn test_cache_degradation_insert_stores_exact_rows() {
+        // 杀 `CacheDegradation::insert -> ()` 突变：插入后 handle 必须能取回
+        // 与插入内容逐字节一致的行集（突变版 cache 恒空 → CacheMiss）。
+        let mut handler = CacheDegradation::new();
+        let row1: HashMap<String, String> =
+            [("a".to_string(), "1".to_string())].into_iter().collect();
+        let row2: HashMap<String, String> =
+            [("b".to_string(), "2".to_string())].into_iter().collect();
+        handler.insert("fp_exact".to_string(), vec![row1, row2]);
+
+        let result = handler.handle("fp_exact").expect("插入后必须命中");
+        let data = result.data.expect("命中应有数据");
+        assert_eq!(data.len(), 2, "两行必须完整存取");
+        assert_eq!(data[0].get("a").map(String::as_str), Some("1"));
+        assert_eq!(data[1].get("b").map(String::as_str), Some("2"));
+
+        // 覆盖语义：同 fingerprint 二次 insert 替换旧值
+        let row_new: HashMap<String, String> =
+            [("c".to_string(), "3".to_string())].into_iter().collect();
+        handler.insert("fp_exact".to_string(), vec![row_new]);
+        let result = handler.handle("fp_exact").unwrap();
+        let data = result.data.unwrap();
+        assert_eq!(data.len(), 1, "覆盖后应只有新行");
+        assert_eq!(data[0].get("c").map(String::as_str), Some("3"));
+
+        // 未插入的 fingerprint 仍 CacheMiss（排除"恒命中"假绿）
+        assert!(handler.handle("fp_other").is_err());
+    }
+
     #[test]
     fn t22_degradation_error_variants_display() {
         let cache_miss = DegradationError::CacheMiss("qfp".to_string());

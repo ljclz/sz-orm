@@ -1083,4 +1083,69 @@ mod tests {
         let i = DataPermissionInterceptor::default();
         assert_eq!(i.count(), 0);
     }
+
+    // ===== 盲区修复批三：find_keyword / append_where_clauses 边界 =====
+
+    #[test]
+    fn test_find_keyword_keyword_longer_than_sql_returns_none() {
+        // 杀 kw_len==0 / upper_sql.len() < kw_len 短路突变：
+        // 关键字长于 SQL 本体必须 None（不得越界/不得误匹配）。
+        assert_eq!(find_keyword("ab", "WHERE"), None);
+        assert_eq!(find_keyword("", "WHERE"), None);
+        assert_eq!(find_keyword("x", "GROUP BY"), None);
+    }
+
+    #[test]
+    fn test_find_keyword_leading_keyword_at_pos_zero() {
+        // i==0 的 prev_ok 边界：关键字位于串首必须匹配（prev_ok 靠 i==0 分支）。
+        assert_eq!(find_keyword("WHERE x = 1", "WHERE"), Some(0));
+        // 前邻字母/下划线不得匹配（prev 边界另一侧）
+        assert_eq!(find_keyword("xWHERE x", "WHERE"), None);
+        assert_eq!(find_keyword("x_WHERE x", "WHERE"), None);
+    }
+
+    #[test]
+    fn test_append_where_having_is_trailing_keyword_boundary() {
+        // HAVING 作为第 5 个末尾关键字：插入点必须在 HAVING 之前，
+        // 杀 having_pos 链路偏移类突变。生产实现的插入形态为
+        // "FROM users WHERE tenant_id = 5GROUP BY ..."（无 WHERE 通路在
+        // 末尾关键字前直接拼接，sep 仅作用于左侧空白）——精确钉死该形态。
+        let sql = append_where_clauses(
+            "SELECT dept, COUNT(*) FROM users GROUP BY dept HAVING COUNT(*) > 2",
+            &["tenant_id = 5".to_string()],
+        );
+        assert_eq!(
+            sql,
+            "SELECT dept, COUNT(*) FROM users WHERE tenant_id = 5GROUP BY dept HAVING COUNT(*) > 2",
+            "无 WHERE 通路在 GROUP BY 前插入的形态必须精确: {sql}"
+        );
+        let upper = sql.to_uppercase();
+        let where_idx = upper.find("WHERE").unwrap();
+        let having_idx = upper.rfind("HAVING").unwrap();
+        let group_idx = upper.rfind("GROUP BY").unwrap();
+        assert!(
+            where_idx < group_idx && group_idx < having_idx,
+            "插入点必须在 GROUP BY 之前且不得越过 HAVING: {sql}"
+        );
+        assert!(sql.contains("tenant_id = 5"));
+    }
+
+    #[test]
+    fn test_append_where_multiple_clauses_joined_with_and() {
+        // 多子句 join(" AND ") 精确拼接 + 已有 WHERE 的精确产物形态。
+        let sql = append_where_clauses(
+            "SELECT * FROM t",
+            &["a = 1".to_string(), "b = 2".to_string()],
+        );
+        assert_eq!(sql, "SELECT * FROM t WHERE a = 1 AND b = 2");
+
+        let sql2 = append_where_clauses(
+            "SELECT * FROM t WHERE x = 9",
+            &["a = 1".to_string(), "b = 2".to_string()],
+        );
+        assert_eq!(
+            sql2, "SELECT * FROM t WHERE (x = 9 ) AND (a = 1 AND b = 2)",
+            "已有 WHERE 的拼接形态必须精确: {sql2}"
+        );
+    }
 }

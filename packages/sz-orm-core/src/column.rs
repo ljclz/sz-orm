@@ -164,4 +164,41 @@ mod tests {
         assert_eq!(col1, col2);
         assert_ne!(col1, col3);
     }
+
+    // ── 盲区修复批三：Deref/Debug/Display impl 行为面 ──
+
+    #[test]
+    fn test_column_deref_str_methods() {
+        // 杀 `deref -> &Self::Target` 为 `&'static str` 等价替换类突变：
+        // 解引用必须真实返回列名——str 方法经 Deref 自动分发可观察。
+        let col = Column::<TestTable>::new("user_name");
+        assert_eq!(col.len(), 9, "Deref 后 str::len 应为列名长度");
+        assert!(col.starts_with("user"), "Deref 后 str::starts_with 可用");
+        assert!(col.contains('_'), "Deref 后 str::contains 可用");
+        assert_eq!(col.to_uppercase(), "USER_NAME");
+        assert_eq!(&*col, "user_name", "显式解引用必须返回完整列名");
+        let s: &str = &col;
+        assert_eq!(s, col.name(), "Deref 结果与 name() 一致");
+    }
+
+    #[test]
+    fn test_column_debug_output_exact_format() {
+        // 杀 Debug impl 字段替换（name/"xyzzy"/""）类突变：
+        // 输出必须精确含 struct 名 + name 字段值 + table 字段值。
+        let col = Column::<TestTable>::new("email");
+        let dbg = format!("{col:?}");
+        assert_eq!(
+            dbg, r#"Column { name: "email", table: "test_table" }"#,
+            "Debug 输出必须精确（含列名与表名）: {dbg}"
+        );
+        assert!(!dbg.contains("xyzzy"));
+    }
+
+    #[test]
+    fn test_column_display_exact() {
+        // 杀 Display impl name 替换类突变：Display 必须输出列名本身。
+        let col = Column::<TestTable>::new("created_at");
+        assert_eq!(format!("{col}"), "created_at");
+        assert_eq!(col.to_string(), col.name());
+    }
 }
