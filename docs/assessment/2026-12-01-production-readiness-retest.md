@@ -71,8 +71,8 @@
 | G1 | `cargo fmt --manifest-path <pkg>/Cargo.toml -- --check`（73 包逐包） | 73/73 已格式化 | 0 |
 | G2 | `cargo check --workspace --all-targets` | Finished（11m15s） | 0 |
 | G3 | `cargo clippy --workspace --all-targets -- -D warnings` | 无告警 | 0 |
-| G4 | `cargo test --workspace --no-fail-fast` | 依赖公告收口后复跑：**618 个套件 / 15711 passed / 0 failed / 641 ignored**（EXIT=0，`PYTHONHOME='C:\Program Files\Python'`）；首轮曾抳出 1 条 AI 延迟断言假失败（259ms 噪声），已确定性化（`17f72cbe`） | 0 |
-| G5 | `cargo doc --workspace --no-deps` | Finished（驱动阶段 `doc-workspace`） | 0 |
+| G4 | `cargo test --workspace --no-fail-fast`（`CARGO_TARGET_DIR=D:\szt\cargo-target`，真实 `$LASTEXITCODE`） | **618 个套件 / 15711 passed / 0 failed / 641 ignored，EXIT=0**；日志内 `FAILED` 套件 0、`^error` 行 0。中途一次重跑因 **C: 盘写满（os error 112）** 使 `sz-orm-macros` 的 trybuild 用例假失败（`database or disk is full`），已改在 D: 盘构建目录重跑全绿（见 6.2） | 0 |
+| G5 | `cargo doc --workspace --no-deps` | Finished，无 `error` 行（真实 `$LASTEXITCODE`） | 0 |
 | G6 | `cargo audit` / `cargo deny check` | 升级后 `cargo deny check` 四项全 ok（EXIT=0）；`cargo audit` 剩 3 条，均已附可达性证据登记（见 6.1） | 0 |
 | G10 | `cargo check --workspace --all-targets --all-features`（`CARGO_TARGET_DIR=C:\szt\cargo-target`） | **EXIT=0**。此前的 `aws-lc-sys` `cl.exe` 失败根因是构建目录落在中文长路径下，改用短 ASCII 目标目录后正常；全特性编译同时暴露并修复了 sea-orm 2.0 升级引入的 2 处真实编译断裂（见 6.1） | 0 |
 
@@ -203,6 +203,8 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 
 - **G28 已修复（PASS）**：`docs/Security.md` 自 `a2d982b2` 起已迁移为仓库根 `SECURITY.md`（GitHub 标准位置），但门禁仍指旧路径 → 长期假红，且根文档版本头真实漂移到 v1.2.0。处置：`check-security-doc-version.py` 改为按真实位置判定（根 `SECURITY.md`，保留旧路径回退），根文档版本声明更新为 11.0.0。实测 PASS（exit 0）。
 - **门禁脚本 GBK 打印假红（系统性）**：脚本判定已通过、却在打印 ✅/⚠️ 时抛 `UnicodeEncodeError` 变成 exit 1（G26 内容 16==16 仍报红；G8/G16/G17/G30 同型）。处置：`scripts/*.py` 中所有会打印 emoji 的检查器统一加 `sys.stdout.reconfigure(encoding="utf-8", errors="replace")`（共 22 个，含首次修复的 G26/G27/G28）；实测 G8/G16/G17/G30 均 exit 0。
+- **主机磁盘写满（工具环境，非代码）**：首次用 `CARGO_TARGET_DIR` 重跑全量测试时 C: 盘仅剩 0.5 GB，`sz-orm-macros` 的 trybuild 用例因 `rustc-LLVM ERROR: IO failure ... no space on device` 判红（日志原文含 `Error code 13: database or disk is full`，非断言失败）。处置：构建目录迁至 D:（`D:\szt\cargo-target`）后重跑，618 套件全绿、EXIT=0。此类磁盘/路径/编码异常均不记为代码缺陷。
+- **退出码采集口径修正**：本轮部分长命令此前用 `cmd ... & echo %ERRORLEVEL%` 分离执行，`%ERRORLEVEL%` 在同一行里于解析期展开，会写入旧值（假绿风险）。已改为「批处理文件逐行 + `%1` 传路径」或同步 `$LASTEXITCODE`，并用日志内容（`FAILED` 套件计数、`^error` 行计数）交叉校验；G4/G5/G10 均以此方式重新取得可信退出码。
 - **G17 首次跑出真实越界并归零**：`sz-orm-core` 新增 dev-dependency `sz-orm-sqlx`（两个真驱动集成测试使用），按门禁提示登记入 `CORE_ALLOWLIST` 并注明“仅 dev、不进生产图”，G17 exit 0。
 - **G10 `--all-features` 本机阻塞已解除，并抓出真实回归**：原失败为 `aws-lc-sys 0.47.0`（rustls 0.23 系）在 Windows + 中文长路径构建目录下 `cl.exe` 编译 `stdalign_check.c` 报 exit 2——根因是构建目录路径而非代码。改用短 ASCII 目标目录（`CARGO_TARGET_DIR=C:\szt\cargo-target`）后 `cargo check --workspace --all-targets --all-features` **EXIT=0**。该全特性编译同时暴露 sea-orm 1.1→2.0 升级的 2 处**真实编译断裂**（默认 features 下不可见，因 `bench-seaorm`/`real-bench` 非默认）：① `sz-orm-bench/src/real_db.rs` 9 处 `query_all/query_one/execute(stmt)` 在 2.0 改签名为 `&S: StatementBuilder`，已改用等价的 `*_raw(stmt)`；② `Expr::col(..).eq(v)` 在 sea-query 1.0 由 `ExprTrait` 提供，未引入时回退到 `PartialEq` 导致类型错（`v62_perf_alignment.rs`、`regression_seaorm_alignment.rs`），已补导入。复验：`cargo clippy -p sz-orm-core -p sz-orm-bench --all-targets --all-features -D warnings` EXIT=0；`cargo test -p sz-orm-core --features bench-seaorm --test v62_perf_alignment -- --ignored` 3 passed。
 
