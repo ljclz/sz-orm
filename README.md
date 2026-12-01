@@ -1,11 +1,11 @@
 ﻿# SZ-ORM — Xianshida ORM
 
 > **Rust asynchronous ORM workspace (production ready)**, ThinkORM-style API compatible
-> v11.0.0 · 73 workspace members · 21756+ tests · 29 dialects (22 by default, 7 feature-gated) · sz-orm-core published on crates.io
+> v11.0.0 · 73 workspace members · 21757+ tests · 29 dialects (22 by default, 7 feature-gated) · sz-orm-core published on crates.io
 
 [![Rust](https://img.shields.io/badge/rust-1.94.0+-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-21756+-green.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-21757+-green.svg)](#tests)
 [![Dialects](https://img.shields.io/badge/dialects-29-red.svg)](#supported-databases)
 [![Packages](https://img.shields.io/badge/packages-73-purple.svg)](#workspace-structure)
 [![Version](https://img.shields.io/badge/version-11.0.0-blue.svg)](CHANGELOG.md)
@@ -133,7 +133,7 @@ println!("{}", report.to_json().unwrap());
 |------|------|
 | Workspace members | **73** (70 sz-orm-* libs + cli + examples + quickstart-sqlite) |
 | Supported DB dialects | **29 dialects** — 22 compiled by default, 7 behind `dialect-*` features (at `--all-features`: 25 SQL + 4 NoSQL); dialect layer = SQL generation, not a connection driver (drivers: sqlx MySQL/PostgreSQL/SQLite + `sz-orm-oracle` + `sz-orm-mssql`) |
-| Test cases | **21756 passed, 0 failed** |
+| Test cases | **21757 passed, 0 failed** |
 | Code size | **~639,200 LOC** (src ~504,900 + tests ~131,400 + benches ~2,700 + examples ~200) |
 | Project maturity | **Early production ready (internal project)** (sz-pay production pilot, crates.io has published sz-orm-core) |
 | Async runtime | Tokio 1.40+ |

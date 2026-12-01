@@ -1617,6 +1617,11 @@ pub struct Pool {
     connection_created_count: Arc<AtomicU64>,
     /// 累计关闭连接数
     connection_closed_count: Arc<AtomicU64>,
+    /// 停机超时被强制放弃的在途连接累计数
+    ///
+    /// `shutdown_with_timeout` 到期仍未归还的在途连接会计入此值，
+    /// 便于运维判断“关机时有连接未及时归还”是否发生（不必依赖 stderr 日志）。
+    shutdown_forced_close_count: Arc<AtomicU32>,
     /// v10.11.0 T1.4：快速路径统计（CachePadded 64B 对齐，取/还连接分离统计）
     fast_path_stats: Arc<FastPathStats>,
     /// R8：池级预处理语句句柄缓存（`prepared-stmt-cache` feature，默认启用）
@@ -1657,6 +1662,7 @@ impl Clone for Pool {
             release_count: self.release_count.clone(),
             connection_created_count: self.connection_created_count.clone(),
             connection_closed_count: self.connection_closed_count.clone(),
+            shutdown_forced_close_count: self.shutdown_forced_close_count.clone(),
             fast_path_stats: Arc::clone(&self.fast_path_stats),
             #[cfg(feature = "prepared-stmt-cache")]
             prepared_cache: self.prepared_cache.clone(),
@@ -1725,6 +1731,7 @@ impl Pool {
             release_count: Arc::new(AtomicU64::new(0)),
             connection_created_count: Arc::new(AtomicU64::new(0)),
             connection_closed_count: Arc::new(AtomicU64::new(0)),
+            shutdown_forced_close_count: Arc::new(AtomicU32::new(0)),
             fast_path_stats: Arc::new(FastPathStats::new()),
             #[cfg(feature = "prepared-stmt-cache")]
             prepared_cache: prepared_cache_from_env(),
@@ -3017,6 +3024,14 @@ impl Pool {
         removed
     }
 
+    /// 返回自池创建以来因停机超时被强制放弃的在途连接累计数
+    ///
+    /// 正常停机（所有在途连接在超时前归还）时保持 0；仅有
+    /// `shutdown_with_timeout` 到期分支会累加。
+    pub fn shutdown_forced_close_count(&self) -> u32 {
+        self.shutdown_forced_close_count.load(Ordering::SeqCst)
+    }
+
     /// 优雅停机：关闭所有空闲连接，等待所有在途连接归还
     ///
     /// 1. 标记池为已关闭（拒绝新 acquire）
@@ -3049,6 +3064,8 @@ impl Pool {
             if Instant::now() >= deadline {
                 let remaining = self.total_count.load(Ordering::SeqCst);
                 if remaining > 0 {
+                    self.shutdown_forced_close_count
+                        .fetch_add(remaining, Ordering::SeqCst);
                     eprintln!(
                         "graceful shutdown timeout, {} connections force closed",
                         remaining
@@ -5638,9 +5655,18 @@ mod tests {
         let factory = Arc::new(MockConnectionFactory) as Arc<dyn ConnectionFactory>;
         let config = PoolConfigBuilder::new().max_size(4).build().unwrap();
         let pool = Pool::new(config, factory).unwrap();
+        // G20 变异测试补充：空池必须立返回，不能空转到 deadline
+        // （对应变异体：`while total_count > 0` 改为 `>= 0`，会循环至超时）
+        let started = Instant::now();
         pool.shutdown_with_timeout(Duration::from_secs(1)).await;
+        assert!(
+            started.elapsed() < Duration::from_millis(500),
+            "空池停机应立返回，实测 {:?}",
+            started.elapsed()
+        );
         assert!(pool.closed.load(Ordering::SeqCst));
         assert_eq!(pool.total_count.load(Ordering::SeqCst), 0);
+        assert_eq!(pool.shutdown_forced_close_count(), 0);
     }
 
     #[tokio::test]
@@ -5672,6 +5698,40 @@ mod tests {
         pool.shutdown_with_timeout(Duration::from_secs(1)).await;
         let result = pool.acquire().await;
         assert!(result.is_err());
+    }
+
+    /// G20 变异测试补充：在途连接未归还时必须真的等到 deadline 才返回
+    ///
+    /// 对应变异体：`if Instant::now() >= deadline` 改为 `<`（会立即返回）
+    /// 与 `if remaining > 0` 改为 `== 0`（超时不计入强制关闭数）。
+    #[tokio::test]
+    async fn test_shutdown_with_timeout_waits_until_deadline_when_in_flight() {
+        let factory = Arc::new(MockConnectionFactory) as Arc<dyn ConnectionFactory>;
+        let config = PoolConfigBuilder::new().max_size(4).build().unwrap();
+        let pool = Pool::new(config, factory).unwrap();
+        let conn = pool.acquire().await.unwrap();
+
+        let started = Instant::now();
+        pool.shutdown_with_timeout(Duration::from_millis(150)).await;
+        let elapsed = started.elapsed();
+
+        assert!(
+            elapsed >= Duration::from_millis(140),
+            "在途连接未归还时 shutdown 应等满 deadline(150ms)，实测仅 {elapsed:?}"
+        );
+        assert_eq!(
+            pool.total_count.load(Ordering::SeqCst),
+            1,
+            "连接仍被调用方持有，total_count 应保持 1"
+        );
+        assert_eq!(
+            pool.shutdown_forced_close_count(),
+            1,
+            "超时分支应记入 1 个强制放弃的在途连接"
+        );
+
+        // 停机后归还：池已关闭，release 直接关闭连接
+        pool.release(conn).await;
     }
 
     // ========================================================================
