@@ -6,7 +6,7 @@
 
 ## 背景
 
-72 个 workspace 成员中 17 个包无任何 workspace 内消费者（含 cli/examples）。**孤儿不等于废弃**：绑定层包（java/go/cpp/python/js）的消费者是各语言生态的用户，基准包（bench）的消费者是 CI job——它们不在 workspace 依赖图上是正常形态。真正需要治理的是"无消费者 + 与数据访问层定位漂移"的边缘包。
+73 个 workspace 成员中 17 个包无任何 workspace 内消费者（含 cli/examples）。**孤儿不等于废弃**：绑定层包（java/go/cpp/python/js）的消费者是各语言生态的用户，基准包（bench）的消费者是 CI job——它们不在 workspace 依赖图上是正常形态。真正需要治理的是"无消费者 + 与数据访问层定位漂移"的边缘包。
 
 ## 登记表（2026-10-28 裁定）
 
@@ -29,6 +29,7 @@
 | sz-orm-mcp | **冻结** | MCP 协议扩展包；无生产消费者 | 无 |
 | sz-orm-model-ops | **冻结** | 模型运维扩展包；无生产消费者 | 无 |
 | sz-orm-multimodal | **冻结** | 多模态（screenshot/sketch/voice）；与数据访问层定位无关 | 无 |
+| quickstart-sqlite | **保留（快速上手）** | workspace 第 73 成员，quickstart 示例包（SQLite 最小可运行样例）；消费者为跟 quickstart 文档上手的新用户 | quickstart 文档用户 |
 
 ## 冻结语义
 
