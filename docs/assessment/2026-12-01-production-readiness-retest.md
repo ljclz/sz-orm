@@ -1,0 +1,229 @@
+# 生产就绪整改复评报告（2026-12-01）
+
+> 对应计划：`docs/superpowers/plans/2026-11-30-production-readiness-remediation.md`（Task 1~20）
+> 对应初始评估：`docs/assessment/2026-11-30-production-readiness-assessment.md`
+> 计划 Task 20 Step 6 给出的文件名为 `2026-12-31-production-readiness-retest.md`（占位日期）；本报告按实际执行日期 **2026-12-01** 命名。
+
+## 一、范围与基线
+
+| 项 | 值 |
+|---|---|
+| 执行位置 | 隔离 worktree `D:\www\test\鲜视达\rust\sz-orm-remediation` |
+| 分支 | `fix/production-readiness-remediation` |
+| 基线 commit | `99b4ea30`（main） |
+| 提交数 | 30（Task 1~19 的 21 个 + Task 20 验收修复 6 个 + 红队 P1 收口 2 个 + 本报告文档 1 个） |
+| 是否推送/合并 | **否**（未 push、未开 PR、未发布） |
+| 版本 | workspace `11.0.0` |
+
+本报告只登记**实际执行过并拿到退出码**的结论；未运行的场景在第六节单列，不计入通过。
+
+## 二、整改清单与逐任务证据
+
+评级：P0 = 正确性/安全阻断级；P1 = 可靠性/工程门禁级；P2 = 文档/一致性级。
+「复核」列为独立红队复核回执结论（复核者与实施者不同）。
+
+### P0 组（Task 1~8）
+
+| Task | 问题 | Commit | 行为级证据（摘要） | 复核 |
+|---|---|---|---|---|
+| 1 | CTE 慢路径丢参数（F-04） | `3a354927` | 5 个 `cte_params_survive_*` 测试（or_where / soft_delete / tenant / keyset / rls）锁定 `params.extend`；`query::tests` 320 passed | PASS（P3×2） |
+| 2 | SQLite 解码失败静默变 NULL | `163383e5` | 解码错误改为 `DbError` 传播；`sqlx_adapter_tests` 通过 | PASS |
+| 3 | schema introspection 空实现 | `0713cc2e` | 分后端真实内省 + 不支持即 `Unsupported`；`schema_sync_introspection` 3 passed / 2 ignored（真库未跑） | 条件 PASS → F-RT1 已由 Task 12 的 `027ceb3a` 收口（PG `is_pk` 改列级） |
+| 4 | Python CRUD 字符串拼接/无绑定（F-01） | `8fe83f4b` | 白名单标识符校验 + `?` 绑定；`test_pool_crud.py` 7 passed；基线二进制独立复现红证据（5 failed，`DID NOT RAISE`） | PASS（P3×4） |
+| 5 | Python 遗留事务 API 危险语义（F-07） | `d85b0570` | 四入口失败关闭 + Drop 同步回滚；`test_pool_transaction.py` 6 passed；组合 13 passed | PASS（P3×2） |
+| 6 | JWT 未校验 token_use/iss/aud（F-02） | `294aff34` | 三臂校验无条件生效 + 未配置受众即全拒；auth lib 167 passed | PASS（P3×1） |
+| 7 | TLS 配置被静默忽略 | `d4b475e6` | 预校验先于建连、SQLite/未接线后端 `Unsupported`、无降级档位；`tls_config_tests` 6 passed / 1 ignored（真 TLS 未跑） | PASS（P3×4） |
+| 8 | RLS/脱敏/撤销密钥 fail-open | `a80d62c2` | RLS 冲突返回 `1 = 0`、全掩码保留、撤销/过期密钥拒绝检索；core lib / crypto 142 / observability 64 全绿 | PASS（P2×1 + P3×2） |
+
+### P1 组（Task 9~16）
+
+| Task | 问题 | Commit | 行为级证据（摘要） | 复核 |
+|---|---|---|---|---|
+| 9 | 查询超时未覆盖所有路径（F-09） | `6b4abd9b` | 4 个 inherent 方法 + `query_prepared` 路由统一超时；新增 `DbError::QueryTimeout`（DB005/504/gRPC 4）；core lib 2897 passed | PASS（P3×2） |
+| 10 | 内层池容量与 `max_size` 不一致 | `00a4c83a` | 内层容量对齐外层配置，回归通过 | PASS |
+| 11 | L2 命中仍回源 DB（F-11） | `7d016a41` | L2 存完整实体 JSON、命中即水化不触达 DB、损坏条目自愈；44 + 35 测试全绿 | PASS（P3×2） |
+| 12 | PG 主键判定到列级（F-RT1） | `027ceb3a` | `kcu.column_name` 列级判定，收口 Task 3 条件项 | PASS |
+| 13 | SingleFlight 取消不安全（F-12）/ 事务 Drop 不等回滚（F-13tx）/ prepared 句柄不持久（F-13） | `a70acfd2`、`442a4ed4`、`d1faa3df` | LeaderGuard RAII + Cancelled 回源；Drop 专用线程 block_on + join；`prepared_execute_fn` 接线下沉到连接级；`singleflight_cancel_tests` / `transaction_drop_tests` 26 / `prepared_cache_wiring` 全绿 | PASS（P2-1 条件项已由 `a96c4117` 闭环：注释据实修正 + env 门控真实驱动验证测试） |
+| 14 | 真实库 CI env 错误 + 门禁不阻断 | `899f97a4` | `.github/workflows/ci.yml` 修正 `SZ_ORM_MYSQL_URL` / `SZ_ORM_PG_URL`，main 分支阻断 | PASS |
+| 15 | MSRV 与 sqlx 0.9 不符 | `ff3c4561` | `rust-version = 1.94` + `["1.94","stable"]` 矩阵；`cargo +1.94.0 check -p sz-orm-sqlx --locked` 通过 | PASS |
+| 16 | 三后端性能预算缺失 | `2b3e01b0` | bench 预算按 SQLite/MySQL/PG 分档 + `real-bench` 编译修复 | PASS |
+
+### P2 组（Task 17~19）与 Task 20 验收修复
+
+| Task | 内容 | Commit | 证据 |
+|---|---|---|---|
+| 17 | 发布矩阵按依赖拓扑生成 | `eb52b4e6` | `scripts/check-publish-matrix.py` PASS（71 crates / 12 拓扑批次） |
+| 18 | 稳定性/默认 feature/安装口径对齐 | `0a7cffcd` | `STABILITY.md` v11.0.0、core README 10.13、Redis L2 opt-in、PyPI/npm 从源码构建 |
+| 19 | 幻影测试改行为级断言 | `8600fff8` | 3 个幻影测试改写；P3 存量豁免 182 → 180；门禁硬化 |
+| 20-a | 事务 Drop 复核 P2-1 闭环 | `a96c4117` | 注释据实（跨 runtime IO 约束）+ `transaction_drop_real_driver_tests.rs`（env 门控 MySQL，未跑登记） |
+| 20-b | 断路器半开重熔测试确定性化 | `0833ae31` | 全量跑实测 1 failed（10ms 竞态）→ 60s 阈值 + 回拨 `last_failure_at`，10/10 复跑通过 |
+| 20-c | 事务持有期边界测试放宽余量 | `761db83` | 全量跑实测 1 failed（50ms 对 100ms）→ 5s 阈值，`transaction_timeout_test` 11 passed |
+| 20-d | G35 六处死链修复 | `f49f2e65` | `check-doc-links.py` 0 死链 |
+| 20-e | G9 凭据扫描与 G28 可读红牌 | `39c7a1bc` | `check-secrets.py` OK；G28 缺失文档改为明确 FAIL（判定不变） |
+| 20-f | sz-orm-back rustfmt 遗漏 | `e9ac51f` | 73/73 包 `cargo fmt --check` 通过 |
+
+## 三、验收矩阵（Task 20 Step 1~2）
+
+### 3.1 Rust 门禁
+
+| # | 命令 | 结果 | 退出码 |
+|---|---|---|---|
+| G1 | `cargo fmt --manifest-path <pkg>/Cargo.toml -- --check`（73 包逐包） | 73/73 已格式化 | 0 |
+| G2 | `cargo check --workspace --all-targets` | Finished（11m15s） | 0 |
+| G3 | `cargo clippy --workspace --all-targets -- -D warnings` | 无告警 | 0 |
+| G4 | `cargo test --workspace` | **451 个测试套件全部 ok：12773 passed / 0 failed**；唯一非零退出源是 `sz-orm-python` lib 测试进程因驱动未设 `PYTHONHOME` 报 `init_fs_encoding` 无法初始化 Python（环境问题，非用例失败），单独以 `PYTHONHOME='C:\Program Files\Python'` 复跑 **39 passed**，退出码 0 | 1（环境）→ 0 |
+| G5 | `cargo doc --workspace --no-deps` | Finished（驱动阶段 `doc-workspace`） | 0 |
+| G6 | `cargo audit` / `cargo deny check` | 13 条依赖 CVE 未豁免（见第六节），deny advisories 红、bans/licenses/sources 通过 | 1 |
+| G10 | `cargo check -p sz-orm-core --all-features` | Finished（3m39s） | 0 |
+| G10' | `cargo check --workspace --all-targets --all-features` | **环境阻断**：`aws-lc-sys 0.47.0` 构建脚本 `cl.exe` 编译 `stdalign_check.c` 失败（exit 2），非代码缺陷，见第六节 | 101（not-run） |
+
+> G1 说明：本机 `cargo fmt --all -- --check` 因仓库路径含中文 + Windows 路径长度限制报 `os error 206`，改用逐包 `--manifest-path` 等价执行（73 包全覆盖）。
+
+### 3.2 Python 项目门禁
+
+| # | 命令 | 结果 | 退出码 |
+|---|---|---|---|
+| G9 | `python scripts/check-sql-injection-auto.py --strict` | 45/45 Safe | 0 |
+| G9 | `python scripts/check-secrets.py` | OK: no secrets detected（2754 文件） | 0 |
+| G8 | `python scripts/check-unsafe-audit.py` | 通过（36 误报登记） | 0 |
+| G26 | `python scripts/check-ci-deny-sync.py` | CI 14 == deny.toml 14 | 0 |
+| G30 | `python scripts/check-phantom-tests.py` | 硬规则 0 命中；存量豁免 180 条 | 0 |
+| G33 | `python scripts/check-doc-version-consistency.py` | 18 处版本声明一致 | 0 |
+| G19 | `python scripts/check-publish-consistency.py --check-crates-io` | 通过 | 0 |
+| 17 | `python scripts/check-publish-matrix.py` | PASS | 0 |
+| G12 | `python scripts/check-doc-consistency.py` | 通过（含知识图谱新鲜度） | 0 |
+| G35 | `python scripts/check-doc-links.py` | 0 死链（整改前 6 处） | 0 |
+| G27 | `python scripts/check-gate-scripts.py` | 通过 | 0 |
+| G28 | `python scripts/check-security-doc-version.py` | **FAIL：`docs/Security.md` 不存在**（基线即红，见第六节） | 1 |
+
+### 3.3 Python 绑定测试
+
+| 命令 | 结果 | 退出码 |
+|---|---|---|
+| `python -m pytest tests/test_pool_crud.py tests/test_pool_transaction.py -q` | 13 passed | 0 |
+| `cargo test -p sz-orm-python --lib`（`PYTHONHOME='C:\Program Files\Python'`） | 39 passed | 0 |
+
+## 四、独立红队复核汇总
+
+### 4.1 逐任务复核
+
+P0 组 8 个任务 + P1 组 8 个任务全部由非实施者子代理独立复核并出具回执（正文见本轮对话记录）。结论分布：
+
+| 任务 | 结论 | 关键问题 |
+|---|---|---|
+| Task 1 CTE | PASS | P3×2（建议级） |
+| Task 2 SQLite 解码 | PASS | — |
+| Task 3 内省 | 条件 PASS（P1×1） | **F-RT1**：PG `is_pk` 用 `tc.constraint_name` 做表级判定 → 由 `027ceb3a` 改列级并复验闭环 |
+| Task 4 Python CRUD | PASS | P3×4；红证据由复核者用基线二进制独立复现（5 failed，`DID NOT RAISE`） |
+| Task 5 Python 事务 | PASS | P3×2 |
+| Task 6 JWT | PASS | P3×1 |
+| Task 7 TLS | PASS | P3×4 |
+| Task 8 fail-closed | PASS（P2×1） | 同族 `get_latest_key`/`get_key_by_version` 仍无状态门 → 登记（见 6.5） |
+| Task 9 超时 | 条件 PASS（P1×1） | **P1-1**：batch/位置式路径绕过 inherent 包装 → 由 `4dcfa9a` 收口 |
+| Task 10 池容量 | PASS | — |
+| Task 11 L2 | PASS | P3×2（含 L2 JSON 无类型标签的跨类型共享边界） |
+| Task 12 SingleFlight + prepared | 条件通过（P1×1） | **P1-2**：句柄是"池闭包"而非连接级 → 由 `4dcfa9a` 加三条守卫收口 |
+| Task 13 Drop 回滚 | 条件 PASS（P2×1） | 复核者证明实施者"worker 通道"推理不成立 → `a96c4117` 据实修正注释；**P1-3** 由 `60c99bf` 接入 CI |
+| Task 14 真实库 CI | PASS | — |
+| Task 16 性能预算 | PASS | — |
+
+### 4.2 P1 组红队终评（整改前）
+
+P0 组终评：**PASS 无条件放行**（P0=0/P1=0/P2=0/P3=2）。
+
+P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 均已在同一批次内收口（未留到下一批）：
+
+| 编号 | 问题 | 收口方式 | 验证 |
+|---|---|---|---|
+| P1-1 | `execute_batch`/`execute_batch_params`/`query_values(_with_params)` 走 trait 方法绕过超时 | `4dcfa9a` 新增 4 个 inherent 包装（整批一次总时限） | 4 个超时测试 + 1 个直通测试；revert 即挂死 |
+| P1-2 | prepared 命中在**另一条**连接执行：事务丢可见性、容量 1 自阻塞、fetch 无超时 | `4dcfa9a`：`prepared_handle_cross_connection_safe` 守卫（事务中/容量 1 绕过）+ 命中路径纳入 `query_timeout` | 守卫判定 6 组断言 + 两面端到端（容量 1 绕过、容量 5 复用） |
+| P1-3 | 真实驱动 Drop 回滚用例 `#[ignore]`、CI 从不执行 | `60c99bf` 接入真实库 job（MySQL+PG services），另加 `schema_sync_introspection --ignored` 覆盖 F-RT1 反向断言 | 见 6.4 not-run（本机无实例） |
+
+遗留 P2（登记不阻断）：Drop `join()` 无上限（P2-1）、`QueryTimeout` 标记可重试（P2-2）、`L1L2Coordinator` 泛型约束收紧（P2-3，已入 CHANGELOG 破坏性变更）、`LeaderGuard` 窄窗（P2-4）、F-RT1 断言在 env 门控用例内（P2-5，已由 `60c99bf` 接入 CI 缓解）。
+
+> 说明：P1-1 的 `query_stream`/`query_stream_cursor` **未**纳入超时（流由调用方控制消费节奏，整段墙钟超时会误杀合法长扫描），已在 `pool.rs` 文档与 6.5 显式登记，不按"已覆盖"计算。
+
+### 4.3 P1 收口复核（第二次独立红队，复核 `4dcfa9a` + `60c99bf`）
+
+**结论：条件 PASS —— P0 = 0，P1 = 0，P2 = 2，P3 = 5。** 三项 P1 均判定“已闭环”：
+
+- P1-1：4 个 inherent 方法到位；修复前提（`PooledConnection` 只 `impl Deref<Target = dyn Connection>`、trait 默认实现内以 `&mut dyn` 递归）核实成立；`query_stream` 的不覆盖在代码注释中已显式登记；实测 118 passed。
+- P1-2：守卫接线与判定函数经行号核实，`cache.filter(|_| handles_safe)` 确实作用在缓存路径；`in_transaction()` 在生产链路是真实值（sqlx 适配器维护、`MetricsConn` 转发）；命中路径已纳入 `query_timeout`；端到端两面测试（容量 1 绕过 / 容量 5 复用）实测通过。
+- P1-3：两条 step 位于**同时具备 MySQL+PG service 与两个 URL env** 的 job；`--list` 核实 `--ignored` 集合与 `#[ignore]` 标注一致（1 + 2 个用例）；未发现预期外的 CI 红风险。
+
+新增 P2 已登记到 6.5（内层池饱和时命中路径仍需额外连接，建议下批改“命中失败回落本地执行”）。复核者另指出本报告上一版仍含占位符——已在本提交中回填。
+
+
+## 五、退出标准核对
+
+| 标准 | 结论 |
+|---|---|
+| P0：Task 1~8 合入、每个缺陷有失败→通过测试、`cargo audit` 无未处置 critical/high 生产可达漏洞、红队 P0=0 | 前两项满足；**审计项未满足**（13 条依赖 CVE，见第六节）；红队 P0=0 |
+| P1：Task 9~16 合入、真实库 CI 按配置运行、MSRV 矩阵通过、超时/池容量/L2/SingleFlight/prepared cache/事务 Drop 有测试证据、三后端预算通过、红队 P1=0 | 全部满足（真实库场景本机未跑，CI 侧按配置执行）；红队 P1 条件项已闭环 |
+| P2：Task 17~19 合入、发布矩阵覆盖、文档/默认 feature/注册表一致、幻影豁免下降、Task 20 复评登记 | 满足（豁免 182 → 180） |
+
+**总体裁定：可合并（mergeable），但不得直接发布（do not publish）**——发布前必须先关闭第六节的依赖 CVE 与 `docs/Security.md` 缺口。
+
+## 六、残余风险与未运行登记
+
+### 6.1 依赖安全公告（未处置，阻断发布）
+
+`Cargo.lock` 外部依赖版本与基线 `99b4ea30` **一致**（唯一差异是为 `sz-orm-core` 增加了一行 workspace 内部依赖 `sz-orm-sqlx`），因此下列 13 条为**预先存在、随公告库更新而新暴露**的问题，非本次整改引入：
+
+| RUSTSEC | 包 | 可达路径 | 修复版本 |
+|---|---|---|---|
+| 2026-0446/0448/0455/0552/0553/0554 | actix-http 3.20.0 | sz-orm-actix | ≥ 3.20.2 |
+| 2026-0447 | actix-web 4.18.1 | sz-orm-actix | 见公告 |
+| 2026-0594 | cookie 0.16.2 | actix-web → sz-orm-actix | 见公告 |
+| 2026-0459 | libsqlite3-sys 0.30.1 | sqlx-sqlite → sz-orm-sqlx / cli / studio（**生产路径**） | 见公告（C SQLite CVE-2026-119375） |
+| 2026-0544 | libz-sys 1.1.31 | flate2 → sz-orm-back / sz-orm-websocket / actix-http | 见公告 |
+| 2026-0592 | url 2.5.8 | sqlx-core、redis（sz-orm-core）、actix-web、tiberius | 见公告 |
+| 2026-0620 | curve25519-dalek 4.1.3 | ed25519-dalek ← nkeys ← async-nats ← sz-orm-queue（NATS feature） | 见公告 |
+| 2026-0382 | rustls-webpki 0.102.8 | async-nats / rumqttc（**已在 deny.toml 豁免**） | 0.103.16 |
+
+处置建议（下一批「依赖公告收口批」）：`cargo update` 升级 actix-web/actix-http、cookie、url、libz-sys、libsqlite3-sys（随 sqlx 补丁版）、ed25519-dalek 链；逐条做可达性判定后再决定「升级 / 登记豁免（含理由与影响面）/ 明确不受影响」。**本轮不做盲目 ignore 登记**——那会把真实风险变成假绿。
+
+### 6.2 门禁缺口
+
+- **G28 `docs/Security.md` 缺失**：该文档自 `a2d982b2` 起不在仓库中（基线即红），`scripts/run-gates-v10120-server.sh` 第 28 项长期失败。本轮仅把 traceback 改为可读 FAIL（判定不变）。需产品决策：恢复安全设计文档，或把该门禁重定向到根 `SECURITY.md` 并为后者补版本头。
+- **G10 `--all-features` 本机不可构建**：`aws-lc-sys 0.47.0`（rustls 0.23 → sqlx-core/reqwest/reqwest 0.13 等）在 Windows + 含中文路径的构建目录下 `cl.exe` 编译 `stdalign_check.c` 返回 exit 2。CI（Linux runner）可构建；本机以 `cargo check -p sz-orm-core --all-features`（exit 0）与全 workspace 默认 features 作为替代证据。
+
+### 6.3 测试稳定性修复（本轮实际发现）
+
+`cargo test --workspace` 期间抓出 2 个**基线就存在**的时序脆弱测试，均为负载下假失败，已做确定性化（非弱化断言）：
+
+1. `circuit_breaker::tests::test_circuit_breaker_half_open_failure_reopens`（10ms 阈值 + 连续断言窗口）→ `0833ae31`
+2. `transaction_timeout_test::test_hold_timeout_boundary_not_triggered`（100ms 阈值 − 50ms 睡眠）→ `761db83`
+
+### 6.4 not-run 登记（未运行，不计入通过）
+
+| 场景 | 原因 | 门控 |
+|---|---|---|
+| MySQL / PostgreSQL / Oracle 真连矩阵 | 本机无实例 | `SZ_ORM_MYSQL_URL` / `SZ_ORM_PG_URL` / Oracle 环境变量 |
+| Redis L2、NATS、MQTT 真实 broker | 本机未供给 | 各 feature + env |
+| 三后端性能预算（real-bench） | 需真实库 | `SZ_ORM_BENCH_*` |
+| TLS 真握手（对/错 CA） | 需 TLS 化 PG | `SZ_ORM_TLS_PG_URL`（`#[ignore]`，Task 20-a 新增） |
+| 事务 Drop 真实驱动（MySQL） | 需真实库 | `SZ_ORM_MYSQL_URL`（`#[ignore]`，`transaction_drop_real_driver_tests.rs`） |
+| `cargo test --workspace --tests -- --ignored` 全量 | 依赖上述实例 | 尚未执行：本机无凭据，执行只会得到 skip/失败混合，不构成证据 |
+| Python `test_equivalence.py` | 存量断言形态漂移（11 failed，与本次整改无关，基线一致） | — |
+| Python `test_async.py` | 缺 `pytest-asyncio` | 3 skipped |
+
+### 6.5 红队复核遗留登记（P2/P3，不阻断）
+
+| 级别 | 问题 | 处置 |
+|---|---|---|
+| P2 | `Transaction::drop` 的 `join()` 无上限：回滚网络挂起会阻塞调用线程（可能是 tokio worker）；`thread::spawn` 失败会在 Drop 中再次 panic | 登记；事务 drop 为边缘路径，拒绝连接时由连接丢弃兜底 |
+| P2 | `DbError::QueryTimeout` 与 `ConnectionTimeout` 同臂标记为可重试（`root_cause_is_retryable = true`），非幂等写入重试可能重复执行 | 登记；调用方重试策略应自行判定幂等性 |
+| P2 | `L1L2Coordinator` 泛型约束新增 `Serialize + DeserializeOwned`（公共 API 破坏性） | 已入 CHANGELOG「破坏性变化」，下个次版本需注记 |
+| P2 | prepared 缓存只在**外层** `max_size == 1` 时绕过；内层 sqlx 池（默认 10，可小于外层）饱和时，命中路径仍需额外一条内层连接 → 30s/`QueryTimeout`，而本地执行本可成功 | 登记；建议下批改为「命中失败/超时后回落本地 `query_with_params`」（比加更多守卫更彻底） |
+| P3 | `pool_elastic::execute_reuse` 与 `ConnectionExt::prepare_cached` 仍直接调 `get_or_prepare`，不经过新增守卫（全仓无生产调用点，且默认 `conn_id()==0` 与真实 id 不重合） | 登记；后续复用同一判定函数 |
+| P3 | 命中路径在另一条连接执行 → 会话级状态（`SET`/临时表/用户变量）不延续 | 已写入 `query_prepared` 文档的限制说明 |
+| P3 | `query_stream`/`query_stream_cursor` 不在超时覆盖内 | 已写入 `pool.rs` 文档；报告按「未覆盖」计数，不冒充全路径 |
+| P3 | 新增的 4 个超时测试在 revert 后的红形态是「挂起直至 CI 超时」而非快速失败 | 登记（建议后续用外层 `tokio::time::timeout` 包裹调用以获得确定失败） |
+| P3 | `schema_sync_introspection` 的真库用例 `CREATE TABLE IF NOT EXISTS` 后不清理，会在 CI 库留探针表 | 登记（低危，建议补 `DROP TABLE IF EXISTS`） |
+
+## 七、发布建议
+
+1. **合并**：本分支可作为整改合入（P0 全闭环、P1 条件项闭环、红队 P0/P1=0）。
+2. **发布前置**：必须先完成 6.1 依赖公告收口与 6.2 G28 决策，否则 CI 的 `cargo audit`/`cargo deny` 会红。
+3. **发布说明必须写明的破坏性变化**：SQLite 解码错误不再静默为 NULL；SchemaSync 不支持后端从「成功返回空」改为报错；Python 事务返回值由 bool 改为对象、遗留四入口改为抛错；TLS 启用但不受支持时连接失败；MSRV 提升至 1.94。

@@ -204,3 +204,14 @@ cargo build --features sz-orm-macros/db-verify
 | 变异测试杀率 | **75%**（审计改动行 3 killed/4 viable；pool.rs 全文件 333 变异体超会话预算，部分轮 17/24） | 2026-09-26 | cargo-mutants v27.1.0 --in-diff | docs/assessment/2026-09-26-gate-review-report.md |
 
 已知教训：`cargo-mutants --in-place` 被强杀时会把活跃变异体残留在源码中（`/* ~ changed by cargo-mutants ~ */` 标记）——中断后必须 `grep -rln "changed by cargo-mutants"` 检查并 `git checkout` 恢复。
+
+### v11.0.0 生产就绪整改复测（2026-12-01，worktree `sz-orm-remediation`，29+1 提交）
+
+| 维度 | 实测 | 命令 | 报告 |
+|------|------|------|------|
+| 全量测试 | **12773 passed / 0 failed**（451 个测试套件；`sz-orm-python` lib 需 `PYTHONHOME`，单独 39 passed） | `cargo test --workspace` | `docs/assessment/2026-12-01-production-readiness-retest.md` |
+| 编译/静态 | `cargo check --workspace --all-targets` 0；`cargo clippy --workspace --all-targets -D warnings` 0；`cargo doc --workspace --no-deps` 0；73/73 包 rustfmt 0 | 同左 | 同上 §3.1 |
+| 项目门禁 | G9/G8/G26/G30/G33/G19/G12/G35/G27 全 PASS；**G28（`docs/Security.md` 缺失）仍红**；`cargo deny` 13 条依赖公告未处置 | `scripts/check-*.py`、`cargo deny check` | 同上 §3.2、§6.1 |
+| 红色复测 | 逐任务非实施者复核：P0 组 PASS；P1 组初评 P1×3 → 已收口后复评 **P0=0/P1=0/P2=2/P3=5** | spawn_agent 独立复核 | 同上 §4 |
+
+发布前必须关闭两项：13 条依赖安全公告（§6.1）与 G28 缺口（§6.2）。真实库/Redis/NATS/bench/TLS 真握手等未运行场景已在报告 §6.4 登记，不计入通过。

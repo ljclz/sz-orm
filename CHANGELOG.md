@@ -23,6 +23,38 @@
 
 ## [Unreleased]
 
+### Security
+
+- **生产就绪整改批次（Task 1~20，2026-11-30 ~ 2026-12-01，分支 `fix/production-readiness-remediation`，基线 `99b4ea30`，29 提交）**——依据 `docs/assessment/2026-11-30-production-readiness-assessment.md` 的 P0/P1/P2 清单逐项整改，复评结论见 `docs/assessment/2026-12-01-production-readiness-retest.md`：
+  - **P0 组**：CTE 慢路径丢参数（`3a354927`）、SQLite 解码失败静默变 NULL（`163383e5`）、schema 内省空实现改分后端真实实现且未支持后端失败关闭（`0713cc2e`，PG 列级主键判定由 `027ceb3a` 收口）、Python CRUD 字符串拼接改白名单+绑定（`8fe83f4b`）、Python 遗留事务四入口失败关闭（`d85b0570`）、JWT `token_use`/`iss`/`aud` 三臂校验与未配置受众即全拒（`294aff34`）、TLS 配置不再被静默忽略（`d4b475e6`）、RLS/脱敏/撤销密钥 fail-closed（`a80d62c2`）
+  - **P1 组**：查询超时覆盖批量与位置式执行路径（`6b4abd9b` + `4dcfa9a`）、内层池容量对齐（`00a4c83a`）、L2 命中存完整实体且不再回源（`7d016a41`）、SingleFlight 取消安全（`a70acfd2`）、prepared 句柄持久化及跨连接安全守卫（`d1faa3df` + `4dcfa9a`）、事务 Drop 等待回滚完成（`442a4ed4`）、真实库 CI 环境变量与阻断（`899f97a4`）、MSRV 对齐 sqlx 0.9（`ff3c4561`）、三后端性能预算（`2b3e01b0`）
+  - **P2 组**：发布矩阵按依赖拓扑生成（`eb52b4e6`）、STABILITY/默认 feature/安装口径对齐（`0a7cffcd`）、幻影测试改行为级断言（`8600fff8`）
+
+### Changed（破坏性）
+
+- SQLite 解码错误不再静默降为 `NULL`，改为返回 `DbError`（`163383e5`）
+- `SchemaSync` 对不支持的后端由「成功返回空表清单」改为 `DbError::Unsupported`（`0713cc2e`）
+- Python 绑定：`Pool.begin_transaction/commit_transaction/rollback_transaction/execute_transaction` 四个遗留入口改为抛错并指向 `create_transaction()`；`update/delete/find` 的 `where` 由字符串改为 JSON 对象（`8fe83f4b`、`d85b0570`）
+- `CacheCoordinator`/`L1L2Coordinator` 的泛型约束由 `T: Clone` 收紧为 `T: Clone + Serialize + DeserializeOwned`（L2 需存完整实体，`7d016a41`）
+- 启用 TLS 但后端不支持（SQLite/Oracle/MSSQL）时连接失败，不再静默降级明文（`d4b475e6`）
+- MSRV 提升至 1.94（sqlx 0.9 要求，`ff3c4561`）
+
+### Fixed
+
+- 新增 `DbError::QueryTimeout`（DB005 / HTTP 504 / gRPC 4），覆盖 `query`/`query_with_params`/`execute`/`execute_with_params`/`query_values(_with_params)`/`execute_batch(_params)`（`6b4abd9b`、`4dcfa9a`）
+- prepared 句柄在未提交事务中或池容量为 1 时绕过缓存，避免跨连接读到事务外数据与二次 acquire 自阻塞（`4dcfa9a`）
+- 两个基线既有的时序脆弱测试确定性化：断路器半开重熔（`0833ae31`）、事务持有期边界（`761db83`，均为负载下假失败，非弱化断言）
+- 文档死链 6 处（`f49f2e65`）、G9 凭据扫描误报（`39c7a1bc`）、`sz-orm-back` rustfmt 遗漏（`e9ac51f`）
+
+### CI
+
+- 真实库 job 增加 `transaction_drop_real_driver_tests` 与 `schema_sync_introspection` 的 `--ignored` 运行（此前仅有 `#[ignore]`、CI 从不执行，`60c99bf`）
+
+### Known issues（未处置）
+
+- `cargo audit` / `cargo deny check` 报告 13 条依赖公告（actix-web/actix-http/cookie/url/libz-sys/libsqlite3-sys/curve25519-dalek/rustls-webpki 等，`Cargo.lock` 外部版本与基线一致，属预先存在）：**发布前必须先关闭**，处置方案见复评报告 §6.1
+- `docs/Security.md` 自 `a2d982b2` 起缺失，门禁 G28 持续红（复评报告 §6.2）
+
 - test(sz-orm-sqlx): szrsql 2026-11-27 晚终态转绿（master tip `da1b489d7`，修复提交 `d235d50eb` "CTE/set_op 参数替换下钻根修 + lock_timeout/NOWAIT 接线与 FOR UPDATE 拒缓存"）——**SZ4（CTE+绑参扩展协议 M1 guard）/SZ13（lock_timeout 失效）双修复确认，套件 23/23 ×3 轮稳定 + 裸 socket 匿名/命名终验全过 + 零回归 integration_szrsql 8/8 + kill_recover 1/1**；SZ4/SZ13 测试注释转正已修复口径；深度差分全链五轮复评（11-20 首测 19/4 → 11-27 晚 23/23）收官，当前 master 全绿零留档（报告 §三-G，audit-verify 8 通过 0 失败）
 
 - test(sz-orm-sqlx): szrsql 2026-11-27 复评（master tip `e8aeda04c`，RLS ADV-26/27/28 根修族 + WAL 恢复 m4 根修 + RR 快照冻结合并 + PERF-22/24 + JSONB ? 系根修 69 提交）——**21 passed / 2 failed**：SZ1 转绿（**根因系 sz-orm 断言非引擎**——新 tip v 列 Describe INT8→INT4，断言硬编码 I64 失配，改 value_as_i64 多宽度解码；写路径 EXCLUDED 冲突更新全程正确）；**SZ4 真实上游缺陷复发留档**（CTE+$1 扩展协议 M1 guard——裸 socket 匿名/命名/带 OID/Describe/cast 全形态复现，简单协议字面量正常；psycopg2 探针经 mogrify 实证参数内联从未走绑参，不作协议层对照）；**SZ13 新发现上游缺陷留档**（lock_timeout 失效——被锁行带超时 FOR UPDATE 不报 55P03 返回空集，NOWAIT 55P03 正常对照）；默认套件 23 ignored 不假红 + 零回归 integration_szrsql 8/8 + kill_recover 1/1（报告 §三-F，audit-verify 8 通过 0 失败；环境教训：复测前核对监听进程 CommandLine 归属——首轮 21/2 实际打在并行 perf 实例 WAL 开旧二进制上）
