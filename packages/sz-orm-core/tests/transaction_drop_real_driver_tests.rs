@@ -1,10 +1,13 @@
 //! Task 13（F-13tx 复核 P2-1 放行条件）：真实驱动的事务 Drop 同步回滚验证。
 //!
 //! 复核发现：`Transaction::drop` 在专用线程临时 runtime 上驱动回滚——
-//! SQLite（sqlx 内部 worker 通道）完全有效；MySQL/PG 的 socket 注册在原
-//! runtime IO driver 上，跨 runtime IO 约束可能 panic 或回滚未同步生效。
-//! 本测试在真实实例可用时行为级复验：drop 后立即在新连接上查询，插入必须
-//! 不可见（服务端回滚已生效——即使临时 runtime 路径 panic 降级为断连回滚）。
+//! SQLite（libsqlite3-sys 同步调用、无 async IO 资源）完全有效；MySQL/PG 的
+//! socket 注册在原 runtime IO driver 上，跨 runtime IO 约束可能 panic 或回滚
+//! 未同步生效（降级为断连回滚）。本测试在真实实例可用时行为级复验：drop 后
+//! 立即在新连接上查询，插入必须不可见（服务端回滚已生效）。
+//!
+//! Task 20 P1-3（红队复核收口，2026-12-01）：本用例已接入
+//! `.github/workflows/ci.yml` 的真实库 job（`--ignored`），不再只是本地未跑。
 //!
 //! 凭据仅经环境变量注入；无实例时 not-run（显式 ignored，不冒充通过）。
 

@@ -528,6 +528,15 @@ jobs:
       - name: Run PostgreSQL integration tests (10 万条 + 8 任务并发)
         run: cargo test --package sz-orm-core --test integration_pg -- --ignored --nocapture --test-threads=1
 
+      # Task 20 P1-3（红队复核收口，2026-12-01）：env 门控真实驱动用例此前
+      # 只是 #[ignore]，CI 从不执行——生产上无任何自动证据。以下两个用例
+      # 分别验证「Drop 前回滚已生效」与「schema 内省列级主键判定」。
+      - name: Real-driver transaction drop rollback (MySQL)
+        run: cargo test --package sz-orm-core --test transaction_drop_real_driver_tests -- --ignored --nocapture --test-threads=1
+
+      - name: Real-DB schema introspection (MySQL + PG)
+        run: cargo test --package sz-orm-core --test schema_sync_introspection -- --ignored --nocapture --test-threads=1
+
   # ============================================================================
   # Job 5: 真实服务集成测试（真实 DB + 云服务，全部 #[ignore] 用例）
   # v10.13.0（SDET ROI-5 决策，2026-10-28）：对 main 分支阻断。
