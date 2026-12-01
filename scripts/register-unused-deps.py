@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Register unused dependencies to cargo-machete ignored list."""
 
+from __future__ import annotations
+
+
 import re
 from pathlib import Path
 

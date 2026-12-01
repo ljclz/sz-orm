@@ -23,6 +23,9 @@ sz-orm 待办项自动推送到 Jira
 - JIRA_ISSUE_TYPE: 任务类型（如 Task、Story）
 """
 
+from __future__ import annotations
+
+
 import re
 import sys
 import json
