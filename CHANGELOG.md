@@ -48,6 +48,7 @@
 - 两个基线既有的时序脆弱测试确定性化：断路器半开重熔（`0833ae31`）、事务持有期边界（`761db83`，均为负载下假失败，非弱化断言）
 - 文档死链 6 处（`f49f2e65`）、G9 凭据扫描误报（`39c7a1bc`）、`sz-orm-back` rustfmt 遗漏（`e9ac51f`）
 - sea-orm 1.1→2.0 升级在**非默认特性**下引入的编译断裂：`sz-orm-bench` 9 处 `query_all/query_one/execute(stmt)` 改签名（2.0 为 `&S: StatementBuilder`），改用等价 `*_raw(stmt)`；`Expr::col(..).eq(v)` 在 sea-query 1.0 由 `ExprTrait` 提供，补导入（`v62_perf_alignment.rs`、`regression_seaorm_alignment.rs`）。由 G10 全特性编译首次暴露
+- 停机超时路径可观测与可测：新增 `Pool::shutdown_forced_close_count()`（超时被强制放弃的在途连接累计数），新增 `test_shutdown_with_timeout_waits_until_deadline_when_in_flight` 并给空池用例补时长上界（`fb77176c`，G20 变异抽样驱动）
 
 ### CI
 

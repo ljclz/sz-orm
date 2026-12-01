@@ -75,6 +75,7 @@
 | G5 | `cargo doc --workspace --no-deps` | Finished，无 `error` 行（真实 `$LASTEXITCODE`） | 0 |
 | G6 | `cargo audit` / `cargo deny check` | 升级后 `cargo deny check` 四项全 ok（EXIT=0）；`cargo audit` 剩 3 条，均已附可达性证据登记（见 6.1） | 0 |
 | G10 | `cargo check --workspace --all-targets --all-features`（`CARGO_TARGET_DIR=C:\szt\cargo-target`） | **EXIT=0**。此前的 `aws-lc-sys` `cl.exe` 失败根因是构建目录落在中文长路径下，改用短 ASCII 目标目录后正常；全特性编译同时暴露并修复了 sea-orm 2.0 升级引入的 2 处真实编译断裂（见 6.1） | 0 |
+| G20（限定范围） | `cargo mutants -p sz-orm-core -f pool.rs -F timeout`（抽样，非 A 口径全量） | 首轮 14 变异体：**12 killed / 2 survived**；补测试后 `shutdown_with_timeout` 子集 10 变异体：**8 caught / 1 unviable / 1 逻辑等价存活**（证明见 6.6） | 2（工具在存在存活变异体时的退出码，非构建失败） |
 
 > G1 说明：本机 `cargo fmt --all -- --check` 因仓库路径含中文 + Windows 路径长度限制报 `os error 206`，改用逐包 `--manifest-path` 等价执行（73 包全覆盖）。
 
@@ -242,6 +243,17 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 | P3 | `query_stream`/`query_stream_cursor` 不在超时覆盖内 | 已写入 `pool.rs` 文档；报告按「未覆盖」计数，不冒充全路径 |
 | P3 | 新增的 4 个超时测试在 revert 后的红形态是「挂起直至 CI 超时」而非快速失败 | 登记（建议后续用外层 `tokio::time::timeout` 包裹调用以获得确定失败） |
 | P3 | `schema_sync_introspection` 的真库用例 `CREATE TABLE IF NOT EXISTS` 后不清理，会在 CI 库留探针表 | 登记（低危，建议补 `DROP TABLE IF EXISTS`） |
+
+### 6.6 G20 变异测试（本轮实际执行，限定范围）
+
+> 门禁 A 口径（`--diff-ref <上个发布 tag>` 发布 diff 变异）需要可用发布基线且耗时数小时，本轮未执行；以下为**限定范围抽样**，用于回答“本轮新增的超时/停机路径是否真被测试钉住”。
+
+- 范围：`packages/sz-orm-core/src/pool.rs` 中函数名含 `timeout` 的 14 个变异体（`cargo mutants -p sz-orm-core -f pool.rs -F timeout --jobs 2`）。
+- 首轮结果：**12 killed / 2 survived（85.7%）**，两个存活均在 `Pool::shutdown_with_timeout`：`Instant::now() >= deadline` 与 `if remaining > 0`——超时分支没有任何测试到达（既有用例都在 deadline 前归还连接）。
+- 处置（`fb77176c`）：新增 `shutdown_forced_close_count()` 观测计数 + `test_shutdown_with_timeout_waits_until_deadline_when_in_flight`（持连接越过 150ms deadline，断言真的等待、`total_count` 保持 1、强制关闭计数为 1）；给 `test_shutdown_with_timeout_fast_return_when_empty` 补时长上界断言（空池不得空转到 deadline）。
+- 复验（`shutdown_with_timeout` 子集 10 个变异体）：**8 caught / 1 unviable / 1 survived**。
+- 剩余存活等价性论证：`if remaining > 0` → `>= 0` 仅在 `remaining == 0` 时行为不同；该分支要求 `while total_count > 0` 刚成立后又立即读到 0（release 与重读之间的竞态窗口），且即便发生也只多做一次 `fetch_add(0)`（不改变任何可观测量）与一行 “0 connections force closed” 日志，故判为**逻辑等价变异体**，不视为测试缺口。
+- 口径说明：cargo-mutants 退出码 2 表示“存在存活变异体”，不是构建/运行失败；本表按 caught / unviable / 等价存活分列，不把等价体计作通过。
 
 ## 七、发布建议
 
