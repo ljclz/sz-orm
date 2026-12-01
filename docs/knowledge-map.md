@@ -191,7 +191,7 @@ Hooks / 审计 / 慢查询守卫              ⑦ 横切面（需按文档接入
 | 查 API 签名 | [docs/sz-ormAPI参考.md](sz-ormAPI参考.md) + rustdoc（`cargo doc --workspace --no-deps`） |
 | 理解架构与设计决策 | [docs/sz-orm架构设计.md](sz-orm架构设计.md) + [docs/adr/](adr/README.md) |
 | 从 SQLx/Diesel/SeaORM 迁移 | [docs/migration-guide-sqlx.md](migration-guide-sqlx.md) / [diesel](migration-guide-diesel.md) / [seaorm](migration-guide-seaorm.md) |
-| 看安全策略与漏洞披露 | [docs/Security.md](Security.md) |
+| 看安全策略与漏洞披露 | [SECURITY.md](../SECURITY.md) |
 | 看 API 稳定性/契约 | [docs/API-STABILITY.md](API-STABILITY.md) / [docs/api-contracts.md](api-contracts.md) |
 | 遵守工程规范与门禁 | [AGENTS.md](../AGENTS.md) + [docs/sz-orm-engineering-practices.md](sz-orm-engineering-practices.md) |
 | 查术语中英对照 | [docs/glossary-zh-en.md](glossary-zh-en.md) |

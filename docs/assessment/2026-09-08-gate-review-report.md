@@ -89,7 +89,8 @@
 
 ## 事件总线
 
-`ReviewCompleted` 已追加至 [events.jsonl](../audit/events.jsonl)。
+`ReviewCompleted` 已追加至 `audit/events.jsonl`（历史事件总线，随 2026-09 审计流程退役；
+当前审计证据链见 `docs/assessment/` 目录）。
 
 ---
 

@@ -10,7 +10,7 @@
 | API 查询 | [sz-ormAPI参考.md](sz-ormAPI参考.md) |
 | 架构理解 | [sz-orm架构设计.md](sz-orm架构设计.md) |
 | 学习路径 | [sz-orm学习路线图.md](sz-orm学习路线图.md) |
-| 从其他 ORM 迁移 | [migration/](migration/) |
+| 从其他 ORM 迁移 | [migration-guide-sqlx.md](migration-guide-sqlx.md) |
 | 工程规范 | [sz-orm-engineering-practices.md](sz-orm-engineering-practices.md) |
 
 ## 文档结构
@@ -32,7 +32,7 @@
 | 文档 | 说明 |
 |------|------|
 | [sz-orm-engineering-practices.md](sz-orm-engineering-practices.md) | 37 道门禁 + 五维审查 + AI 辅助开发约束 |
-| [Security.md](Security.md) | 安全设计（SQL 注入防护、连接池安全、脱敏） |
+| [SECURITY.md](../SECURITY.md) | 安全设计（SQL 注入防护、连接池安全、脱敏） |
 | [ADR与生产Bug定位规范.md](ADR与生产Bug定位规范.md) | ADR 编写规范与生产 Bug 定位流程 |
 
 ### 3. 对比分析

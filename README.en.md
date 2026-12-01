@@ -726,7 +726,7 @@ See [Performance Benchmark Report](bench-comparison/BENCHMARK_REPORT.md) for ful
 | [Architecture Design](docs/sz-orm架构设计.md) | Workspace architecture overview |
 | [Engineering Practices](docs/sz-orm-engineering-practices.md) | 37 gates + test pyramid T1-T6 |
 | [Comparison with Mainstream ORMs](docs/sz-orm与同类产品对比分析.md) | Diesel / SeaORM / SQLx comparison |
-| [Security](docs/Security.md) | Security baseline and threat model |
+| [Security](SECURITY.md) | Security baseline and threat model |
 | [API Contracts](docs/api-contracts.md) | Public API stability contracts |
 
 ## License
