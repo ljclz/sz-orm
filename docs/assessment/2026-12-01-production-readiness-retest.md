@@ -193,7 +193,8 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 ### 6.2 门禁缺口
 
 - **G28 已修复（PASS）**：`docs/Security.md` 自 `a2d982b2` 起已迁移为仓库根 `SECURITY.md`（GitHub 标准位置），但门禁仍指旧路径 → 长期假红，且根文档版本头真实漂移到 v1.2.0。处置：`check-security-doc-version.py` 改为按真实位置判定（根 `SECURITY.md`，保留旧路径回退），根文档版本声明更新为 11.0.0。实测 PASS（exit 0）。
-- **门禁脚本 GBK 打印假红（G27/G28/G26 同型）**：脚本判定已通过、却在打印 ✅ 时抛 `UnicodeEncodeError` 变成 exit 1（内容 16==16 仍报红）。三脚本统一加 `sys.stdout.reconfigure(encoding="utf-8", errors="replace")`，实测均 exit 0。
+- **门禁脚本 GBK 打印假红（系统性）**：脚本判定已通过、却在打印 ✅/⚠️ 时抛 `UnicodeEncodeError` 变成 exit 1（G26 内容 16==16 仍报红；G8/G16/G17/G30 同型）。处置：`scripts/*.py` 中所有会打印 emoji 的检查器统一加 `sys.stdout.reconfigure(encoding="utf-8", errors="replace")`（共 22 个，含首次修复的 G26/G27/G28）；实测 G8/G16/G17/G30 均 exit 0。
+- **G17 首次跑出真实越界并归零**：`sz-orm-core` 新增 dev-dependency `sz-orm-sqlx`（两个真驱动集成测试使用），按门禁提示登记入 `CORE_ALLOWLIST` 并注明“仅 dev、不进生产图”，G17 exit 0。
 - **G10 `--all-features` 本机不可构建**：`aws-lc-sys 0.47.0`（rustls 0.23 → sqlx-core/reqwest/reqwest 0.13 等）在 Windows + 含中文路径的构建目录下 `cl.exe` 编译 `stdalign_check.c` 返回 exit 2。CI（Linux runner）可构建；本机以 `cargo check -p sz-orm-core --all-features`（exit 0）与全 workspace 默认 features 作为替代证据。
 
 ### 6.3 测试稳定性修复（本轮实际发现）

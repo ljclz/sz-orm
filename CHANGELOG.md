@@ -51,7 +51,8 @@
 ### CI
 
 - 真实库 job 增加 `transaction_drop_real_driver_tests` 与 `schema_sync_introspection` 的 `--ignored` 运行（此前仅有 `#[ignore]`、CI 从不执行，`60c99bf`）
-- 门禁脚本 Windows GBK 假红修复：`check-security-doc-version.py` / `check-gate-scripts.py` / `check-ci-deny-sync.py` 统一 `stdout.reconfigure(utf-8)`（此前判定已通过仍在打印 ✅ 时抛 `UnicodeEncodeError`，G26/G27/G28 均为假红）
+- 门禁脚本 Windows GBK 假红修复（系统性）：`scripts/*.py` 中 22 个会打印 ✅/⚠️ 的检查器统一 `stdout.reconfigure(utf-8)`——此前判定已通过仍在打印时抛 `UnicodeEncodeError`，G8/G16/G17/G26/G27/G28/G30 均曾假红
+- G17 登记 `sz-orm-core` 的 dev-dependency `sz-orm-sqlx`（仅用于 `schema_sync_introspection` / `transaction_drop_real_driver_tests` 两个真驱动测试，不进生产依赖图）
 - G28 门禁改指仓库根 `SECURITY.md`（`docs/Security.md` 自 `a2d982b2` 已迁移为根文档，门禁长期指错路径），根文档版本声明补到 11.0.0
 
 ### Known issues（上游阻塞，已登记）

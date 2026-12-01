@@ -26,6 +26,11 @@ import os
 import subprocess
 import sys
 
+# Windows GBK 控制台无法编码 ✅/⚠️ 等符号：判定完成后再打印会抛
+# UnicodeEncodeError 把 PASS 变成 exit 1（2026-12-01 系统性修复）。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # 内置关键模块子集（变更高频/语义敏感，优先保障测试质量）

@@ -23,6 +23,11 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+# Windows GBK 控制台无法编码 ✅/⚠️ 等符号：判定完成后再打印会抛
+# UnicodeEncodeError 把 PASS 变成 exit 1（2026-12-01 系统性修复）。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = Path(__file__).resolve().parent.parent
 EXCLUDE_DIRS = {
     ".git", "target", "node_modules", ".cargo", "__pycache__",
