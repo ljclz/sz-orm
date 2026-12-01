@@ -188,6 +188,8 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 
 **升级后复验**：`cargo check --workspace --all-targets` EXIT=0；`cargo clippy --workspace --all-targets -- -D warnings` EXIT=0；`cargo deny check` advisories/bans/licenses/sources 全 ok、EXIT=0；全量测试见 3.1 G4 行。
 
+> **范围说明（`bench-comparison/`）**：它是**独立 workspace**（不在根 members、自带 `Cargo.lock`、不进 CI 也不发布），仍锁 `rusqlite 0.32` + `sea-orm 1.1`，因此仍携带 RUSTSEC-2026-0459 的旧 libsqlite3-sys。尝试同步升级时发现它对 `sea_orm` 有 43 处调用（`sea-orm 2.0` 为破坏性大版本），属独立的基准工具迁移，本轮已回退该处改动并登记为后续项；根 workspace 的 `cargo audit`/`cargo deny` **不覆盖**该目录。
+
 ### 6.2 门禁缺口
 
 - **G28 已修复（PASS）**：`docs/Security.md` 自 `a2d982b2` 起已迁移为仓库根 `SECURITY.md`（GitHub 标准位置），但门禁仍指旧路径 → 长期假红，且根文档版本头真实漂移到 v1.2.0。处置：`check-security-doc-version.py` 改为按真实位置判定（根 `SECURITY.md`，保留旧路径回退），根文档版本声明更新为 11.0.0。实测 PASS（exit 0）。
