@@ -77,6 +77,8 @@
 | G10 | `cargo check --workspace --all-targets --all-features`（`CARGO_TARGET_DIR=C:\szt\cargo-target`） | **EXIT=0**。此前的 `aws-lc-sys` `cl.exe` 失败根因是构建目录落在中文长路径下，改用短 ASCII 目标目录后正常；全特性编译同时暴露并修复了 sea-orm 2.0 升级引入的 2 处真实编译断裂（见 6.1） | 0 |
 | G22（限定范围） | `cargo llvm-cov -p sz-orm-core --lib --summary-only` | **行覆盖 90.58%**（98479 行 / 9273 未覆盖），函数 86.63%，区域 89.41%；关键文件：`pool.rs` 85.95%、`query.rs` 88.17%、`error.rs` 94.50%。全 workspace 插桩未跑（见 6.7） | 0 |
 | G20（限定范围） | `cargo mutants -p sz-orm-core -f pool.rs -F timeout`（抽样，非 A 口径全量） | 首轮 14 变异体：**12 killed / 2 survived**；补测试后 `shutdown_with_timeout` 子集 10 变异体：**8 caught / 1 unviable / 1 逻辑等价存活**（证明见 6.6） | 2（工具在存在存活变异体时的退出码，非构建失败） |
+| G13 | `bash scripts/audit-verify.sh docs/assessment/2026-12-01-production-readiness-retest.md`（Git Bash） | 首次跑出 fail-closed：本报告原无 `file:line` 引用；补“证据索引”后 **10/10 通过、0 警告**（见第八节） | 0 |
+| G21 | `cargo test -p sz-orm-auth --test security_attacks` / `-p sz-orm-crypto --test kat` / `-p sz-orm-core --features multi-tenant-enhanced --test security_attacks` | 5 + 4 + 4 passed，0 failed（JWT 伪造/过期/弱密钥、密码学 KAT、租户越权/注入向量） | 0 |
 
 > G1 说明：本机 `cargo fmt --all -- --check` 因仓库路径含中文 + Windows 路径长度限制报 `os error 206`，改用逐包 `--manifest-path` 等价执行（73 包全覆盖）。
 
@@ -272,3 +274,16 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 1. **合并**：本分支可作为整改合入（P0 全闭环、P1 条件项闭环、红队 P0/P1=0）。
 2. **发布前置**：仅剩 6.1 的 3 条已登记公告需产品签字确认（均非本轮引入，含可达性证据与上游跟踪点）；G28 已归零。
 3. **发布说明必须写明的破坏性变化**：SQLite 解码错误不再静默为 NULL；SchemaSync 不支持后端从「成功返回空」改为报错；Python 事务返回值由 bool 改为对象、遗留四入口改为抛错；TLS 启用但不受支持时连接失败；MSRV 提升至 1.94。
+
+## 八、证据索引（file:line，G13 反查）
+
+- 停机超时观测计数字段 packages/sz-orm-core/src/pool.rs:1624 [must-contain: shutdown_forced_close_count]
+- 观测计数 getter packages/sz-orm-core/src/pool.rs:3031 [must-contain: shutdown_forced_close_count]
+- 停机超时入口实现 packages/sz-orm-core/src/pool.rs:3052 [must-contain: shutdown_with_timeout]
+- 工作区版本号 Cargo.toml:6 [must-contain: version]
+- MSRV 声明 Cargo.toml:10 [must-contain: rust-version]
+- cookie 公告登记 deny.toml:97 [must-contain: RUSTSEC-2026-0594]
+- curve25519-dalek 公告登记 deny.toml:103 [must-contain: RUSTSEC-2026-0620]
+- rustls-webpki 公告登记 deny.toml:48 [must-contain: RUSTSEC-2026-0382]
+- 真实库 job 的 ignored 用例 .github/workflows/ci.yml:526 [must-contain: integration_mysql]
+- 安全文档版本头 SECURITY.md:3 [must-contain: 11.0.0]
