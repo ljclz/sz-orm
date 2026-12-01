@@ -502,7 +502,10 @@ mod tests {
         assert_eq!(result.pool_name, "init_pool");
         assert_eq!(result.total_tables, 0, "fresh manager must have no tables");
         assert_eq!(result.total_rows, 0, "fresh manager must have no rows");
-        assert!(result.output_path.is_file(), "backup must still write a real file");
+        assert!(
+            result.output_path.is_file(),
+            "backup must still write a real file"
+        );
         let _ = std::fs::remove_file(&result.output_path);
         let _ = std::fs::remove_dir(&temp_dir);
     }
