@@ -14,6 +14,11 @@ import re
 import sys
 from pathlib import Path
 
+# Windows GBK 控制台无法编码 ✅/❌，会在判定已通过后抛 UnicodeEncodeError 变成假红
+# （2026-12-01 与 G28/G27 同类问题现场复现：内容 14==14 仍 exit 1）。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = [ROOT / ".github" / "workflows" / "security.yml",
              ROOT / ".github" / "workflows" / "ci.yml"]

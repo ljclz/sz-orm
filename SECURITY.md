@@ -1,13 +1,15 @@
 # Security Policy
 
+> 版本：v11.0.0（与 `Cargo.toml` 的 `workspace.package.version` 同步；门禁 G28 校验此行）
+
 ## Supported Versions
 
-SZ-ORM 当前处于 v1.2.0 阶段，仅对最新主版本提供安全更新。
+SZ-ORM 当前处于 v11.0.0 阶段，仅对最新主版本提供安全更新。
 
 | Version | Supported          |
 |---------|--------------------|
-| 1.2.x   | ✅ 安全更新         |
-| < 1.2   | ❌ 不支持           |
+| 11.x    | ✅ 安全更新         |
+| < 11    | ❌ 不支持           |
 
 ## Reporting a Vulnerability
 

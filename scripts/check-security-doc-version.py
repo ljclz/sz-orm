@@ -13,9 +13,19 @@ import re
 import sys
 from pathlib import Path
 
+# Windows GBK 控制台无法编码 ✅/❌ 等符号，会在判定已通过后抛
+# UnicodeEncodeError 变成假红（G37 同类问题，2026-12-01 G28 处置时复现）。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = Path(__file__).resolve().parent.parent
 CARGO = ROOT / "Cargo.toml"
-SECURITY = ROOT / "docs" / "Security.md"
+# Task 20 P0 处置（2026-12-01）：安全策略文档自 a2d982b2 起已从
+# `docs/Security.md` 移到仓库根 `SECURITY.md`（GitHub 标准位置，安全策略
+# 才能在仓库首页被自动识别）。门禁此前仍指旧路径，导致长期假红。
+# 现按「真实文档位置」判定，并保留旧路径作为兼容回退。
+SECURITY_CANDIDATES = [ROOT / "SECURITY.md", ROOT / "docs" / "Security.md"]
+SECURITY = next((p for p in SECURITY_CANDIDATES if p.is_file()), SECURITY_CANDIDATES[0])
 
 
 def workspace_version():
@@ -32,8 +42,7 @@ def workspace_version():
 
 def security_doc_version():
     if not SECURITY.is_file():
-        # Task 20（2026-12-01 验收）：docs/Security.md 自 a2d982b2 起已不在仓库中，
-        # 原实现直接 read_text 爆 FileNotFoundError traceback——门禁不可读。
+        # Task 20（2026-12-01 验收）：两份候选文档都不存在时才判红。
         # 判定不变（仍为红牌/fail-closed），仅把缺失文件转成明确的失败原因。
         return None
     text = SECURITY.read_text(encoding="utf-8", errors="replace")
@@ -47,7 +56,7 @@ def main():
     ws_ver = workspace_version()
     doc_ver = security_doc_version()
     print(f"  workspace.package.version = {ws_ver}")
-    print(f"  docs/Security.md 版本头   = {doc_ver}")
+    print(f"  {SECURITY.relative_to(ROOT).as_posix()} 版本头   = {doc_ver}")
 
     if not ws_ver:
         print("  ❌ 无法从 Cargo.toml 读取 workspace.package.version")
@@ -59,12 +68,12 @@ def main():
                 "（安全设计文档缺失；恢复该文档或重定向本门禁后重新验收）"
             )
             return 1
-        print("  ❌ docs/Security.md 未找到 `版本：vX.Y.Z` 头（文档漂移高风险）")
+        print("  ❌ 安全策略文档未找到 `版本：vX.Y.Z` 头（文档漂移高风险）")
         return 1
     if ws_ver == doc_ver:
         print("  ✅ PASS：安全文档版本与工作空间版本一致")
         return 0
-    print(f"  ❌ FAIL：安全文档版本 {doc_ver} 与工作空间版本 {ws_ver} 不一致（请更新 docs/Security.md）")
+    print(f"  ❌ FAIL：安全文档版本 {doc_ver} 与工作空间版本 {ws_ver} 不一致（请更新 {SECURITY.relative_to(ROOT).as_posix()}）")
     return 1
 
 
