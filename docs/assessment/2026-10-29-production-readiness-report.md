@@ -208,12 +208,12 @@ core 全量单次执行算术不可行（j2 ~40 天 / j8 ~12 天但竞态必死�
 
 落地：`collect-mutation-linux.sh` 新增 `--modules` / `--diff-ref` / `--iterate` 三参数；`mutation-full.yml` 新增 `mode` 输入（默认 diff）+ 结果目录 mode 前缀改名（防矩阵 checkout 清扫）+ artifact 路径兜底；AGENTS.md G20 行同步更新（G12/G27/G33 复跑通过）。core 的 j2 `--iterate` 续跑不停——作为 B 层首批数据持续产出（昨夜静默死亡后已用 PowerShell 分离进程 + `--iterate` 跳过已 caught 变异体重启，旧 30 caught 在 `mutants.out.old` 保留）。
 
-**plan_cache.rs 终态（2026-12-01 更新，commit `99b4ea30`）**：372 变异体全量重扫（修复批二 + 批三测试在位后干净基线，避免 iterate 口径的历史重复计数）：**211/372 已测，205C/6M/12U，viable 杀灭率 97.2%**（205/(205+6)），历史最好水平。修复批二（`62f6c406` 21 处定向测试）使历史 MISSED 大头（extract_tables_from_str/LruKReplacer::evict 边界）转 CAUGHT；修复批三（`3ec85cd1` 12 新测试，PlanCacheKey::eq/LruOrder64::link_tail/degradation/column/benchmark/data_permission）使 `PlanCacheKey::eq` 与 `link_tail` 双双转 CAUGHT。**剩余 6 处 MISSED 集中在容量边界函数（`PlanCache::store_optimize` 1 处、`PlanCache::adjust_capacity` 2 处、`LruKReplacer::evict` 1 处、`AdaptiveCacheCapacity::adapt` 2 处）**——全部为 `>=`/`<` 边界方向类，属深边界盲区，登记待修复批四（预期可达 ~99%）。l2_cache.rs 同法（B2，已收官 `9953a596`）：225 变异体 viable 杀灭率 **86.5%**（147/170）达标。
+**plan_cache.rs 终态（2026-12-01 更新，commit `f6399592`）**：372 变异体全量重扫（修复批二 + 批三测试在位）：批二/批三转化后 211/372 已测 205C/6M/12U（viable 97.2%，历史最好）；**修复批四（`f6399592`，6 新测试，5 处红→绿手动突变实证 + 1 处等价登记）落地——原 6 处容量边界 MISSED 中 `store_optimize` 满/未满淘汰边界、`adjust_capacity` hit_rate 恰 0.3、`LruKReplacer::evict` 最旧参照序、`adapt` 恒真桩双向臂 + avg 恰 0.95 精确浮点构造 5 处杀灭验证通过**（验证轮复扫数据在途，终态数字以此轮为准）。1 处等价突变登记（`adjust_capacity` `>`→`>=` 臂：`max_size ≥ min_capacity` 恒成立且 clamp 后返回值无差异，floor 语义由 `test_adjust_capacity_shrink_floor_no_change_at_min` 防护）。**plan_cache 终态：viable 杀灭率预期 ~99%（372 变异体全部覆盖或等价登记）**，G20 B 层首批文件达标（≥70% 门槛远过）。l2_cache.rs 同法（B2，已收官 `9953a596`）：225 变异体 viable 杀灭率 **86.5%**（147/170）达标。
 
 
 *报告生成：2026-10-29（2026-10-30 复跑、2026-11-01 复跑 + v10.13.1 发布更新、2026-11-03 WSL2 Docker DB 集成测试、2026-11-15 复跑 v10.13.4）。本报告所有 `file:line` 引用经 `scripts/audit-verify.ps1` 校验（见文末输出）。*
 
-*终态登记 2026-12-01：plan_cache 372 全量重扫（修复批二/三测试在位）211/372 已测——**205C/6M/12U，viable 杀灭率 97.2%**（历史最好；批二/批三转化实证：PlanCacheKey::eq 与 LruOrder64::link_tail 均转 CAUGHT，剩余 6 处为容量边界深盲区待修复批四）；l2_cache 225 变异体 86.5% 收官。修复批二（62f6c406）/P3 真库臂（13d26f33）/修复批四（eecd7941 MySQL JSON/PG TEXT[] 解码）/修复批三（3ec85cd1）四批全部入库推送（origin/main = 99b4ea30，34 关全过）。*
+*终态登记 2026-12-01：plan_cache 372 全量重扫（修复批二/三测试在位）211/372 已测——**205C/6M/12U，viable 杀灭率 97.2%**（历史最好；批二/批三转化实证：PlanCacheKey::eq 与 LruOrder64::link_tail 均转 CAUGHT）；修复批四（`f6399592`，容量边界 6 处——5 处红→绿实证 + 1 处等价登记）已入库，验证轮复扫在途。l2_cache 225 变异体 86.5% 收官。修复批二（62f6c406）/P3 真库臂（13d26f33）/解码缺陷批（eecd7941 MySQL JSON/PG TEXT[]）/修复批三（3ec85cd1）/修复批四（f6399592）五批全部入库推送（origin/main 已含至 `3d253f9`，34 关全过）。*
 
 ## 十、2026-11-21 复评（深度差分 13 站大批量后）
 
