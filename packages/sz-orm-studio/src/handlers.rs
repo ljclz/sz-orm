@@ -152,7 +152,8 @@ fn sqlite_table_rows(
         limit.map(|n| format!("LIMIT {}", n)).unwrap_or_default()
     );
     let mut stmt = conn.prepare(&sql).map_err(|e| format!("查询失败: {}", e))?;
-    let cols: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    // rusqlite 0.43：column_names() 直接返回迭代器（旧版 0.32 返回需要 .iter() 的切片）
+    let cols: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
     let rows_iter = stmt
         .query_map([], |row| {
             let mut data = HashMap::new();

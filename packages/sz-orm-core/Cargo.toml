@@ -247,7 +247,7 @@ plugin-marketplace-ops = ["plugin-marketplace"]
 sdk-auto-gen = []
 [dependencies]
 async-trait.workspace = true
-sea-orm = { version = "1.1", optional = true }
+sea-orm = { version = "2.0", optional = true }
 tracing.workspace = true
 thiserror.workspace = true
 serde.workspace = true
@@ -330,7 +330,7 @@ sz-orm-n1-lint = { path = "../sz-orm-n1-lint", features = ["n1-lint"] }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "mysql", "postgres", "sqlite", "chrono", "json", "uuid", "bigdecimal"] }
 # PG 方言矩阵 NUMERIC 38 位绑定（Decimal → BigDecimal，同 sz-orm-sqlx bind_pg_value R2 口径）
 bigdecimal = "0.4"
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 # DuckDB 真实集成测试（bundled：编译 DuckDB 源码，需 MSVC + CMake）
 duckdb = { version = "1", features = ["bundled"] }
 oracle = { version = "0.6", default-features = false, features = ["chrono"] }

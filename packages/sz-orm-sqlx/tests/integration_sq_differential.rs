@@ -126,7 +126,7 @@ async fn s2_sqlite_expression_fallbacks() {
     assert_eq!(rows.len(), 1, "|| 拼接应可执行（SQLite 无 CONCAT 函数）");
 
     // CONCAT：版本事实修正（2026-11-09）——SQLite 3.44 起内置 CONCAT/CONCAT_WS，
-    // sqlx 捆绑 libsqlite3-sys 0.30.1 = SQLite 3.46 **有** CONCAT；但 sqlx 捆绑库面向
+    // sqlx 捆绑 libsqlite3-sys 0.40.0 = SQLite 3.54.1 **有** CONCAT；但 sqlx 捆绑库面向
     // 旧版兼容面（低版本 SQLite 也可能被链接），sz-orm 方言层维持 ||（3.44 前通用）而非 CONCAT
     // ——此哨兵改为验证「|| 与 CONCAT 结果一致」，不再断言 CONCAT 缺失。
     let rows = conn
@@ -225,7 +225,7 @@ async fn s4_sqlite_ddl_variants() {
 
 #[tokio::test]
 async fn s5_sqlite_returning() {
-    // 版本事实（2026-11-09 实测）：sqlx 绑定 libsqlite3-sys 0.30.1 → SQLite **3.46.0**
+    // 版本事实（2026-11-09 实测）：sqlx 绑定 libsqlite3-sys 0.40.0 → SQLite **3.54.1**
     //（≥3.35 支持 RETURNING）；本机 Python sqlite3 是 3.32.3（系统库，与 sqlx 捆绑库不同源）。
     // 三方对拍时必须显式区分「sqlx SQLite 引擎」与「python sqlite3 CLI」版本——类型/语法支持以 sqlx 捆绑库为准。
     let pool = sqlite_pool().await;
@@ -238,7 +238,7 @@ async fn s5_sqlite_returning() {
     assert_eq!(
         rows.len(),
         1,
-        "SQLite 3.46（sqlx 捆绑）支持 INSERT..RETURNING"
+        "SQLite 3.54.1（sqlx 捆绑）支持 INSERT..RETURNING"
     );
     let rows = conn
         .query("UPDATE sq_tripled SET val = 55 WHERE id = 50 RETURNING id, val")
@@ -271,7 +271,7 @@ async fn s6_sqlite_edge_semantics() {
     let rows = conn.query("SELECT 1 / 0 AS d").await.unwrap();
     assert_eq!(rows.len(), 1, "SQLite 除零返回 NULL 行（必然差异）");
 
-    // IS NOT DISTINCT FROM：sqlx 捆绑 SQLite 3.46 ≥3.39 **支持**该语法——
+    // IS NOT DISTINCT FROM：sqlx 捆绑 SQLite 3.54.1 ≥3.39 **支持**该语法——
     // 与 PG/szrsql 语义对照（val=40 命中 1 行），不是必然差异
     let rows = conn
         .query("SELECT id FROM sq_tripled WHERE val IS NOT DISTINCT FROM 40")
@@ -280,7 +280,7 @@ async fn s6_sqlite_edge_semantics() {
     assert_eq!(
         rows.len(),
         1,
-        "SQLite 3.46 支持 IS NOT DISTINCT FROM 且语义同 PG"
+        "SQLite 3.54.1 支持 IS NOT DISTINCT FROM 且语义同 PG"
     );
 
     // bool=int：SQLite 弱类型 true=1 成立（必然差异；PG/szrsql 报类型错）

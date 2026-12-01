@@ -165,7 +165,7 @@ Hooks / 审计 / 慢查询守卫              ⑦ 横切面（需按文档接入
 |---|---|---|---|
 | 1 | MySQL 8.0.29（宝塔@8802） | 17/17 | IS NULL 四渲染路径、索引/FK/约束名 quote、64 字节标识符上限 |
 | 2 | PostgreSQL 18 | 26/26 | 大小写保留语义、NUMERIC 38 位、CTE/DISTINCT ON/SKIP LOCKED |
-| 3 | SQLite 3.46（bundled） | 16/16 | STRICT 表、RETURNING 回填、bundled 默认 foreign_keys=ON |
+| 3 | SQLite 3.54.1（bundled） | 16/16 | STRICT 表、RETURNING 回填、bundled 默认 foreign_keys=ON |
 | 4 | SQL Server 2022 | 18/18 | OFFSET 须 ORDER BY、HOLDLOCK、@P 占位符 |
 | 5 | MariaDB 11.8 | 13/13 | SEQUENCE/RETURNING 引擎扩展、CHECK 真执行 |
 | 6 | TiDB v8.5 | 13/13 | 悲观锁语句级、SI 快照首读建立 |

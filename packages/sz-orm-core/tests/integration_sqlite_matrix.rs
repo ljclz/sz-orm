@@ -1,10 +1,10 @@
 //! SQLite 方言矩阵真连验证（SQ1~SQ7，2026-11-13）
 //!
-//! 被测引擎：rusqlite bundled（libsqlite3-sys 0.30.1 → SQLite 3.46），内存库免 env，
+//! 被测引擎：rusqlite bundled（libsqlite3-sys 0.40.0 → SQLite 3.54.1），内存库免 env，
 //! 无条件必跑（与 integration_szrsql_matrix 的 env 跳过模式不同）。
 //!
 //! 双引擎纪律（D-3）：CLI 探针走 python sqlite3 3.32（无 STRICT/RETURNING/IS NOT
-//! DISTINCT FROM/->>），本文件断言以 bundled **3.46** 为准。
+//! DISTINCT FROM/->>），本文件断言以 bundled **3.54.1** 为准。
 //!
 //! 每载荷 = 方言层生成（dialect.rs SQLiteDialect）+ 真库执行 + 行为断言三步。
 //! 与既有 integration_sqlite.rs（25 项）/ integration_sq_differential.rs（S1~S7）
@@ -18,7 +18,7 @@ fn dialect() -> Box<dyn sz_orm_core::dialect::Dialect> {
     get_dialect(DbType::Sqlite).expect("SQLite 方言可用")
 }
 
-/// 引擎版本事实断言：bundled 必须为 3.46（矩阵断言基准）
+/// 引擎版本事实断言：bundled 必须为 3.54.1（矩阵断言基准）
 #[test]
 fn sq0_engine_version_contract() {
     let conn = RusqliteConn::open_in_memory().unwrap();
@@ -26,14 +26,14 @@ fn sq0_engine_version_contract() {
         .query_row("SELECT sqlite_version()", [], |r| r.get(0))
         .unwrap();
     assert!(
-        v.starts_with("3.46"),
-        "矩阵断言以 bundled 3.46 为准，实测 {}",
+        v.starts_with("3.54.1"),
+        "矩阵断言以 bundled 3.54.1 为准，实测 {}",
         v
     );
 }
 
 // ============================================================================
-// SQ1：引擎版本契约——bundled 3.46 特性面在方言生成下的断言
+// SQ1：引擎版本契约——bundled 3.54.1 特性面在方言生成下的断言
 // ============================================================================
 
 #[test]
@@ -41,7 +41,7 @@ fn sq1_strict_table_and_returning_and_indf() {
     let conn = RusqliteConn::open_in_memory().unwrap();
     let d = dialect();
 
-    // 方言能力声明与 3.46 引擎事实一致：RETURNING 已暴露（supports_returning=true）
+    // 方言能力声明与 3.54.1 引擎事实一致：RETURNING 已暴露（supports_returning=true）
     assert!(
         d.supports_returning(),
         "SQLiteDialect 已暴露 RETURNING 能力声明（dialect.rs supports_returning）"
@@ -78,7 +78,7 @@ fn sq1_strict_table_and_returning_and_indf() {
             [],
             |r| r.get(0),
         )
-        .expect("INSERT..RETURNING 回填通道（3.46）");
+        .expect("INSERT..RETURNING 回填通道（3.54.1）");
     assert_eq!(id, 2, "自增 id 顺延（前两行已插）");
     assert_eq!(
         d.last_insert_id_sql(),
@@ -97,7 +97,7 @@ fn sq1_strict_table_and_returning_and_indf() {
         .unwrap();
     assert_eq!(
         n, 1,
-        "IS NOT DISTINCT FROM 命中 1 行（id=1 唯一，3.46 支持）"
+        "IS NOT DISTINCT FROM 命中 1 行（id=1 唯一，3.54.1 支持）"
     );
 }
 
@@ -277,14 +277,14 @@ fn sq3_upsert_family() {
     );
     assert_eq!(rows.1, "new");
 
-    // 混用禁区探针：OR REPLACE 与 ON CONFLICT 同句——3.46 引擎**接受**该混合
+    // 混用禁区探针：OR REPLACE 与 ON CONFLICT 同句——3.54.1 引擎**接受**该混合
     //（python 3.32 CLI 探针同样接受，跨引擎一致），语义上 ON CONFLICT 附加于
     // REPLACE 路径之后（登记为引擎事实，非方言缺口；调用方不应依赖此形态）
     conn.execute(
         "INSERT OR REPLACE INTO sq3 (k, v) VALUES ('b', 1) ON CONFLICT (k) DO NOTHING",
         [],
     )
-    .expect("OR REPLACE + ON CONFLICT 混用被 3.46 接受（跨引擎一致，登记）");
+    .expect("OR REPLACE + ON CONFLICT 混用被 3.54.1 接受（跨引擎一致，登记）");
     let n: i64 = conn
         .query_row("SELECT COUNT(*) FROM sq3 WHERE k = 'b'", [], |r| r.get(0))
         .unwrap();
@@ -509,7 +509,7 @@ fn sq6_type_affinity_roundtrip() {
     let v: i64 = conn
         .query_row("SELECT j ->> '$.k' FROM sq6", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(v, 1, "->> 3.38+ 支持（3.46 引擎）");
+    assert_eq!(v, 1, "->> 3.38+ 支持（3.54.1 引擎）");
 
     // REAL 精度：f64 往返无损
     conn.execute("DELETE FROM sq6", []).unwrap();
@@ -576,7 +576,7 @@ fn sq7_edge_semantics_and_fts_quote() {
 
     // FTS5 虚拟表真库执行（MATCH 作用于表本身——方言降级理由的行为证据）
     conn.execute("CREATE VIRTUAL TABLE sq7_f5 USING fts5(title)", [])
-        .expect("FTS5 可用（bundled 3.46）");
+        .expect("FTS5 可用（bundled 3.54.1）");
     conn.execute(
         "INSERT INTO sq7_f5 VALUES ('rust database'), ('sqlite engine')",
         [],
@@ -706,7 +706,7 @@ fn sq11_join_family() {
     assert_eq!(rows.len(), 3, "LEFT JOIN 保左表全行");
     assert_eq!(rows[2], ("carol".to_string(), 0), "无订单用户计数 0");
 
-    // RIGHT JOIN：SQLite 3.39+ 支持 RIGHT/FULL JOIN（3.46 在列）
+    // RIGHT JOIN：SQLite 3.39+ 支持 RIGHT/FULL JOIN（3.54.1 在列）
     let n: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM users RIGHT JOIN orders ON users.id = orders.user_id",

@@ -94,6 +94,18 @@ ignore = [
     # 跟踪: 待 actix-web 升级到使用 h2 v0.4.x 后自动移除
     # 注: h2 v0.4.16（修复版）已因其他依赖进入锁文件，仅 h2 v0.3.27 受本条影响
     { id = "RUSTSEC-2026-0258", reason = "actix-web v4.14.1 → h2 v0.3.27，actix-web v4.x 依赖 h2 v0.3.x 无法升级到 0.4.x；待 actix-web 升级后移除" },
+    # cookie 0.16.2: Private cookie nonces 可在 fork 进程中重复 (RUSTSEC-2026-0594)
+    # 来源: sz-orm-actix → actix-web 4.20.0 → cookie ^0.16（上游仍锁 0.16，0.18 为不兼容大版本）
+    # 可达性实证: actix-web 只启用 cookie 的 `percent-encode`；`private`/`signed`/`key-expansion`
+    # 均未启用（`cargo tree -e features -i cookie@0.16.2` 仅输出 percent-encode），PrivateJar nonce 代码不参与编译
+    # 跟踪: 待 actix-web 迁移 cookie 0.18 后移除
+    { id = "RUSTSEC-2026-0594", reason = "actix-web 4.20 → cookie ^0.16；仅 percent-encode 启用，private/signed 未编译（cargo tree -e features 实证）；待 actix-web 升级 cookie 0.18" },
+    # curve25519-dalek 4.1.3: AVX-512 后端标量乘法缺陷 (RUSTSEC-2026-0620)
+    # 来源: sz-orm-queue (nats feature) → async-nats 0.53.0 → nkeys ^0.4 → ed25519-dalek 2.2 / curve25519-dalek 4.1.3
+    # 上游: nkeys 0.6.0 已改用 ed25519-dalek 3（curve25519-dalek 5），但 async-nats 0.53 仍约束 nkeys ^0.4，无可用升级路径
+    # 可达性: 仅 NATS 凭据签名路径，需 AVX-512 后端；nats 非默认 feature
+    # 跟踪: 待 async-nats 放宽 nkeys 至 0.6 后移除
+    { id = "RUSTSEC-2026-0620", reason = "async-nats 0.53 → nkeys ^0.4 → ed25519-dalek 2.2 → curve25519-dalek 4.1.3；nkeys 0.6 已修复但 async-nats 未跟进；仅 NATS feature + AVX-512" },
     # v10.13.1 (2026-11-04): zip 6.0.0 的 4 个漏洞（RUSTSEC-2026-0367/0368/0369/0429）已消除
     # —— duckdb 升级到 1.20000.1 后 libduckdb-sys 不再依赖 zip 6.0.0，豁免条目已移除
 ]

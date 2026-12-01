@@ -25,7 +25,7 @@ sz-orm-sqlx = { workspace = true, optional = true }
 sz-orm-oracle = { path = "../sz-orm-oracle", version = "11.0.0", optional = true }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "mysql", "postgres", "sqlite", "chrono", "json"], optional = true }
 tokio = { workspace = true, optional = true }
-sea-orm = { version = "1.1", optional = true, features = ["runtime-tokio-rustls", "sqlx-sqlite", "sqlx-mysql", "sqlx-postgres"] }
+sea-orm = { version = "2.0", optional = true, features = ["runtime-tokio-rustls", "sqlx-sqlite", "sqlx-mysql", "sqlx-postgres"] }
 # v7.5.0 stability-matrix 依赖
 sz-orm-fusion = { path = "../sz-orm-fusion", version = "11.0.0", optional = true }
 # v10.13.0 metrics-wiring：查询路径指标接入参考实现（真实生产调用点，feature 默认关闭）
