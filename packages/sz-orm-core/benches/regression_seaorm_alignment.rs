@@ -5,7 +5,7 @@
 //! 需要 `bench-seaorm` feature（引入 sea-orm 依赖）。
 
 use criterion::{black_box, criterion_group, criterion_main, Criterion, Throughput};
-use sea_orm::sea_query::{Expr, Order, Query};
+use sea_orm::sea_query::{Expr, ExprTrait, Order, Query};
 
 fn seaorm_query_build(c: &mut Criterion) {
     let mut group = c.benchmark_group("v62_seaorm_alignment");

@@ -74,8 +74,7 @@
 | G4 | `cargo test --workspace --no-fail-fast` | 依赖公告收口后复跑：**618 个套件 / 15711 passed / 0 failed / 641 ignored**（EXIT=0，`PYTHONHOME='C:\Program Files\Python'`）；首轮曾抳出 1 条 AI 延迟断言假失败（259ms 噪声），已确定性化（`17f72cbe`） | 0 |
 | G5 | `cargo doc --workspace --no-deps` | Finished（驱动阶段 `doc-workspace`） | 0 |
 | G6 | `cargo audit` / `cargo deny check` | 升级后 `cargo deny check` 四项全 ok（EXIT=0）；`cargo audit` 剩 3 条，均已附可达性证据登记（见 6.1） | 0 |
-| G10 | `cargo check -p sz-orm-core --all-features` | Finished（3m39s） | 0 |
-| G10' | `cargo check --workspace --all-targets --all-features` | **环境阻断**：`aws-lc-sys 0.47.0` 构建脚本 `cl.exe` 编译 `stdalign_check.c` 失败（exit 2），非代码缺陷，见第六节 | 101（not-run） |
+| G10 | `cargo check --workspace --all-targets --all-features`（`CARGO_TARGET_DIR=C:\szt\cargo-target`） | **EXIT=0**。此前的 `aws-lc-sys` `cl.exe` 失败根因是构建目录落在中文长路径下，改用短 ASCII 目标目录后正常；全特性编译同时暴露并修复了 sea-orm 2.0 升级引入的 2 处真实编译断裂（见 6.1） | 0 |
 
 > G1 说明：本机 `cargo fmt --all -- --check` 因仓库路径含中文 + Windows 路径长度限制报 `os error 206`，改用逐包 `--manifest-path` 等价执行（73 包全覆盖）。
 
@@ -86,7 +85,7 @@
 | G9 | `python scripts/check-sql-injection-auto.py --strict` | 45/45 Safe | 0 |
 | G9 | `python scripts/check-secrets.py` | OK: no secrets detected（2754 文件） | 0 |
 | G8 | `python scripts/check-unsafe-audit.py` | 通过（36 误报登记） | 0 |
-| G26 | `python scripts/check-ci-deny-sync.py` | CI 14 == deny.toml 14 | 0 |
+| G26 | `python scripts/check-ci-deny-sync.py` | CI 16 == deny.toml 16（依赖公告收口后新增 2 条） | 0 |
 | G30 | `python scripts/check-phantom-tests.py` | 硬规则 0 命中；存量豁免 180 条 | 0 |
 | G33 | `python scripts/check-doc-version-consistency.py` | 18 处版本声明一致 | 0 |
 | G19 | `python scripts/check-publish-consistency.py --check-crates-io` | 通过 | 0 |
@@ -95,6 +94,16 @@
 | G35 | `python scripts/check-doc-links.py` | 0 死链（整改前 6 处） | 0 |
 | G27 | `python scripts/check-gate-scripts.py` | 通过 | 0 |
 | G28 | `python scripts/check-security-doc-version.py` | **PASS**：门禁改指仓库根 `SECURITY.md`，版本头补到 11.0.0（见 6.2） | 0 |
+| G14 | `python scripts/check-doc-sync.py --diff HEAD` | 通过 | 0 |
+| G18 | `python scripts/check-metrics-real.py` | 首跑抓出 README 7 处数字漂移（21701→实际 21756），`--fix` 后复查一致（`2629fa32`） | 0 |
+| G23 | `python scripts/check-unused-deps.py` | 通过 | 0 |
+| G24 | `python scripts/check-examples-readme.py` | 通过 | 0 |
+| G25 | `python scripts/check-doc-code-compiles.py` | 通过 | 0 |
+| G29 | `python scripts/check-test-symbols.py` | 通过 | 0 |
+| G31 | `python scripts/check-ci-blocking.py` | 通过 | 0 |
+| G32 | `python scripts/check-filename-encoding.py` | 通过 | 0 |
+| G16 | `python scripts/check-semantic-patterns.py` | 通过 | 0 |
+| G17 | `python scripts/check-architecture.py` | 修复编码假红后首次真跑：登记 `sz-orm-core` 的 dev-only `sz-orm-sqlx` 依赖（`c3d08984`），通过 | 0 |
 
 ### 3.3 Python 绑定测试
 
@@ -195,7 +204,7 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 - **G28 已修复（PASS）**：`docs/Security.md` 自 `a2d982b2` 起已迁移为仓库根 `SECURITY.md`（GitHub 标准位置），但门禁仍指旧路径 → 长期假红，且根文档版本头真实漂移到 v1.2.0。处置：`check-security-doc-version.py` 改为按真实位置判定（根 `SECURITY.md`，保留旧路径回退），根文档版本声明更新为 11.0.0。实测 PASS（exit 0）。
 - **门禁脚本 GBK 打印假红（系统性）**：脚本判定已通过、却在打印 ✅/⚠️ 时抛 `UnicodeEncodeError` 变成 exit 1（G26 内容 16==16 仍报红；G8/G16/G17/G30 同型）。处置：`scripts/*.py` 中所有会打印 emoji 的检查器统一加 `sys.stdout.reconfigure(encoding="utf-8", errors="replace")`（共 22 个，含首次修复的 G26/G27/G28）；实测 G8/G16/G17/G30 均 exit 0。
 - **G17 首次跑出真实越界并归零**：`sz-orm-core` 新增 dev-dependency `sz-orm-sqlx`（两个真驱动集成测试使用），按门禁提示登记入 `CORE_ALLOWLIST` 并注明“仅 dev、不进生产图”，G17 exit 0。
-- **G10 `--all-features` 本机不可构建**：`aws-lc-sys 0.47.0`（rustls 0.23 → sqlx-core/reqwest/reqwest 0.13 等）在 Windows + 含中文路径的构建目录下 `cl.exe` 编译 `stdalign_check.c` 返回 exit 2。CI（Linux runner）可构建；本机以 `cargo check -p sz-orm-core --all-features`（exit 0）与全 workspace 默认 features 作为替代证据。
+- **G10 `--all-features` 本机阻塞已解除，并抓出真实回归**：原失败为 `aws-lc-sys 0.47.0`（rustls 0.23 系）在 Windows + 中文长路径构建目录下 `cl.exe` 编译 `stdalign_check.c` 报 exit 2——根因是构建目录路径而非代码。改用短 ASCII 目标目录（`CARGO_TARGET_DIR=C:\szt\cargo-target`）后 `cargo check --workspace --all-targets --all-features` **EXIT=0**。该全特性编译同时暴露 sea-orm 1.1→2.0 升级的 2 处**真实编译断裂**（默认 features 下不可见，因 `bench-seaorm`/`real-bench` 非默认）：① `sz-orm-bench/src/real_db.rs` 9 处 `query_all/query_one/execute(stmt)` 在 2.0 改签名为 `&S: StatementBuilder`，已改用等价的 `*_raw(stmt)`；② `Expr::col(..).eq(v)` 在 sea-query 1.0 由 `ExprTrait` 提供，未引入时回退到 `PartialEq` 导致类型错（`v62_perf_alignment.rs`、`regression_seaorm_alignment.rs`），已补导入。复验：`cargo clippy -p sz-orm-core -p sz-orm-bench --all-targets --all-features -D warnings` EXIT=0；`cargo test -p sz-orm-core --features bench-seaorm --test v62_perf_alignment -- --ignored` 3 passed。
 
 ### 6.3 测试稳定性修复（本轮实际发现）
 

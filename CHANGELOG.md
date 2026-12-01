@@ -47,6 +47,7 @@
 - prepared 句柄在未提交事务中或池容量为 1 时绕过缓存，避免跨连接读到事务外数据与二次 acquire 自阻塞（`4dcfa9a`）
 - 两个基线既有的时序脆弱测试确定性化：断路器半开重熔（`0833ae31`）、事务持有期边界（`761db83`，均为负载下假失败，非弱化断言）
 - 文档死链 6 处（`f49f2e65`）、G9 凭据扫描误报（`39c7a1bc`）、`sz-orm-back` rustfmt 遗漏（`e9ac51f`）
+- sea-orm 1.1→2.0 升级在**非默认特性**下引入的编译断裂：`sz-orm-bench` 9 处 `query_all/query_one/execute(stmt)` 改签名（2.0 为 `&S: StatementBuilder`），改用等价 `*_raw(stmt)`；`Expr::col(..).eq(v)` 在 sea-query 1.0 由 `ExprTrait` 提供，补导入（`v62_perf_alignment.rs`、`regression_seaorm_alignment.rs`）。由 G10 全特性编译首次暴露
 
 ### CI
 
@@ -58,7 +59,7 @@
 ### Known issues（上游阻塞，已登记）
 
 - 3 条依赖公告上游无修复版本，已附可达性证据登记（`deny.toml` + CI `--ignore` 共 16 条同步，G26 PASS）：cookie 0.16.2（actix-web 4.20 仍锁 ^0.16，`private`/`signed` feature 未编译——`cargo tree -e features` 实证，本构建不可达）、curve25519-dalek 4.1.3（async-nats 0.53 仍约束 nkeys ^0.4，仅 NATS feature + AVX-512）、rustls-webpki 0.102.8（rumqttc 0.25.1 仍锁 ^0.102.8，仅 real-broker feature）
-- `--all-features` 全 workspace 在本机 Windows + 中文构建路径下不可用：`aws-lc-sys 0.47.0` 构建脚本 `cl.exe` 编译 `stdalign_check.c` 失败（CI Linux runner 可构建；`cargo check -p sz-orm-core --all-features` EXIT=0）
+- `--all-features` 全 workspace 在 Windows 上需短 ASCII 构建目录（`CARGO_TARGET_DIR`）：路径含中文/过长时 `aws-lc-sys` 的 `cl.exe` 编译 `stdalign_check.c` 报 exit 2（环境限制而非代码缺陷，CI Linux runner 不受影响）；短路径下 `cargo check --workspace --all-targets --all-features` EXIT=0
 
 - test(sz-orm-sqlx): szrsql 2026-11-27 晚终态转绿（master tip `da1b489d7`，修复提交 `d235d50eb` "CTE/set_op 参数替换下钻根修 + lock_timeout/NOWAIT 接线与 FOR UPDATE 拒缓存"）——**SZ4（CTE+绑参扩展协议 M1 guard）/SZ13（lock_timeout 失效）双修复确认，套件 23/23 ×3 轮稳定 + 裸 socket 匿名/命名终验全过 + 零回归 integration_szrsql 8/8 + kill_recover 1/1**；SZ4/SZ13 测试注释转正已修复口径；深度差分全链五轮复评（11-20 首测 19/4 → 11-27 晚 23/23）收官，当前 master 全绿零留档（报告 §三-G，audit-verify 8 通过 0 失败）
 

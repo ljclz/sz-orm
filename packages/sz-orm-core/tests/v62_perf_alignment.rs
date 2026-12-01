@@ -9,7 +9,8 @@ mod seaorm_tests {
     #[tokio::test]
     #[ignore]
     async fn seaorm_query_build_runs() {
-        use sea_orm::sea_query::{Expr, MysqlQueryBuilder, Query};
+        // sea-query 1.0（sea-orm 2.0 起）：比较方法由 `ExprTrait` 提供，未引入时 `.eq()` 会回退到 `PartialEq` 导致类型错
+        use sea_orm::sea_query::{Expr, ExprTrait, MysqlQueryBuilder, Query};
 
         let select = Query::select()
             .from("users")

@@ -1006,7 +1006,7 @@ impl SeaOrmWorkload {
                 );
                 let rows = self
                     .conn
-                    .query_all(stmt)
+                    .query_all_raw(stmt)
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
                 if rows.is_empty() {
@@ -1023,7 +1023,7 @@ impl SeaOrmWorkload {
                 );
                 let rows = self
                     .conn
-                    .query_all(stmt)
+                    .query_all_raw(stmt)
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
                 if rows.len() < 100 {
@@ -1042,7 +1042,7 @@ impl SeaOrmWorkload {
                 );
                 let rows = self
                     .conn
-                    .query_all(stmt)
+                    .query_all_raw(stmt)
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
                 if rows.is_empty() {
@@ -1064,7 +1064,7 @@ impl SeaOrmWorkload {
                         [i.into()],
                     );
                     let _ = txn
-                        .query_all(stmt)
+                        .query_all_raw(stmt)
                         .await
                         .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
                 }
@@ -1080,7 +1080,7 @@ impl SeaOrmWorkload {
                 );
                 let _ = self
                     .conn
-                    .query_all(stmt)
+                    .query_all_raw(stmt)
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
             }
@@ -1092,7 +1092,7 @@ impl SeaOrmWorkload {
                 );
                 let _ = self
                     .conn
-                    .query_all(stmt)
+                    .query_all_raw(stmt)
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
             }
@@ -1104,7 +1104,7 @@ impl SeaOrmWorkload {
                 );
                 let _ = self
                     .conn
-                    .query_all(r_stmt)
+                    .query_all_raw(r_stmt)
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
                 let w_stmt = sea_orm::Statement::from_sql_and_values(
@@ -1114,7 +1114,7 @@ impl SeaOrmWorkload {
                 );
                 let _ = self
                     .conn
-                    .execute(w_stmt)
+                    .execute_raw(w_stmt)
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
             }
@@ -1126,7 +1126,7 @@ impl SeaOrmWorkload {
                 );
                 let _ = self
                     .conn
-                    .query_one(stmt)
+                    .query_one_raw(stmt)
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
             }
@@ -1142,7 +1142,7 @@ impl SeaOrmWorkload {
                     [1_i32.into()],
                 );
                 let _ = txn
-                    .query_all(stmt)
+                    .query_all_raw(stmt)
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
                 txn.commit()
@@ -1157,7 +1157,7 @@ impl SeaOrmWorkload {
                 );
                 let rows = self
                     .conn
-                    .query_all(stmt)
+                    .query_all_raw(stmt)
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
                 if rows.is_empty() {
