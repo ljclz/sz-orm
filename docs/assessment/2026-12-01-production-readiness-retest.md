@@ -75,6 +75,7 @@
 | G5 | `cargo doc --workspace --no-deps` | Finished，无 `error` 行（真实 `$LASTEXITCODE`） | 0 |
 | G6 | `cargo audit` / `cargo deny check` | 升级后 `cargo deny check` 四项全 ok（EXIT=0）；`cargo audit` 剩 3 条，均已附可达性证据登记（见 6.1） | 0 |
 | G10 | `cargo check --workspace --all-targets --all-features`（`CARGO_TARGET_DIR=C:\szt\cargo-target`） | **EXIT=0**。此前的 `aws-lc-sys` `cl.exe` 失败根因是构建目录落在中文长路径下，改用短 ASCII 目标目录后正常；全特性编译同时暴露并修复了 sea-orm 2.0 升级引入的 2 处真实编译断裂（见 6.1） | 0 |
+| G22（限定范围） | `cargo llvm-cov -p sz-orm-core --lib --summary-only` | **行覆盖 90.58%**（98479 行 / 9273 未覆盖），函数 86.63%，区域 89.41%；关键文件：`pool.rs` 85.95%、`query.rs` 88.17%、`error.rs` 94.50%。全 workspace 插桩未跑（见 6.7） | 0 |
 | G20（限定范围） | `cargo mutants -p sz-orm-core -f pool.rs -F timeout`（抽样，非 A 口径全量） | 首轮 14 变异体：**12 killed / 2 survived**；补测试后 `shutdown_with_timeout` 子集 10 变异体：**8 caught / 1 unviable / 1 逻辑等价存活**（证明见 6.6） | 2（工具在存在存活变异体时的退出码，非构建失败） |
 
 > G1 说明：本机 `cargo fmt --all -- --check` 因仓库路径含中文 + Windows 路径长度限制报 `os error 206`，改用逐包 `--manifest-path` 等价执行（73 包全覆盖）。
@@ -254,6 +255,13 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 - 复验（`shutdown_with_timeout` 子集 10 个变异体）：**8 caught / 1 unviable / 1 survived**。
 - 剩余存活等价性论证：`if remaining > 0` → `>= 0` 仅在 `remaining == 0` 时行为不同；该分支要求 `while total_count > 0` 刚成立后又立即读到 0（release 与重读之间的竞态窗口），且即便发生也只多做一次 `fetch_add(0)`（不改变任何可观测量）与一行 “0 connections force closed” 日志，故判为**逻辑等价变异体**，不视为测试缺口。
 - 口径说明：cargo-mutants 退出码 2 表示“存在存活变异体”，不是构建/运行失败；本表按 caught / unviable / 等价存活分列，不把等价体计作通过。
+
+### 6.7 G22 覆盖率（本轮实测，限定范围）
+
+- 工具链：`rustup component add llvm-tools-preview` + `cargo install cargo-llvm-cov --locked`（0.9.2）。
+- 范围：`cargo llvm-cov -p sz-orm-core --lib --summary-only`（插桩构建于独立目标目录 `D:\szt\cov-target`，不污染常规构建）。
+- 结果：**行覆盖 90.58%**（98479 行，9273 未覆盖），函数 86.63%，区域 89.41%；`pool.rs` 85.95%、`query.rs` 88.17%、`error.rs` 94.50%。均高于门禁 60% 线，但**不是**全 workspace 口径。
+- 未做部分：全 workspace（含 70 lib 包与集成测试）插桩需重编全部依赖并跑全部测试，未在本轮执行；CI 的 `collect-coverage-linux.sh --fail-under 60` 仍是发布前置。
 
 ## 七、发布建议
 
