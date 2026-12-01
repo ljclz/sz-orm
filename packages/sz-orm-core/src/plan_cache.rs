@@ -2726,6 +2726,212 @@ mod tests {
         }
         assert_eq!(cache.size(), 3, "全程容量恒 3");
     }
+
+    // ─── 盲区修复批四：容量边界 6 处 MISSED 定向测试 ─────────────────
+
+    #[test]
+    fn test_store_optimize_evicts_only_when_cache_full_boundary() {
+        // :734 `>=`→`<`（store_optimize 容量判定方向反转）杀灭：
+        // 原语义 cache.len() >= max_size 才淘汰（恰好满即淘汰）；
+        // 突变版方向反转——未满时误淘汰、恰好满时不淘汰 → 容量失控。
+        let cache = PlanCache::new(2, None);
+        let a = Arc::new("analysis-a".to_string());
+        let b = Arc::new("analysis-b".to_string());
+        let c = Arc::new("analysis-c".to_string());
+        cache.store_optimize("SELECT * FROM t_a WHERE id = 1", a);
+        cache.store_optimize("SELECT * FROM t_b WHERE id = 2", b);
+        // 臂一：第二条插入时 len=1 < max_size=2，不得淘汰（突变版在此误淘汰 a）
+        assert_eq!(cache.size(), 2, "未满 2 条时不得淘汰，容量应为 2");
+        assert_eq!(
+            cache.eviction_count(),
+            0,
+            "未满时淘汰计数为 0；突变版在此已误淘汰 1 次"
+        );
+        // 臂二：第三条插入时 len=2 == max_size，恰好满必须淘汰 LRU(a) 再插入
+        cache.store_optimize("SELECT * FROM t_c WHERE id = 3", c);
+        assert_eq!(cache.size(), 2, "恰好满时淘汰后容量恒 2；突变版会涨到 3");
+        assert_eq!(
+            cache.eviction_count(),
+            1,
+            "恰好满时应淘汰 1 条；突变版方向反转后计数为 0"
+        );
+        // 行为级：被淘汰的 a 重取必 miss，幸存 b/c 必 hit
+        assert!(
+            cache
+                .get_or_optimize("SELECT * FROM t_a WHERE id = 1")
+                .is_none(),
+            "a 已被淘汰，重取必 miss"
+        );
+        assert!(
+            cache
+                .get_or_optimize("SELECT * FROM t_b WHERE id = 2")
+                .is_some(),
+            "b 未被淘汰，应命中"
+        );
+        assert!(
+            cache
+                .get_or_optimize("SELECT * FROM t_c WHERE id = 3")
+                .is_some(),
+            "c 刚插入，应命中"
+        );
+    }
+
+    #[test]
+    fn test_adjust_capacity_shrink_boundary_hit_rate_exact_03() {
+        // :1024:28 `<`→`<=`（adjust_capacity 缩容阈值边界）杀灭：
+        // 原语义 hit_rate 严格 < 0.3 才缩容；命中率恰为 0.3（3/10）必须保持不变。
+        // 突变版 0.3 <= 0.3 成立 → 误缩容 100→66 且返回 true。
+        let mut cache = PlanCache::new(100, None);
+        for i in 0..7 {
+            cache
+                .get_or_parse(&format!("SELECT * FROM t{i} WHERE id = ?"))
+                .unwrap();
+        }
+        for i in 0..3 {
+            cache
+                .get_or_parse(&format!("SELECT * FROM t{i} WHERE id = ?"))
+                .unwrap();
+        }
+        assert!(
+            (cache.parse_hit_rate() - 0.3).abs() < 1e-9,
+            "3 命中 / 10 总数，命中率应恰为 0.3，实际 {}",
+            cache.parse_hit_rate()
+        );
+        assert!(
+            !cache.adjust_capacity(),
+            "hit_rate==0.3 边界不得缩容，应返回 false；突变版返回 true"
+        );
+        assert_eq!(cache.capacity(), 100, "边界命中率下容量保持 100");
+
+        // 对照臂（方向正确性）：hit_rate=0.25（2/8）< 0.3 必须缩容 100→66。
+        let mut low = PlanCache::new(100, None);
+        for i in 0..6 {
+            low.get_or_parse(&format!("SELECT * FROM u{i} WHERE id = ?"))
+                .unwrap();
+        }
+        for i in 0..2 {
+            low.get_or_parse(&format!("SELECT * FROM u{i} WHERE id = ?"))
+                .unwrap();
+        }
+        assert!((low.parse_hit_rate() - 0.25).abs() < 1e-9);
+        assert!(low.adjust_capacity(), "hit_rate<0.3 应缩容并返回 true");
+        assert_eq!(low.capacity(), 66, "100 * 2 / 3 = 66");
+    }
+
+    #[test]
+    fn test_adjust_capacity_shrink_floor_no_change_at_min() {
+        // :1024:51 `>`→`>=`（adjust_capacity 缩容下限边界）等价突变论证 +
+        // floor 边界钉死：max_size 恒 >= min_capacity（构造 min=max/4，
+        // 两个分支均被 clamp 约束），max_size==min_capacity 时原码跳过分支、
+        // 突变版进入分支但 (x*2/3).max(min) 结果不变 → 返回值相同，无可观测差异。
+        // 本测试钉死 floor 边界语义（恰好到下限后不再缩容），供后续突变防护。
+        let mut cache = PlanCache::new(4, None); // min_capacity = 1
+        for i in 0..8 {
+            cache
+                .get_or_parse(&format!("SELECT * FROM w{i} WHERE id = ?"))
+                .unwrap();
+        }
+        assert!((cache.parse_hit_rate() - 0.0).abs() < 1e-9);
+        assert!(cache.adjust_capacity(), "4→2 缩容一次");
+        assert_eq!(cache.capacity(), 2);
+        assert!(cache.adjust_capacity(), "2→1 缩容二次");
+        assert_eq!(cache.capacity(), 1, "恰好到达下限 min_capacity=1");
+        assert!(
+            !cache.adjust_capacity(),
+            "max_size==min_capacity 时不得再缩容，应返回 false"
+        );
+        assert_eq!(cache.capacity(), 1, "下限处容量钉死 1");
+    }
+
+    #[test]
+    fn test_lruk_evict_selects_oldest_ref_time_not_newest() {
+        // :2771 `<`→`>`（LruKReplacer::evict 比较方向反转）杀灭：
+        // 原语义追踪最小参照时间（最旧键优先淘汰）；
+        // 突变版追踪最大参照时间 → 淘汰最新访问的键，方向完全反转。
+        let mut replacer = LruKReplacer::new(2, 2);
+        replacer.access(1);
+        replacer.access(1); // 键 1：history=[t1a, t1b]，len>=k → 参照 t1a（最旧）
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        replacer.access(2);
+        replacer.access(2); // 键 2：history=[t2a, t2b]，参照 t2a（更新）
+        let evicted = replacer.evict().expect("容量已满必须能淘汰");
+        assert_eq!(
+            evicted, 1,
+            "应淘汰参照时间最旧的键 1；突变版（追踪最新）会淘汰键 2"
+        );
+        // 淘汰键 1 后 len=1 < capacity → 不得再淘汰（guard 行为）
+        assert!(
+            replacer.evict().is_none(),
+            "未满容量不得淘汰；突变版同样受 guard 约束"
+        );
+        // 补访问填满：键 2 再访问两次（history 截断为最新两次），
+        // 新键 3 访问两次 → len==capacity，原序淘汰键 2、突变版淘汰键 3
+        replacer.access(2);
+        replacer.access(2);
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        replacer.access(3);
+        replacer.access(3);
+        assert_eq!(
+            replacer.evict().expect("重新填满后必须能淘汰"),
+            2,
+            "键 2 参照时间早于键 3，应淘汰键 2；突变版会淘汰键 3"
+        );
+        // 淘汰键 2 后 len=1 < capacity=2 → 不得再淘汰（guard）
+        assert!(replacer.evict().is_none(), "未满容量不得再淘汰");
+        assert_eq!(replacer.len(), 1, "剩键 3");
+        assert!(!replacer.is_empty());
+    }
+
+    #[test]
+    fn test_adaptive_capacity_adapt_false_when_no_change() {
+        // :2840 adapt 恒真桩杀灭：adapt 必须如实报告"是否发生变化"，
+        // 两个方向各钉死一臂——无变化返回 false（空窗口/死区），有变化返回 true（扩容）。
+        let mut cap = AdaptiveCacheCapacity::new(8, 100);
+        // 臂一：空窗口 → 无变化 → false（突变版恒真在此暴露）
+        assert!(!cap.adapt(), "空窗口不得报告变化");
+        assert_eq!(cap.current(), 8, "空窗口容量不变");
+        // 臂二：avg=0.9 处于 [0.85, 0.95] 死区 → 无变化 → false
+        cap.record_hit_rate(0.9);
+        assert!(!cap.adapt(), "avg=0.9 死区不得报告变化");
+        assert_eq!(cap.current(), 8, "死区容量保持 8");
+        // 臂三：追加 0.5 采样后 avg=0.7 < 0.85 → 扩容 true（8*1.5=12）
+        cap.record_hit_rate(0.5);
+        assert!(cap.adapt(), "avg<0.85 应扩容并返回 true");
+        assert_eq!(cap.current(), 12, "8 * 1.5 = 12");
+    }
+
+    #[test]
+    fn test_adaptive_capacity_shrink_boundary_avg_exact_095() {
+        // :2847 `>`→`>=`（AdaptiveCacheCapacity::adapt 缩容阈值边界）杀灭：
+        // 原语义 avg 严格 > 0.95 才缩容；avg 恰为 0.95 必须保持不变。
+        // 突变版 0.95 >= 0.95 成立 → 误缩容并返回 true。
+        // 构造：new(10,100) current=10=min；先 record(0.5)+adapt 扩容到 15
+        //（否则起点即 min，缩容被 clamp 拉回，行为被掩盖）。
+        // 窗口已有首个 0.5；追加 18×1.0 + 0.5 → 20 条、sum=19.0
+        //（0.5/1.0 均 f64 精确，顺序求和无舍入），
+        // avg = 19.0/20.0 正确舍入 = 字面量 0.95（比特级相等）。
+        let mut cap = AdaptiveCacheCapacity::new(10, 100);
+        cap.record_hit_rate(0.5);
+        assert!(cap.adapt(), "avg=0.5 < 0.85 应扩容 10→15");
+        assert_eq!(cap.current(), 15, "10 * 1.5 = 15");
+        for _ in 0..18 {
+            cap.record_hit_rate(1.0);
+        }
+        cap.record_hit_rate(0.5);
+        // 前置断言：avg 比特级等于 0.95（边界构造有效性）
+        let avg: f64 = cap.hit_rate_window.iter().sum::<f64>() / cap.hit_rate_window.len() as f64;
+        assert_eq!(avg, 0.95, "窗口 avg 应比特级等于 0.95，实际 {avg}");
+        assert!(
+            !cap.adapt(),
+            "avg==0.95 边界不得缩容，应返回 false；突变版返回 true"
+        );
+        assert_eq!(cap.current(), 15, "边界 avg 下容量保持 15");
+
+        // 对照臂（方向正确性）：追加 1.0 后 avg=20/21>0.95 → 缩容 15→12。
+        cap.record_hit_rate(1.0);
+        assert!(cap.adapt(), "avg>0.95 应缩容并返回 true");
+        assert_eq!(cap.current(), 12, "15 * 0.8 = 12");
+    }
 }
 /// LRU-K 替换器：基于最近 K 次访问时间戳淘汰最久未访问的键
 #[derive(Debug, Clone)]
