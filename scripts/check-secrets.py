@@ -215,6 +215,13 @@ PRECISE_FORM_EXEMPTIONS: frozenset[str] = frozenset(
         "postgres:trust@",
         "postgres:${szrsql_test_auth}@",
         "password='<strong!passw0rd>'",
+        # Task 14（2026-12-01 生产就绪整改）：CI 真实数据库 job 的 service
+        # 容器固定夹具口令。口令仅用于 127.0.0.1 一次性的 GitHub Actions
+        # service 容器（mysql:8 / postgres:16），job 结束即销毁，不对应任何
+        # 外部可达凭据；按本条前置注释的精确形态惯例锚定 userinfo+@，
+        # 不将裸值 sz_orm_ci_test 加入 KNOWN_FALSE_POSITIVES。
+        "root:sz_orm_ci_test@",
+        "postgres:sz_orm_ci_test@",
     }
 )
 

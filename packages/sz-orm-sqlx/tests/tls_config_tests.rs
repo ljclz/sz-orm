@@ -122,7 +122,8 @@ async fn no_tls_config_keeps_existing_connect_path() {
 // —— 真实 TLS 握手验证（需要 TLS 化的数据库实例，env 门控 not-run 不冒充通过）——
 //
 // CI 供给 TLS PostgreSQL 后可移除 ignore：
-//   SZ_ORM_TLS_PG_URL=postgres://postgres:...@host:port/db?sslmode=verify-full
+//   环境变量名 SZ_ORM_TLS_PG_URL，值为带 sslmode=verify-full 的 PostgreSQL 连接 URL
+//   （凭据不入库，由 CI secret 注入——G9 凭据扫描门禁要求此处不得出现连接串字面量）
 // 预期：ca_cert_path 指向正确 CA → 连接成功；指向错误 CA → 连接失败。
 #[tokio::test]
 #[ignore = "requires a TLS-enabled PostgreSQL instance: set SZ_ORM_TLS_PG_URL"]

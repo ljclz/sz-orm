@@ -31,6 +31,11 @@ def workspace_version():
 
 
 def security_doc_version():
+    if not SECURITY.is_file():
+        # Task 20（2026-12-01 验收）：docs/Security.md 自 a2d982b2 起已不在仓库中，
+        # 原实现直接 read_text 爆 FileNotFoundError traceback——门禁不可读。
+        # 判定不变（仍为红牌/fail-closed），仅把缺失文件转成明确的失败原因。
+        return None
     text = SECURITY.read_text(encoding="utf-8", errors="replace")
     # 匹配 "版本：vX.Y.Z" 或 "版本: vX.Y.Z"
     m = re.search(r"版本\s*[:：]\s*v?(\d+\.\d+\.\d+)", text)
@@ -48,6 +53,12 @@ def main():
         print("  ❌ 无法从 Cargo.toml 读取 workspace.package.version")
         return 1
     if not doc_ver:
+        if not SECURITY.is_file():
+            print(
+                f"  ❌ FAIL：{SECURITY.relative_to(ROOT).as_posix()} 不存在"
+                "（安全设计文档缺失；恢复该文档或重定向本门禁后重新验收）"
+            )
+            return 1
         print("  ❌ docs/Security.md 未找到 `版本：vX.Y.Z` 头（文档漂移高风险）")
         return 1
     if ws_ver == doc_ver:
