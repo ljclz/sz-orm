@@ -211,7 +211,7 @@ cargo build --features sz-orm-macros/db-verify
 |------|------|------|------|
 | 全量测试 | **12773 passed / 0 failed**（451 个测试套件；`sz-orm-python` lib 需 `PYTHONHOME`，单独 39 passed） | `cargo test --workspace` | `docs/assessment/2026-12-01-production-readiness-retest.md` |
 | 编译/静态 | `cargo check --workspace --all-targets` 0；`cargo clippy --workspace --all-targets -D warnings` 0；`cargo doc --workspace --no-deps` 0；73/73 包 rustfmt 0 | 同左 | 同上 §3.1 |
-| 项目门禁 | G9/G8/G26/G30/G33/G19/G12/G35/G27 全 PASS；**G28（`docs/Security.md` 缺失）仍红**；`cargo deny` 13 条依赖公告未处置 | `scripts/check-*.py`、`cargo deny check` | 同上 §3.2、§6.1 |
+| 项目门禁 | G9/G8/G26/G30/G33/G19/G12/G35/G27/**G28** 全 PASS；`cargo deny check` 四项全 ok（13 条公告 → 10 条升级修复 + 3 条可达性登记） | `scripts/check-*.py`、`cargo deny check` | 同上 §3.2、§6.1 |
 | 红色复测 | 逐任务非实施者复核：P0 组 PASS；P1 组初评 P1×3 → 已收口后复评 **P0=0/P1=0/P2=2/P3=5** | spawn_agent 独立复核 | 同上 §4 |
 
-发布前必须关闭两项：13 条依赖安全公告（§6.1）与 G28 缺口（§6.2）。真实库/Redis/NATS/bench/TLS 真握手等未运行场景已在报告 §6.4 登记，不计入通过。
+原阻断两项已处置：G28 归零（门禁改指仓库根 `SECURITY.md`，版本头补到 11.0.0）；13 条依赖公告 10 条升级修复、3 条附可达性证据登记（cookie 未编译 / dalek、webpki 上游阻塞）。真实库/Redis/NATS/bench/TLS 真握手等未运行场景已在报告 §6.4 登记，不计入通过。

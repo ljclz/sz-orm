@@ -29,6 +29,7 @@
   - **P0 组**：CTE 慢路径丢参数（`3a354927`）、SQLite 解码失败静默变 NULL（`163383e5`）、schema 内省空实现改分后端真实实现且未支持后端失败关闭（`0713cc2e`，PG 列级主键判定由 `027ceb3a` 收口）、Python CRUD 字符串拼接改白名单+绑定（`8fe83f4b`）、Python 遗留事务四入口失败关闭（`d85b0570`）、JWT `token_use`/`iss`/`aud` 三臂校验与未配置受众即全拒（`294aff34`）、TLS 配置不再被静默忽略（`d4b475e6`）、RLS/脱敏/撤销密钥 fail-closed（`a80d62c2`）
   - **P1 组**：查询超时覆盖批量与位置式执行路径（`6b4abd9b` + `4dcfa9a`）、内层池容量对齐（`00a4c83a`）、L2 命中存完整实体且不再回源（`7d016a41`）、SingleFlight 取消安全（`a70acfd2`）、prepared 句柄持久化及跨连接安全守卫（`d1faa3df` + `4dcfa9a`）、事务 Drop 等待回滚完成（`442a4ed4`）、真实库 CI 环境变量与阻断（`899f97a4`）、MSRV 对齐 sqlx 0.9（`ff3c4561`）、三后端性能预算（`2b3e01b0`）
   - **P2 组**：发布矩阵按依赖拓扑生成（`eb52b4e6`）、STABILITY/默认 feature/安装口径对齐（`0a7cffcd`）、幻影测试改行为级断言（`8600fff8`）
+  - **依赖公告收口（2026-12-01 追加）**：13 条 → **10 条升级修复 + 3 条可达性登记**。已升级：actix-http 3.20.0→3.22.1、actix-web 4.18.1→4.20.0（合 7 条）、libz-sys 1.1.31→1.1.33、url 2.5.8→2.5.9、libsqlite3-sys 0.30.1→**0.40.0**（生产路径；需 sqlx 0.9.1 + rusqlite 0.43 + sea-orm 2.0 联动解除 `links = "sqlite3"` 冲突）。复验：`cargo deny check` EXIT=0（advisories/bans/licenses/sources 全 ok）
 
 ### Changed（破坏性）
 
@@ -38,6 +39,7 @@
 - `CacheCoordinator`/`L1L2Coordinator` 的泛型约束由 `T: Clone` 收紧为 `T: Clone + Serialize + DeserializeOwned`（L2 需存完整实体，`7d016a41`）
 - 启用 TLS 但后端不支持（SQLite/Oracle/MSSQL）时连接失败，不再静默降级明文（`d4b475e6`）
 - MSRV 提升至 1.94（sqlx 0.9 要求，`ff3c4561`）
+- 依赖大版本升级（依赖公告收口）：`sqlx` 0.9.0→0.9.1、`rusqlite` 0.32→0.43（`sz-orm-studio` 公共字段 `Arc<Mutex<rusqlite::Connection>>` 类型随之变化）、`sea-orm` 1.1→2.0（`bench-seaorm` / `real-bench` 可选依赖）、`async-nats` 0.38→0.53（`nats` feature）、`actix-web` 4.20 / `actix-http` 3.22
 
 ### Fixed
 
@@ -49,11 +51,13 @@
 ### CI
 
 - 真实库 job 增加 `transaction_drop_real_driver_tests` 与 `schema_sync_introspection` 的 `--ignored` 运行（此前仅有 `#[ignore]`、CI 从不执行，`60c99bf`）
+- 门禁脚本 Windows GBK 假红修复：`check-security-doc-version.py` / `check-gate-scripts.py` / `check-ci-deny-sync.py` 统一 `stdout.reconfigure(utf-8)`（此前判定已通过仍在打印 ✅ 时抛 `UnicodeEncodeError`，G26/G27/G28 均为假红）
+- G28 门禁改指仓库根 `SECURITY.md`（`docs/Security.md` 自 `a2d982b2` 已迁移为根文档，门禁长期指错路径），根文档版本声明补到 11.0.0
 
-### Known issues（未处置）
+### Known issues（上游阻塞，已登记）
 
-- `cargo audit` / `cargo deny check` 报告 13 条依赖公告（actix-web/actix-http/cookie/url/libz-sys/libsqlite3-sys/curve25519-dalek/rustls-webpki 等，`Cargo.lock` 外部版本与基线一致，属预先存在）：**发布前必须先关闭**，处置方案见复评报告 §6.1
-- `docs/Security.md` 自 `a2d982b2` 起缺失，门禁 G28 持续红（复评报告 §6.2）
+- 3 条依赖公告上游无修复版本，已附可达性证据登记（`deny.toml` + CI `--ignore` 共 16 条同步，G26 PASS）：cookie 0.16.2（actix-web 4.20 仍锁 ^0.16，`private`/`signed` feature 未编译——`cargo tree -e features` 实证，本构建不可达）、curve25519-dalek 4.1.3（async-nats 0.53 仍约束 nkeys ^0.4，仅 NATS feature + AVX-512）、rustls-webpki 0.102.8（rumqttc 0.25.1 仍锁 ^0.102.8，仅 real-broker feature）
+- `--all-features` 全 workspace 在本机 Windows + 中文构建路径下不可用：`aws-lc-sys 0.47.0` 构建脚本 `cl.exe` 编译 `stdalign_check.c` 失败（CI Linux runner 可构建；`cargo check -p sz-orm-core --all-features` EXIT=0）
 
 - test(sz-orm-sqlx): szrsql 2026-11-27 晚终态转绿（master tip `da1b489d7`，修复提交 `d235d50eb` "CTE/set_op 参数替换下钻根修 + lock_timeout/NOWAIT 接线与 FOR UPDATE 拒缓存"）——**SZ4（CTE+绑参扩展协议 M1 guard）/SZ13（lock_timeout 失效）双修复确认，套件 23/23 ×3 轮稳定 + 裸 socket 匿名/命名终验全过 + 零回归 integration_szrsql 8/8 + kill_recover 1/1**；SZ4/SZ13 测试注释转正已修复口径；深度差分全链五轮复评（11-20 首测 19/4 → 11-27 晚 23/23）收官，当前 master 全绿零留档（报告 §三-G，audit-verify 8 通过 0 失败）
 

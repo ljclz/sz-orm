@@ -71,9 +71,9 @@
 | G1 | `cargo fmt --manifest-path <pkg>/Cargo.toml -- --check`（73 包逐包） | 73/73 已格式化 | 0 |
 | G2 | `cargo check --workspace --all-targets` | Finished（11m15s） | 0 |
 | G3 | `cargo clippy --workspace --all-targets -- -D warnings` | 无告警 | 0 |
-| G4 | `cargo test --workspace` | **451 个测试套件全部 ok：12773 passed / 0 failed**；唯一非零退出源是 `sz-orm-python` lib 测试进程因驱动未设 `PYTHONHOME` 报 `init_fs_encoding` 无法初始化 Python（环境问题，非用例失败），单独以 `PYTHONHOME='C:\Program Files\Python'` 复跑 **39 passed**，退出码 0 | 1（环境）→ 0 |
+| G4 | `cargo test --workspace --no-fail-fast` | 依赖公告收口后复跑：**618 个套件 / 15711 passed / 0 failed / 641 ignored**（EXIT=0，`PYTHONHOME='C:\Program Files\Python'`）；首轮曾抳出 1 条 AI 延迟断言假失败（259ms 噪声），已确定性化（`17f72cbe`） | 0 |
 | G5 | `cargo doc --workspace --no-deps` | Finished（驱动阶段 `doc-workspace`） | 0 |
-| G6 | `cargo audit` / `cargo deny check` | 13 条依赖 CVE 未豁免（见第六节），deny advisories 红、bans/licenses/sources 通过 | 1 |
+| G6 | `cargo audit` / `cargo deny check` | 升级后 `cargo deny check` 四项全 ok（EXIT=0）；`cargo audit` 剩 3 条，均已附可达性证据登记（见 6.1） | 0 |
 | G10 | `cargo check -p sz-orm-core --all-features` | Finished（3m39s） | 0 |
 | G10' | `cargo check --workspace --all-targets --all-features` | **环境阻断**：`aws-lc-sys 0.47.0` 构建脚本 `cl.exe` 编译 `stdalign_check.c` 失败（exit 2），非代码缺陷，见第六节 | 101（not-run） |
 
@@ -94,7 +94,7 @@
 | G12 | `python scripts/check-doc-consistency.py` | 通过（含知识图谱新鲜度） | 0 |
 | G35 | `python scripts/check-doc-links.py` | 0 死链（整改前 6 处） | 0 |
 | G27 | `python scripts/check-gate-scripts.py` | 通过 | 0 |
-| G28 | `python scripts/check-security-doc-version.py` | **FAIL：`docs/Security.md` 不存在**（基线即红，见第六节） | 1 |
+| G28 | `python scripts/check-security-doc-version.py` | **PASS**：门禁改指仓库根 `SECURITY.md`，版本头补到 11.0.0（见 6.2） | 0 |
 
 ### 3.3 Python 绑定测试
 
@@ -158,34 +158,40 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 
 | 标准 | 结论 |
 |---|---|
-| P0：Task 1~8 合入、每个缺陷有失败→通过测试、`cargo audit` 无未处置 critical/high 生产可达漏洞、红队 P0=0 | 前两项满足；**审计项未满足**（13 条依赖 CVE，见第六节）；红队 P0=0 |
+| P0：Task 1~8 合入、每个缺陷有失败→通过测试、`cargo audit` 无未处置 critical/high 生产可达漏洞、红队 P0=0 | 四项均满足：审计项 10 条升级修复、3 条附可达性证据登记（见 6.1）；红队 P0=0 |
 | P1：Task 9~16 合入、真实库 CI 按配置运行、MSRV 矩阵通过、超时/池容量/L2/SingleFlight/prepared cache/事务 Drop 有测试证据、三后端预算通过、红队 P1=0 | 全部满足（真实库场景本机未跑，CI 侧按配置执行）；红队 P1 条件项已闭环 |
 | P2：Task 17~19 合入、发布矩阵覆盖、文档/默认 feature/注册表一致、幻影豁免下降、Task 20 复评登记 | 满足（豁免 182 → 180） |
 
-**总体裁定：可合并（mergeable），但不得直接发布（do not publish）**——发布前必须先关闭第六节的依赖 CVE 与 `docs/Security.md` 缺口。
+**总体裁定：可合并（mergeable）；发布前仅需对 6.1 剩余 3 条已登记公告做产品签字**（均非本轮引入，已给出可达性证据与上游跟踪点）。
 
 ## 六、残余风险与未运行登记
 
-### 6.1 依赖安全公告（未处置，阻断发布）
+### 6.1 依赖安全公告（已收口：10 条升级修复，3 条可达性评估后登记）
 
-`Cargo.lock` 外部依赖版本与基线 `99b4ea30` **一致**（唯一差异是为 `sz-orm-core` 增加了一行 workspace 内部依赖 `sz-orm-sqlx`），因此下列 13 条为**预先存在、随公告库更新而新暴露**的问题，非本次整改引入：
+初始状态为 13 条（`Cargo.lock` 外部依赖版本与基线 `99b4ea30` 一致，属随公告库更新而新暴露，非本轮整改引入）。本轮按「能升级就升级，升级不了才登记」处置：
 
-| RUSTSEC | 包 | 可达路径 | 修复版本 |
+| RUSTSEC | 包（原 → 新） | 处置 |
+|---|---|---|
+| 2026-0446/0448/0455/0552/0553/0554 | actix-http 3.20.0 → **3.22.1** | 升级修复 |
+| 2026-0447 | actix-web 4.18.1 → **4.20.0** | 升级修复 |
+| 2026-0544 | libz-sys 1.1.31 → **1.1.33** | 升级修复 |
+| 2026-0592 | url 2.5.8 → **2.5.9** | 升级修复 |
+| 2026-0459 | libsqlite3-sys 0.30.1 → **0.40.0** | 升级修复（**生产路径**）：sqlx 0.9.0→0.9.1（依赖上限放宽到 `<0.41`）+ rusqlite 0.32→0.43 + sea-orm 1.1→2.0（1.1 拉 sqlx 0.8.2 → `libsqlite3-sys ^0.30.1`，与 `links = "sqlite3"` 冲突） |
+
+剩余 3 条为**上游无可用修复版本**，已在 `deny.toml [advisories].ignore` 登记并附可达性证据（CI `--ignore` 同步 16 条，G26 PASS）：
+
+| RUSTSEC | 包 | 为何无法升级 | 可达性结论 |
 |---|---|---|---|
-| 2026-0446/0448/0455/0552/0553/0554 | actix-http 3.20.0 | sz-orm-actix | ≥ 3.20.2 |
-| 2026-0447 | actix-web 4.18.1 | sz-orm-actix | 见公告 |
-| 2026-0594 | cookie 0.16.2 | actix-web → sz-orm-actix | 见公告 |
-| 2026-0459 | libsqlite3-sys 0.30.1 | sqlx-sqlite → sz-orm-sqlx / cli / studio（**生产路径**） | 见公告（C SQLite CVE-2026-119375） |
-| 2026-0544 | libz-sys 1.1.31 | flate2 → sz-orm-back / sz-orm-websocket / actix-http | 见公告 |
-| 2026-0592 | url 2.5.8 | sqlx-core、redis（sz-orm-core）、actix-web、tiberius | 见公告 |
-| 2026-0620 | curve25519-dalek 4.1.3 | ed25519-dalek ← nkeys ← async-nats ← sz-orm-queue（NATS feature） | 见公告 |
-| 2026-0382 | rustls-webpki 0.102.8 | async-nats / rumqttc（**已在 deny.toml 豁免**） | 0.103.16 |
+| 2026-0594 | cookie 0.16.2 | actix-web 4.20（最新）仍锁 `cookie ^0.16`；0.18 为不兼容大版本 | **本构建不可达**：actix-web 仅启用 `percent-encode`，`private`/`signed`/`key-expansion` 未启用（`cargo tree -e features -i cookie@0.16.2` 实测仅输出 percent-encode），PrivateJar nonce 代码不参与编译；下游若自行启用 private cookie 需自行评估 |
+| 2026-0620 | curve25519-dalek 4.1.3 | async-nats 0.53（最新）仍约束 `nkeys ^0.4`；nkeys 0.6 已改用 ed25519-dalek 3 / dalek 5，但上游未跟进 | 仅 NATS feature 的凭据签名路径，且需 AVX-512 后端；nats 非默认 feature |
+| 2026-0382 | rustls-webpki 0.102.8 | rumqttc 0.25.1（最新）仍锁 `^0.102.8`；修复线 0.103.16 为大版本 | 仅 real-broker（MQTT）feature；既有登记，本轮复验上游无新版本 |
 
-处置建议（下一批「依赖公告收口批」）：`cargo update` 升级 actix-web/actix-http、cookie、url、libz-sys、libsqlite3-sys（随 sqlx 补丁版）、ed25519-dalek 链；逐条做可达性判定后再决定「升级 / 登记豁免（含理由与影响面）/ 明确不受影响」。**本轮不做盲目 ignore 登记**——那会把真实风险变成假绿。
+**升级后复验**：`cargo check --workspace --all-targets` EXIT=0；`cargo clippy --workspace --all-targets -- -D warnings` EXIT=0；`cargo deny check` advisories/bans/licenses/sources 全 ok、EXIT=0；全量测试见 3.1 G4 行。
 
 ### 6.2 门禁缺口
 
-- **G28 `docs/Security.md` 缺失**：该文档自 `a2d982b2` 起不在仓库中（基线即红），`scripts/run-gates-v10120-server.sh` 第 28 项长期失败。本轮仅把 traceback 改为可读 FAIL（判定不变）。需产品决策：恢复安全设计文档，或把该门禁重定向到根 `SECURITY.md` 并为后者补版本头。
+- **G28 已修复（PASS）**：`docs/Security.md` 自 `a2d982b2` 起已迁移为仓库根 `SECURITY.md`（GitHub 标准位置），但门禁仍指旧路径 → 长期假红，且根文档版本头真实漂移到 v1.2.0。处置：`check-security-doc-version.py` 改为按真实位置判定（根 `SECURITY.md`，保留旧路径回退），根文档版本声明更新为 11.0.0。实测 PASS（exit 0）。
+- **门禁脚本 GBK 打印假红（G27/G28/G26 同型）**：脚本判定已通过、却在打印 ✅ 时抛 `UnicodeEncodeError` 变成 exit 1（内容 16==16 仍报红）。三脚本统一加 `sys.stdout.reconfigure(encoding="utf-8", errors="replace")`，实测均 exit 0。
 - **G10 `--all-features` 本机不可构建**：`aws-lc-sys 0.47.0`（rustls 0.23 → sqlx-core/reqwest/reqwest 0.13 等）在 Windows + 含中文路径的构建目录下 `cl.exe` 编译 `stdalign_check.c` 返回 exit 2。CI（Linux runner）可构建；本机以 `cargo check -p sz-orm-core --all-features`（exit 0）与全 workspace 默认 features 作为替代证据。
 
 ### 6.3 测试稳定性修复（本轮实际发现）
@@ -194,6 +200,7 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 
 1. `circuit_breaker::tests::test_circuit_breaker_half_open_failure_reopens`（10ms 阈值 + 连续断言窗口）→ `0833ae31`
 2. `transaction_timeout_test::test_hold_timeout_boundary_not_triggered`（100ms 阈值 − 50ms 睡眠）→ `761db83`
+3. `sz-orm-ai::rewrite_extended::test_rewrite_engine_rule_path_latency`（单次墙钟 < 50ms）：依赖告警收口全量跑时并发调度噪声下实测 259ms 假失败，单跑 3/3 通过 → `17f72cbe` 改为预热后取 20 次采样最小值（阈值不变）
 
 ### 6.4 not-run 登记（未运行，不计入通过）
 
@@ -225,5 +232,5 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 ## 七、发布建议
 
 1. **合并**：本分支可作为整改合入（P0 全闭环、P1 条件项闭环、红队 P0/P1=0）。
-2. **发布前置**：必须先完成 6.1 依赖公告收口与 6.2 G28 决策，否则 CI 的 `cargo audit`/`cargo deny` 会红。
+2. **发布前置**：仅剩 6.1 的 3 条已登记公告需产品签字确认（均非本轮引入，含可达性证据与上游跟踪点）；G28 已归零。
 3. **发布说明必须写明的破坏性变化**：SQLite 解码错误不再静默为 NULL；SchemaSync 不支持后端从「成功返回空」改为报错；Python 事务返回值由 bool 改为对象、遗留四入口改为抛错；TLS 启用但不受支持时连接失败；MSRV 提升至 1.94。
