@@ -75,7 +75,7 @@
 | G5 | `cargo doc --workspace --no-deps` | Finished，无 `error` 行（真实 `$LASTEXITCODE`） | 0 |
 | G6 | `cargo audit` / `cargo deny check` | 升级后 `cargo deny check` 四项全 ok（EXIT=0）；`cargo audit` 剩 3 条，均已附可达性证据登记（见 6.1） | 0 |
 | G10 | `cargo check --workspace --all-targets --all-features`（`CARGO_TARGET_DIR=C:\szt\cargo-target`） | **EXIT=0**。此前的 `aws-lc-sys` `cl.exe` 失败根因是构建目录落在中文长路径下，改用短 ASCII 目标目录后正常；全特性编译同时暴露并修复了 sea-orm 2.0 升级引入的 2 处真实编译断裂（见 6.1） | 0 |
-| G22（限定范围） | `cargo llvm-cov -p sz-orm-core --lib --summary-only` | **行覆盖 90.58%**（98479 行 / 9273 未覆盖），函数 86.63%，区域 89.41%；关键文件：`pool.rs` 85.95%、`query.rs` 88.17%、`error.rs` 94.50%。全 workspace 插桩未跑（见 6.7） | 0 |
+| G22（限定范围） | `cargo llvm-cov -p sz-orm-core --lib --summary-only` | **行覆盖 90.58%**（98479 行 / 9273 未覆盖），函数 86.63%，区域 89.41%；关键文件：`pool.rs` 85.95%、`query.rs` 88.17%、`error.rs` 94.50%。全 workspace 插桩：编译+全量测试阶段已跑完（0 失败套件），但报告生成本机被 Windows 命令行 32767 字符上限阻断（`os error 206`，见 6.7），需 Linux CI 补跑 | 0 |
 | G20（限定范围） | `cargo mutants -p sz-orm-core -f pool.rs -F timeout`（抽样，非 A 口径全量） | 首轮 14 变异体：**12 killed / 2 survived**；补测试后 `shutdown_with_timeout` 子集 10 变异体：**8 caught / 1 unviable / 1 逻辑等价存活**（证明见 6.6） | 2（工具在存在存活变异体时的退出码，非构建失败） |
 | G13 | `bash scripts/audit-verify.sh docs/assessment/2026-12-01-production-readiness-retest.md`（Git Bash） | 首次跑出 fail-closed：本报告原无 `file:line` 引用；补“证据索引”后 **10/10 通过、0 警告**（见第八节） | 0 |
 | G21 | `cargo test -p sz-orm-auth --test security_attacks` / `-p sz-orm-crypto --test kat` / `-p sz-orm-core --features multi-tenant-enhanced --test security_attacks` | 5 + 4 + 4 passed，0 failed（JWT 伪造/过期/弱密钥、密码学 KAT、租户越权/注入向量） | 0 |
@@ -268,6 +268,7 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 - 范围：`cargo llvm-cov -p sz-orm-core --lib --summary-only`（插桩构建于独立目标目录 `D:\szt\cov-target`，不污染常规构建）。
 - 结果：**行覆盖 90.58%**（98479 行，9273 未覆盖），函数 86.63%，区域 89.41%；`pool.rs` 85.95%、`query.rs` 88.17%、`error.rs` 94.50%。均高于门禁 60% 线，但**不是**全 workspace 口径。
 - 未做部分：全 workspace（含 70 lib 包与集成测试）插桩需重编全部依赖并跑全部测试，未在本轮执行；CI 的 `collect-coverage-linux.sh --fail-under 60` 仍是发布前置。
+- **全 workspace 尝试（本轮实做，Windows 环境硬阻断）**：已跑完 `cargo llvm-cov --workspace --no-fail-fast --fail-under-lines 60` 的**编译 + 全量测试阶段**（插桩构建于 `D:\szt\cov-target`，测试阶段 `test result: FAILED` 计数 **0**），但收尾生成报告时失败：cargo-llvm-cov 单个 `llvm-cov report` 调用需列举全部 500+ 测试可执行体与依赖 DLL，命令行长度超 Windows 32767 上限，报 `文件名或扩展名太长 (os error 206)`；改用 `cargo llvm-cov report -p sz-orm-core` 同样失败（`-p` 只过滤忽略正则、不减 object 列表）。结论：**该门禁在 Windows 上不可执行，需 Linux（CI）环境**，不得以本机结果推断全 workspace 覆盖率；本轮只保留 core lib 口径的 90.58%。
 
 ## 七、发布建议
 
