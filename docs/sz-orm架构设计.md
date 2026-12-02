@@ -1,7 +1,7 @@
 # SZ-ORM 架构设计文档
 
 > 项目名称：SZ-ORM（鲜视达 ORM）
-> 文档版本：随仓库更新（与 workspace 10.13.5 同步；历史演进见 [CHANGELOG](../CHANGELOG.md)）
+> 文档版本：随仓库更新（与 workspace 11.0.0 同步；历史演进见 [CHANGELOG](../CHANGELOG.md)）
 > 适用版本：SZ-ORM v11.0.0（工作空间 72 个成员：70 个 lib + cli + examples）
 > 更新日期：2026-11-25
 > 文档定位：整体架构、包间依赖、核心设计决策、扩展包开发指南

@@ -57,6 +57,7 @@
 - G17 登记 `sz-orm-core` 的 dev-dependency `sz-orm-sqlx`（仅用于 `schema_sync_introspection` / `transaction_drop_real_driver_tests` 两个真驱动测试，不进生产依赖图）
 - 门禁脚本 Python 3.8 兼容修复（系统性）：8 个脚本使用 PEP-585 泛型注解（`list[...]`/`dict[...]`）却缺 `from __future__ import annotations`，在 Python 3.8 下 `TypeError: 'type' object is not subscriptable` 直接崩溃（`check-glossary-consistency`/`check-allow-deprecated-dangling` 等门禁因此长期不可执行）。已统一补导入，修复后 `check-allow-deprecated-dangling --removed-apis ... --workspace .` EXIT=0、`check-deprecation-period` EXIT=0
 - G28 门禁改指仓库根 `SECURITY.md`（`docs/Security.md` 自 `a2d982b2` 已迁移为根文档，门禁长期指错路径），根文档版本声明补到 11.0.0
+- G12 新增 MSRV 声明比对：此前门禁只读取 `rust-version` 打印、不比对文档，导致 MSRV 升至 1.94 后 AGENTS.md（1.81）/CONTRIBUTING.md（1.81 两处）/`rust-toolchain.toml` 注释（1.81）全部漂移仍全绿；现已纳入门禁并修复 4 处，同时纠正 CONTRIBUTING 与使用指南/架构设计/对比分析中的过期「当前版本 10.13.5」声明
 
 ### Known issues（上游阻塞，已登记）
 
