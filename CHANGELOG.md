@@ -58,6 +58,7 @@
 - 门禁脚本 Python 3.8 兼容修复（系统性）：8 个脚本使用 PEP-585 泛型注解（`list[...]`/`dict[...]`）却缺 `from __future__ import annotations`，在 Python 3.8 下 `TypeError: 'type' object is not subscriptable` 直接崩溃（`check-glossary-consistency`/`check-allow-deprecated-dangling` 等门禁因此长期不可执行）。已统一补导入，修复后 `check-allow-deprecated-dangling --removed-apis ... --workspace .` EXIT=0、`check-deprecation-period` EXIT=0
 - G28 门禁改指仓库根 `SECURITY.md`（`docs/Security.md` 自 `a2d982b2` 已迁移为根文档，门禁长期指错路径），根文档版本声明补到 11.0.0
 - G12 新增 MSRV 声明比对：此前门禁只读取 `rust-version` 打印、不比对文档，导致 MSRV 升至 1.94 后 AGENTS.md（1.81）/CONTRIBUTING.md（1.81 两处）/`rust-toolchain.toml` 注释（1.81）全部漂移仍全绿；现已纳入门禁并修复 4 处，同时纠正 CONTRIBUTING 与使用指南/架构设计/对比分析中的过期「当前版本 10.13.5」声明
+- 绑定层 API 覆盖门禁首次按正确口径实跑：`check-binding-coverage.py --bindings cabi,python,js,go,java,cpp,wasm --core-api-list scripts/core-api-list.json` 分母 35 项，cabi/js/go/cpp/wasm 35/35、java 34/35、python 32/35（均 ≥ 91.43%，阈值 0.9，EXIT=0）；并加参数形状守卫——`--bindings` 误传路径时旧实现会输出“0/2999 = 0.00% 全不达标”的假红报告，现改为目录不存在即 fail-fast（EXIT=2）
 
 ### Known issues（上游阻塞，已登记）
 
