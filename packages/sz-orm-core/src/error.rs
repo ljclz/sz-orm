@@ -825,6 +825,36 @@ mod tests {
         assert!(!err.redacted_summary().contains("42"));
     }
 
+    /// sz-rust 铁律 8a 锚定测试（2026-12-02，借鉴 Laravel for rust bindings 规范）：
+    /// 锚定两点——
+    /// 1. DbError 自身的构造路径（query/adapter 消息）不包含绑定参数结构；
+    ///    绑定值由调用方（sz-rust 服务层）负责不写入 context/日志（铁律 8a 调用方义务）。
+    /// 2. redacted_summary() 在任何 context 叠加下都不携带细节（含调用方误塞的绑定值），
+    ///    作为日志兜底出口。
+    #[test]
+    fn db_error_display_never_contains_bindings() {
+        // 1. 适配器构造路径：错误消息是服务端返回文本，不含驱动侧绑定参数
+        let err = DbError::QueryError(
+            "error Performing connection: at position 1: unknown column 'merchant_name'".to_string(),
+        );
+        let display = format!("{err}");
+        assert!(
+            !display.contains("binding"),
+            "DbError 自身 Display 不携带绑定参数结构: {display}"
+        );
+
+        // 2. 兜底出口：即便调用方违规把绑定值塞进 context，
+        //    redacted_summary 也必须挡住（日志最终防线）
+        let polluted = DbError::query("fetching user").with_context(
+            "binding '13800138000' /* caller bug: must never appear */",
+        );
+        assert!(
+            !polluted.redacted_summary().contains("13800138000"),
+            "redacted_summary 必须挡住调用方误塞的绑定值"
+        );
+        assert_eq!(polluted.redacted_summary(), "query failed");
+    }
+
     #[test]
     fn test_db_error_code() {
         let err = DbError::query("test");
