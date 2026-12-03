@@ -751,8 +751,28 @@ impl Drop for Transaction {
                     {
                         Ok(rt) => rt.block_on(async move {
                             let mut guard = mutex.lock().await;
-                            if let Some(ref mut conn) = *guard {
-                                let _ = conn.rollback().await;
+                            if let Some(mut conn) = guard.take() {
+                                // 限时是必需的：MySQL/PG 的 socket 注册在**原 runtime** 的
+                                // IO driver 上，临时 runtime 上的 rollback future 可能永远
+                                // 不被唤醒（2026-12-03 G7 真库实跑：drop 挂死 40 分钟未返回，
+                                // 生产侧等价于请求线程永久阻塞）。超时即丢弃连接，由服务端在
+                                // 断连时回滚未提交事务——宁可不提交，也不能挂死。
+                                match tokio::time::timeout(
+                                    std::time::Duration::from_secs(2),
+                                    conn.rollback(),
+                                )
+                                .await
+                                {
+                                    Ok(Ok(())) => {}
+                                    Ok(Err(e)) => {
+                                        tracing::warn!("transaction drop rollback failed: {e}")
+                                    }
+                                    Err(_) => tracing::warn!(
+                                        "transaction drop rollback timed out after 2s; closing connection to force server-side rollback"
+                                    ),
+                                }
+                                // 显式丢弃：关闭 socket，服务端回滚开放事务
+                                drop(conn);
                             }
                         }),
                         Err(e) => {
