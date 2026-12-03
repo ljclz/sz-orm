@@ -2061,6 +2061,101 @@ mod tests {
         tx.release_savepoint("_sp_2").await?;
         Ok(())
     }
+
+    /// 回归守卫（2026-12-03 G7 真库实跑）：MySQL 上 drop 未提交事务曾在临时
+    /// runtime 驱动回滚时永久阻塞（socket 注册在原 runtime 的 IO driver 上，
+    /// rollback future 永不唤醒），生产等价后果是请求线程挂死。Drop 必须限时
+    /// 返回：即使回滚永不完成，也要在超时后丢弃连接（服务端断连回滚）。
+    ///
+    /// 不依赖真实数据库，默认套件（不带 `--ignored`）即可拦住“Drop 不做事”
+    /// 与“状态早退判断反转”两类变异。
+    #[test]
+    fn t26tx_drop_returns_when_rollback_never_completes() {
+        use std::future::Future;
+        use std::pin::Pin;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc as StdArc;
+        use std::time::Instant;
+
+        struct HangingRollback {
+            attempts: StdArc<AtomicUsize>,
+        }
+
+        impl Connection for HangingRollback {
+            fn execute<'a>(
+                &'a mut self,
+                _sql: &'a str,
+            ) -> Pin<Box<dyn Future<Output = Result<u64, crate::DbError>> + Send + 'a>>
+            {
+                Box::pin(async { Ok(1) })
+            }
+            fn query<'a>(
+                &'a mut self,
+                _sql: &'a str,
+            ) -> Pin<
+                Box<
+                    dyn Future<
+                            Output = Result<
+                                Vec<std::collections::HashMap<String, crate::value::Value>>,
+                                crate::DbError,
+                            >,
+                        > + Send
+                        + 'a,
+                >,
+            > {
+                Box::pin(async { Ok(vec![]) })
+            }
+            fn begin_transaction<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                Box::pin(async { Ok(()) })
+            }
+            fn commit<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                Box::pin(async { Ok(()) })
+            }
+            fn rollback<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                // 永不完成：模拟 MySQL socket 绑定在原 runtime 上的情形
+                self.attempts.fetch_add(1, Ordering::SeqCst);
+                Box::pin(std::future::pending())
+            }
+            fn is_connected(&self) -> bool {
+                true
+            }
+            fn ping<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+                Box::pin(async { true })
+            }
+            fn close<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                Box::pin(async { Ok(()) })
+            }
+        }
+
+        let attempts = StdArc::new(AtomicUsize::new(0));
+        let conn = Box::new(HangingRollback {
+            attempts: attempts.clone(),
+        });
+
+        let started = Instant::now();
+        {
+            let _tx = Transaction::new(conn, TransactOptions::default());
+            // 块结束 drop：必须限时返回，不能等一个永不完成的 rollback
+        }
+        let elapsed = started.elapsed();
+
+        assert!(
+            attempts.load(Ordering::SeqCst) >= 1,
+            "drop must attempt rollback before giving up"
+        );
+        assert!(
+            elapsed < Duration::from_secs(6),
+            "drop must be bounded (took {elapsed:?}); unbounded wait hangs production threads"
+        );
+    }
 }
 
 #[cfg(test)]
