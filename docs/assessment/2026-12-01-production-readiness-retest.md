@@ -280,8 +280,11 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 - 真库实跑抓出并修复两项真实缺陷（均先红后绿）：
   1. `0d43393e` MySQL 内省空清单：适配器把文本列解码为 `Value::Bytes`，而 `metadata_str` 只认 `Value::String`，每行被丢弃；PG 走 String 分支所以掩盖了缺陷。红测试 `test_group_metadata_rows_accepts_mysql_bytes` 先失败（`MySQL bytes rows must not be dropped`），修复后真库两例全过。
   2. `d2ed448e` 未提交事务 Drop 在临时 runtime 驱动 MySQL 回滚，socket 注册在原 runtime IO driver 上，future 永不唤醒 → Drop 永久阻塞（生产等价于请求线程挂死）。改为 2s 限时 + 超时显式丢弃连接（服务端断连回滚），真库用例从挂死变为 2.25s 通过。
-- 未覆盖：Oracle/Redis/NATS/MQTT 实例本轮未供给；其余方言按既有真连记录。
-
+- `integration_redis -- --ignored`（`--features redis`，容器 redis:7-alpine@16379）：**4 passed / 0 failed**（roundtrip / TTL / delete / prefix 失效）。
+- `real_nats::tests::test_real_nats_publish_and_consume`（`-p sz-orm-queue --features nats --lib`，容器 nats:2-alpine@4222）：**1 passed / 0 failed**（真 publish→consume→ack）。
+- `real_broker::tests::test_real_broker_connect_publish_subscribe`（`-p sz-orm-mqtt --features real-broker --lib`，容器 eclipse-mosquitto:2@1883）：**1 passed / 0 failed**（真实 connect/订阅/发布）。
+- `integration_oracle -- --ignored`（本机 Oracle 23ai Free `FREEPDB1`@1521）：**10 passed / 0 failed**（含 10 万行 bulk insert 34.48s）。供应方式：为本次运行建临时用户 `SZ_ORM_G7`（用完即 `drop user ... cascade`），未触碰既有 `SZ_ORM_TEST`（其口令不落库、不做猜测以免账户锁定）。
+- 四支补充后 G7 计划内方言/中间件分支（MySQL/PG/Oracle/Redis/NATS/MQTT）均已在本分支实跑，无一项靠旧记录转引。仍有未供给的引擎（MSSQL/Kafka/RabbitMQ/Pulsar 等）按其既有真连记录，不在本轮口径内。
 ### 6.9 下游兼容性（sz-pay 影子副本，只读复验）
 
 - ADR-0001 禁止修改下游，故用影子副本：将 `sz-pay\server\sz-rust` 复制到 `D:\szt\szpay-shadow`，其中 `_upstream/sz-orm` 换成本分支，`_upstream/sz-rust` 分两种来源验证。
