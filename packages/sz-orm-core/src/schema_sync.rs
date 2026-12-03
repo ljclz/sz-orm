@@ -949,8 +949,16 @@ pub async fn introspect(conn: &mut dyn Connection) -> Result<Vec<TableDef>, DbEr
 fn metadata_str(row: &HashMap<String, crate::value::Value>, keys: &[&str]) -> Option<String> {
     for key in keys {
         for candidate in [key.to_string(), key.to_uppercase(), key.to_lowercase()] {
-            if let Some(crate::value::Value::String(s)) = row.get(&candidate) {
-                return Some(s.clone());
+            match row.get(&candidate) {
+                Some(crate::value::Value::String(s)) => return Some(s.clone()),
+                // MySQL/MariaDB 适配器把文本列解码为 Bytes（见 sz-orm-sqlx any.rs 的
+                // MySqlTypeInfo::VAR_STRING 分支），非 UTF-8 的元数据直接跳过。
+                Some(crate::value::Value::Bytes(b)) => {
+                    if let Ok(s) = std::str::from_utf8(b) {
+                        return Some(s.to_string());
+                    }
+                }
+                _ => {}
             }
         }
     }
@@ -996,6 +1004,14 @@ fn metadata_default(row: &HashMap<String, crate::value::Value>, keys: &[&str]) -
         for candidate in [key.to_string(), key.to_uppercase(), key.to_lowercase()] {
             match row.get(&candidate) {
                 Some(crate::value::Value::String(s)) => return Some(s.clone()),
+                // MySQL 的 COLUMN_DEFAULT 也是 Bytes；不解码会把 Debug/Display 形态
+                //（如 "Bytes([49])"）当成默认值写进 diff 结果。
+                Some(crate::value::Value::Bytes(b)) => {
+                    if let Ok(s) = std::str::from_utf8(b) {
+                        return Some(s.to_string());
+                    }
+                    return None;
+                }
                 Some(crate::value::Value::Null) | None => continue,
                 Some(other) => return Some(other.to_string()),
             }
@@ -1854,5 +1870,41 @@ mod tests {
         assert_eq!(result.audit_entries, 1);
         assert_eq!(conn.begin_count, 1);
         assert_eq!(conn.commit_count, 1);
+    }
+
+    /// MySQL 适配器把文本列解码为 `Value::Bytes`（sz-orm-sqlx `any.rs` 的 VAR_STRING 分支），
+    /// 不是 `Value::String`。2026-12-03 G7 真库实跑抓出：`metadata_str` 只认 `String`，
+    /// 导致 `introspect_mysql` 把每一行都跳过、返回空表清单（PG 走 String 分支所以正常）。
+    #[test]
+    fn test_group_metadata_rows_accepts_mysql_bytes() {
+        let mut row = HashMap::new();
+        row.insert(
+            "TABLE_NAME".to_string(),
+            crate::value::Value::Bytes(b"sz_orm_introspect_probe".to_vec()),
+        );
+        row.insert(
+            "COLUMN_NAME".to_string(),
+            crate::value::Value::Bytes(b"id".to_vec()),
+        );
+        row.insert(
+            "COLUMN_TYPE".to_string(),
+            crate::value::Value::Bytes(b"bigint".to_vec()),
+        );
+        row.insert(
+            "IS_NULLABLE".to_string(),
+            crate::value::Value::Bytes(b"NO".to_vec()),
+        );
+        row.insert(
+            "COLUMN_KEY".to_string(),
+            crate::value::Value::Bytes(b"PRI".to_vec()),
+        );
+
+        let tables = group_metadata_rows(vec![row], &["column_name", "COLUMN_NAME"])
+            .expect("group mysql-shaped rows");
+        assert_eq!(tables.len(), 1, "MySQL bytes rows must not be dropped");
+        assert_eq!(tables[0].name, "sz_orm_introspect_probe");
+        let id = tables[0].get_column("id").expect("id column");
+        assert!(id.primary_key, "COLUMN_KEY=PRI must mark the column as PK");
+        assert!(!id.nullable, "IS_NULLABLE=NO must not be nullable");
     }
 }
