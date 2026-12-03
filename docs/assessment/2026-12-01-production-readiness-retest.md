@@ -270,6 +270,25 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 - 未做部分：全 workspace（含 70 lib 包与集成测试）插桩需重编全部依赖并跑全部测试，未在本轮执行；CI 的 `collect-coverage-linux.sh --fail-under 60` 仍是发布前置。
 - **全 workspace 尝试（本轮实做，Windows 环境硬阻断）**：已跑完 `cargo llvm-cov --workspace --no-fail-fast --fail-under-lines 60` 的**编译 + 全量测试阶段**（插桩构建于 `D:\szt\cov-target`，测试阶段 `test result: FAILED` 计数 **0**），但收尾生成报告时失败：cargo-llvm-cov 单个 `llvm-cov report` 调用需列举全部 500+ 测试可执行体与依赖 DLL，命令行长度超 Windows 32767 上限，报 `文件名或扩展名太长 (os error 206)`；改用 `cargo llvm-cov report -p sz-orm-core` 同样失败（`-p` 只过滤忽略正则、不减 object 列表）。结论：**该门禁在 Windows 上不可执行，需 Linux（CI）环境**，不得以本机结果推断全 workspace 覆盖率；本轮只保留 core lib 口径的 90.58%。
 
+### 6.8 G7 真实数据库链路（本轮实跑，Docker 供给）
+
+- 供给：本机 Docker 29.9.2；独立容器 `sz-orm-mysql-test`（mysql:8.0，宿主 13307）与 `sz-orm-pg-test`（postgres:16-alpine，宿主 15432），未触碰 sz-pay 试点实例。
+- `integration_mysql -- --ignored`：**25 passed / 0 failed，EXIT=0**（1126s，含 8 任务 × 10k ops 压测用例）。
+- `integration_pg -- --ignored`：**22 passed / 0 failed，EXIT=0**（60s）。
+- `schema_sync_introspection -- --ignored`：首跑 **1 passed / 1 failed** → 修复后 **2 passed / 0 failed**。
+- `transaction_drop_real_driver_tests -- --ignored`：首跑**挂死 40 分钟未返回** → 修复后 **2.25s 通过**。
+- 真库实跑抓出并修复两项真实缺陷（均先红后绿）：
+  1. `0d43393e` MySQL 内省空清单：适配器把文本列解码为 `Value::Bytes`，而 `metadata_str` 只认 `Value::String`，每行被丢弃；PG 走 String 分支所以掩盖了缺陷。红测试 `test_group_metadata_rows_accepts_mysql_bytes` 先失败（`MySQL bytes rows must not be dropped`），修复后真库两例全过。
+  2. `d2ed448e` 未提交事务 Drop 在临时 runtime 驱动 MySQL 回滚，socket 注册在原 runtime IO driver 上，future 永不唤醒 → Drop 永久阻塞（生产等价于请求线程挂死）。改为 2s 限时 + 超时显式丢弃连接（服务端断连回滚），真库用例从挂死变为 2.25s 通过。
+- 未覆盖：Oracle/Redis/NATS/MQTT 实例本轮未供给；其余方言按既有真连记录。
+
+### 6.9 下游兼容性（sz-pay 影子副本，只读复验）
+
+- ADR-0001 禁止修改下游，故用影子副本：将 `sz-pay\server\sz-rust` 复制到 `D:\szt\szpay-shadow`，其中 `_upstream/sz-orm` 换成本分支，`_upstream/sz-rust` 分两种来源验证。
+- 结果一（下游自带 `_upstream/sz-rust` 快照，2026-11-21）：**编译失败** `E0432: unresolved import sz_orm_query_builder::Query`——本分支按 B7-1 移除了该 deprecated 门面，旧快照仍在 re-export。
+- 结果二（当前上游 sz-rust，`f7d459e5 refactor!: facade 同步 sz-orm 11.0.0——移除 Query 门面 re-export（B7-1b）`）：**`cargo check` EXIT=0**，sz-pay 业务代码在“本分支 sz-orm + 当前上游 sz-rust”下可编译。
+- 结论：11.0.0 对 sz-pay 的实际影响是**依赖快照必须先升级 sz-rust**，不是 sz-orm 侧缺陷；升级顺序必须写进发布说明。
+
 ## 七、发布建议
 
 1. **合并**：本分支可作为整改合入（P0 全闭环、P1 条件项闭环、红队 P0/P1=0）。
