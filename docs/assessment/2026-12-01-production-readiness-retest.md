@@ -77,7 +77,7 @@
 | G7 | 真实服务集成（`--ignored`；本机 Docker/Oracle 供给：mysql:8.0、postgres:16-alpine、Oracle 23ai Free FREEPDB1、redis:7-alpine、nats:2-alpine、eclipse-mosquitto:2） | **MySQL 25 / PG 22 / schema_sync 2 / txdrop 1 / Oracle 10 / Redis 4 / NATS 1 / MQTT 1，全 passed，0 failed**（真库实跑抓出并修复 2 项真缺陷，见 6.8） | 0 |
 | G10 | `cargo check --workspace --all-targets --all-features`（`CARGO_TARGET_DIR=C:\szt\cargo-target`） | **EXIT=0**。此前的 `aws-lc-sys` `cl.exe` 失败根因是构建目录落在中文长路径下，改用短 ASCII 目标目录后正常；全特性编译同时暴露并修复了 sea-orm 2.0 升级引入的 2 处真实编译断裂（见 6.1） | 0 |
 | G22（限定范围） | `cargo llvm-cov -p sz-orm-core --lib --summary-only` | **行覆盖 90.58%**（98479 行 / 9273 未覆盖），函数 86.63%，区域 89.41%；关键文件：`pool.rs` 85.95%、`query.rs` 88.17%、`error.rs` 94.50%。全 workspace 插桩：编译+全量测试阶段已跑完（0 失败套件），但报告生成本机被 Windows 命令行 32767 字符上限阻断（`os error 206`，见 6.7），需 Linux CI 补跑 | 0 |
-| G20（限定范围） | `cargo mutants -p sz-orm-core -f pool.rs -F timeout`（抽样，非 A 口径全量） | 首轮 14 变异体：**12 killed / 2 survived**；补测试后 `shutdown_with_timeout` 子集 10 变异体：**8 caught / 1 unviable / 1 逻辑等价存活**（证明见 6.6） | 2（工具在存在存活变异体时的退出码，非构建失败） |
+| G20（限定范围） | `cargo mutants -p sz-orm-core -f pool.rs -F timeout`（抽样，非 A 口径全量）；另有 diff 口径 97 变异体实跑吞吐与 `transaction.rs` 2/2 caught（见 6.10） | 首轮 14 变异体：**12 killed / 2 survived**；补测试后 `shutdown_with_timeout` 子集 10 变异体：**8 caught / 1 unviable / 1 逻辑等价存活**（证明见 6.6） | 2（工具在存在存活变异体时的退出码，非构建失败） |
 | G13 | `bash scripts/audit-verify.sh docs/assessment/2026-12-01-production-readiness-retest.md`（Git Bash） | 首次跑出 fail-closed：本报告原无 `file:line` 引用；补“证据索引”后 **10/10 通过、0 警告**（见第八节） | 0 |
 | G21 | `cargo test -p sz-orm-auth --test security_attacks` / `-p sz-orm-crypto --test kat` / `-p sz-orm-core --features multi-tenant-enhanced --test security_attacks` | 5 + 4 + 4 passed，0 failed（JWT 伪造/过期/弱密钥、密码学 KAT、租户越权/注入向量） | 0 |
 
@@ -292,6 +292,13 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 - 结果一（下游自带 `_upstream/sz-rust` 快照，2026-11-21）：**编译失败** `E0432: unresolved import sz_orm_query_builder::Query`——本分支按 B7-1 移除了该 deprecated 门面，旧快照仍在 re-export。
 - 结果二（当前上游 sz-rust，`f7d459e5 refactor!: facade 同步 sz-orm 11.0.0——移除 Query 门面 re-export（B7-1b）`）：**`cargo check` EXIT=0**，sz-pay 业务代码在“本分支 sz-orm + 当前上游 sz-rust”下可编译。
 - 结论：11.0.0 对 sz-pay 的实际影响是**依赖快照必须先升级 sz-rust**，不是 sz-orm 侧缺陷；升级顺序必须写进发布说明。
+
+### 6.10 G20 变异（diff 口径实测与工具陷阱）
+
+- 口径：`cargo mutants --in-diff <99b4ea30...HEAD>` `-p sz-orm-core -- --lib`（只变异本整改 diff 涉及的代码行），共 **97 个变异体**。
+- 吞吐实测：24 分钟完成 15/97（约 1.6 分钟/个，`--jobs 2`），全量外推约 2.6 小时，未在本会话内跑完；与既有登记一致（G20 属 CI/长时执行项）。
+- 定向验证（新代码可杀性）：`transaction.rs` 子集 **2 变异体 / 2 caught**（`replace drop with ()` 与 `!= → ==`），依据是新增的默认套件回归用例 `t26tx_drop_returns_when_rollback_never_completes`（`d1e59ee2`）；修复前该两变异体在 lib 口径下无人发现。
+- **工具陷阱（非代码缺陷，已登记）**：`cargo-mutants` 沿用同一 `CARGO_TARGET_DIR`，最后一轮变异产物的 rlib 会残留在 target 目录，导致随后普通测试出现**假红**（本次 4 个事务用例连带失败，`cargo clean -p sz-orm-core` 后全部转绿）。后续变异执行必须使用独立 target 目录（如 `D:\szt\mut-target`），不得与验证共用。
 
 ## 七、发布建议
 

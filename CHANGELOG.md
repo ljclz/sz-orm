@@ -61,6 +61,8 @@
 - 绑定层 API 覆盖门禁首次按正确口径实跑：`check-binding-coverage.py --bindings cabi,python,js,go,java,cpp,wasm --core-api-list scripts/core-api-list.json` 分母 35 项，cabi/js/go/cpp/wasm 35/35、java 34/35、python 32/35（均 ≥ 91.43%，阈值 0.9，EXIT=0）；并加参数形状守卫——`--bindings` 误传路径时旧实现会输出“0/2999 = 0.00% 全不达标”的假红报告，现改为目录不存在即 fail-fast（EXIT=2）
 - G7 真实数据库/中间件链路（mysql:8.0 / postgres:16-alpine / Oracle 23ai Free FREEPDB1 / redis:7-alpine / nats:2-alpine / eclipse-mosquitto:2）：`integration_mysql --ignored` **25 passed**、`integration_pg --ignored` **22 passed**、`schema_sync_introspection --ignored` **2 passed**、`transaction_drop_real_driver_tests --ignored` **2.25s 通过**（此前挂死 40 分钟）、`integration_redis --ignored`（features redis）**4 passed**、`real_nats`（features nats）**1 passed**、`real_broker`（features real-broker）**1 passed**、`integration_oracle --ignored` **10 passed**（含 10 万行 bulk insert）；真库实跑抓出并修复两项真实缺陷（`0d43393e` MySQL Bytes 元数据、`d2ed448e` 事务 Drop 无界等待）
 - 下游兼容性以 sz-pay 影子副本复验（不改下游）：旧 `_upstream/sz-rust` 快照因仍 re-export 已移除的 `Query` 门面而编译失败，换当前上游 sz-rust（`f7d459e5`）后 `cargo check` **EXIT=0**——发布说明必须写明“先升级 sz-rust 再升级 sz-orm”
+- 新增默认套件回归用例 `t26tx_drop_returns_when_rollback_never_completes`（`d1e59ee2`）：用一个 rollback 永不完成的假连接验证 Drop 必在限时内返回且确实尝试过回滚（不再依赖 `--ignored` 真库用例才能发现回退）
+- G20 diff 口径实测：97 变异体、实测吞吐 15/97/24min（预外推约 2.6h，归入 CI 长时项）；`transaction.rs` 子集 **2/2 caught**。同类登记：cargo-mutants 与验证共用 `CARGO_TARGET_DIR` 会造成变异产物污染→假红，变异跑必须用独立 target 目录
 
 ### Known issues（上游阻塞，已登记）
 
