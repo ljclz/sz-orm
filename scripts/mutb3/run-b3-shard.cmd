@@ -8,8 +8,8 @@ for %%I in ("%~dp0..\..") do set REPODIR=%%~fI
 set RUNDIR=%REPODIR%\.mutb3
 set CARGO_TARGET_DIR=%RUNDIR%\target
 cd /d D:\tmp\szorm-mut-b3
-rem Force mtime bump so cargo rebuilds typed_ast (stale binary fingerprint trap: baseline may run against an old mutated binary otherwise).
-touch packages\sz-orm-core\src\typed_ast.rs
+rem Force mtime bump via PowerShell (touch.exe not on cmd PATH; copy /b keeps mtime on identical content).
+powershell -NoProfile -Command "(Get-Item 'D:\tmp\szorm-mut-b3\packages\sz-orm-core\src\typed_ast.rs').LastWriteTime = Get-Date" >nul 2>&1
 if "%1"=="" exit /b 2
 set N=%1
 cargo mutants --file packages/sz-orm-core/src/typed_ast.rs --features typed-dsl --jobs 2 --no-shuffle -v --shard %N%/8 -o %RUNDIR%\out-%N% >> %RUNDIR%\shard-%N%.log 2>&1
