@@ -835,7 +835,8 @@ mod tests {
     fn db_error_display_never_contains_bindings() {
         // 1. 适配器构造路径：错误消息是服务端返回文本，不含驱动侧绑定参数
         let err = DbError::QueryError(
-            "error Performing connection: at position 1: unknown column 'merchant_name'".to_string(),
+            "error Performing connection: at position 1: unknown column 'merchant_name'"
+                .to_string(),
         );
         let display = format!("{err}");
         assert!(
@@ -845,9 +846,8 @@ mod tests {
 
         // 2. 兜底出口：即便调用方违规把绑定值塞进 context，
         //    redacted_summary 也必须挡住（日志最终防线）
-        let polluted = DbError::query("fetching user").with_context(
-            "binding '13800138000' /* caller bug: must never appear */",
-        );
+        let polluted = DbError::query("fetching user")
+            .with_context("binding '13800138000' /* caller bug: must never appear */");
         assert!(
             !polluted.redacted_summary().contains("13800138000"),
             "redacted_summary 必须挡住调用方误塞的绑定值"
