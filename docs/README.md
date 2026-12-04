@@ -11,6 +11,7 @@
 | 架构理解 | [sz-orm架构设计.md](sz-orm架构设计.md) |
 | 学习路径 | [sz-orm学习路线图.md](sz-orm学习路线图.md) |
 | 从其他 ORM 迁移 | [migration-guide-sqlx.md](migration-guide-sqlx.md) |
+| 发布与升级 | [release-notes-v11.0.0.md](release-notes-v11.0.0.md) · [migration-v10-to-v11.md](migration-v10-to-v11.md) |
 | 工程规范 | [sz-orm-engineering-practices.md](sz-orm-engineering-practices.md) |
 
 ## 文档结构

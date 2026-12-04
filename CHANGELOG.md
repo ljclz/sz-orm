@@ -74,6 +74,10 @@
 - test(sz-orm-sqlx): szrsql 2026-11-27 复评（master tip `e8aeda04c`，RLS ADV-26/27/28 根修族 + WAL 恢复 m4 根修 + RR 快照冻结合并 + PERF-22/24 + JSONB ? 系根修 69 提交）——**21 passed / 2 failed**：SZ1 转绿（**根因系 sz-orm 断言非引擎**——新 tip v 列 Describe INT8→INT4，断言硬编码 I64 失配，改 value_as_i64 多宽度解码；写路径 EXCLUDED 冲突更新全程正确）；**SZ4 真实上游缺陷复发留档**（CTE+$1 扩展协议 M1 guard——裸 socket 匿名/命名/带 OID/Describe/cast 全形态复现，简单协议字面量正常；psycopg2 探针经 mogrify 实证参数内联从未走绑参，不作协议层对照）；**SZ13 新发现上游缺陷留档**（lock_timeout 失效——被锁行带超时 FOR UPDATE 不报 55P03 返回空集，NOWAIT 55P03 正常对照）；默认套件 23 ignored 不假红 + 零回归 integration_szrsql 8/8 + kill_recover 1/1（报告 §三-F，audit-verify 8 通过 0 失败；环境教训：复测前核对监听进程 CommandLine 归属——首轮 21/2 实际打在并行 perf 实例 WAL 开旧二进制上）
 - test(sz-orm-sqlx): szrsql 2026-11-25 复测（master tip `15cdf46bd`，含 RLS 修复族 ADV-04/12/23/24 + PERF-19/21 根修 60+ 提交）——**23/23 全绿 ×3 轮稳定 + 零回归 integration_szrsql 8/8 + kill_recover 1/1**；过程定性：首轮 19/4（M4 空读/SZ1/SZ4/SZ5）经 psycopg2 双协议探针证明引擎四形态语义全部正确——**根因系 SZ5 测试 SQL 自身不合法**（INSERT 漏无默认值 PK 列 id，PG 语义应 23502；旧版 szrsql 宽松自动补 id 掩盖，本批上游对齐 PG 严格拒绝属正确性改进），其错误状态污染服务器端共享状态连带 M4/SZ1/SZ4 假失败；修正测试 SQL（显式提供 id）后全绿。教训：**套件批量失败先找共同污染源，勿急于登记多个上游缺陷**（报告 §三-E，audit-verify 8 通过 0 失败，探针 /d/tmp/sz_probe_1125.py）
 
+### Docs
+
+- 新增 `docs/release-notes-v11.0.0.md`（待签字稿）：汇总 3 条可达性登记公告与签字栏、两批破坏性变更及迁移动作、**升级顺序硬约束（sz-rust → sz-orm → 业务）**及影子副本 `E0432` 证据、真库验证口径与已知限制；`docs/README.md` 导航补「发布与升级」入口
+
 ## [10.13.5] - 2026-11-21
 
 - test(sz-orm-sqlx): szrsql 终态转绿复测（master tip `6ed44c94f`，隔离 worktree 重建二进制）——**SZ1（DROP TABLE 同步失效 fast_path_table_cache）/SZ4（扩展协议参数替换全量递归补齐 With/CTE/Aggregate/Sort/Limit/SetOp/Join(LATERAL) 等）修复确认，套件 23/23 全绿零留档**；**提交归属勘误**：两个缺陷实际修复落在 `53607d467`（回执误归 `64804714f`——git --stat 核实该提交未触碰 executor.rs，以其终态 `ac1d00852` 构建复测仍 21/2）；配套零回归 `integration_szrsql` 8/8 + `kill_recover` 1/1；SZ11 留档注释/M4 陈旧断言消息/M5b 注释同步更新为已修复口径（报告 §三-D 终态节，audit-verify 7 通过 0 失败，证据 /d/tmp/sz_final_flip_20261121.log；构建坑：本机后台 shell 长构建静默终止 exit 127——跨仓库长构建须前台）
