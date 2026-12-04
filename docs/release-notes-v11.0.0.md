@@ -72,7 +72,9 @@
 | 真库集成（本机实跑） | MySQL 25 / PG 22 / 内省 2 / 事务 Drop 1 / Oracle 10 / Redis 4 / NATS 1 / MQTT 1，**全 passed，0 failed** |
 | 审计证据 | `audit-verify.sh`：**10/10**，0 失败 0 警告 |
 | 依赖公告 | `cargo deny check` EXIT=0；G26 CI==deny 16==16 |
-| 下游 | 影子副本 `cargo check` EXIT=0（当前上游 sz-rust） |
+| 下游 | 影子副本 `cargo check`（lib + bins）EXIT=0（当前上游 sz-rust，分支最终状态） |
+
+> 下游 `--all-targets` 目前有 2 个错误，但均在 sz-pay 自己的 `src/config.rs` 测试构造（`DatabaseConfig` 缺 `read_url`/`write_url`，源于其 2026-12-02 未提交的读写分离改造），不属 11.0.0 兼容性问题；升级后需下游自行补齐。
 
 ## 五、已知限制（不阻断本稿，但需在发布时说明）
 

@@ -292,6 +292,7 @@ P1 组终评：**条件 PASS**——P0=0，**P1=3**，P2=5，P3=4。三项 P1 �
 - 结果一（下游自带 `_upstream/sz-rust` 快照，2026-11-21）：**编译失败** `E0432: unresolved import sz_orm_query_builder::Query`——本分支按 B7-1 移除了该 deprecated 门面，旧快照仍在 re-export。
 - 结果二（当前上游 sz-rust，`f7d459e5 refactor!: facade 同步 sz-orm 11.0.0——移除 Query 门面 re-export（B7-1b）`）：**`cargo check` EXIT=0**，sz-pay 业务代码在“本分支 sz-orm + 当前上游 sz-rust”下可编译。
 - 结论：11.0.0 对 sz-pay 的实际影响是**依赖快照必须先升级 sz-rust**，不是 sz-orm 侧缺陷；升级顺序必须写进发布说明。
+- 2026-12-03 复核（本分支最终状态，重新同步 `_upstream/sz-orm` 后）：`cargo check`（lib + bins）**EXIT=0**；`cargo check --all-targets` **2 errors**，均在 sz-pay 自身 `src/config.rs` 的两个 `DatabaseConfig` 测试构造（约 1527、1545 行）——缺 `read_url`/`write_url` 两字段。这两个字段来自 sz-pay **未提交的读写分离改造**（2026-12-02 工作区 `config.rs` +17 行、新增 `rw_split.rs`），其测试构造未随之更新；与 11.0.0 无因果关系，属下游自有的测试代码欠账。
 
 ### 6.10 G20 变异（diff 口径实测与工具陷阱）
 
