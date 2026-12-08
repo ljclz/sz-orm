@@ -7,6 +7,9 @@
 用法：python3 scripts/check-deprecation-period.py
 """
 
+from __future__ import annotations
+
+
 import re
 import sys
 import json

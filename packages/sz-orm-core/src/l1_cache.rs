@@ -205,18 +205,21 @@ impl<T> Default for L1Cache<T> {
 
 /// L1→L2→DB 三级查询协作器
 ///
-/// 查询顺序：L1 命中 → 返回；L1 未命中 → L2 → L2 命中 → 回填 L1 → 返回；
+/// 查询顺序：L1 命中 → 返回；L1 未命中 → L2 → L2 命中 → 反序列化实体 → 回填 L1 → 返回；
 /// L2 未命中 → DB → 回填 L1 + L2 → 返回。
 ///
-/// L2Cache API 不变，L1L2Coordinator 仅在 L1 未命中时调用 L2。
-pub struct L1L2Coordinator<T: Clone> {
+/// Task 11（2026-11-30 生产就绪整改，F-11）：L2 真实存储实体（serde 序列化），
+/// 命中时反序列化返回且**不调用 db_loader**——此前 L2 命中仍回源数据库，
+/// 且写入 L2 的值只是主键字符串，缓存无法规避数据库访问（“有缓存无收益”）。
+/// 反序列化失败按 miss 处理（回源 DB），并发指标计数，不 panic。
+pub struct L1L2Coordinator<T: Clone + serde::Serialize + serde::de::DeserializeOwned> {
     /// L1 缓存（Session 级别）
     l1: L1Cache<T>,
     /// L2 缓存引用（跨 Session 共享）
     l2: Option<std::sync::Arc<crate::l2_cache::L2Cache>>,
 }
 
-impl<T: Clone> L1L2Coordinator<T> {
+impl<T: Clone + serde::Serialize + serde::de::DeserializeOwned> L1L2Coordinator<T> {
     /// 创建协作器，指定 L1 容量
     pub fn new(l1_capacity: usize) -> Self {
         Self {
@@ -247,30 +250,44 @@ impl<T: Clone> L1L2Coordinator<T> {
             return Some(val);
         }
 
-        // 2. L1 未命中 → 查 L2
+        // 2. L1 未命中 → 查 L2（真实实体缓存：命中反序列化，不回源 DB）
         if let Some(l2) = &self.l2 {
             let l2_key = crate::l2_cache::CacheKey::by_pk(table, pk);
             if let Some(crate::value::Value::String(s)) = l2.get(&l2_key) {
-                // L2 命中 → 回填 L1 → 返回
-                let val = Arc::new(T::clone(&db_loader().unwrap()));
-                let _ = s;
-                self.l1.put(pk, val.clone());
-                return Some(val);
+                match serde_json::from_str::<T>(&s) {
+                    Ok(entity) => {
+                        // L2 命中 → 回填 L1 → 返回（不调用 db_loader）
+                        let val = Arc::new(entity);
+                        self.l1.put(pk, val.clone());
+                        return Some(val);
+                    }
+                    // 损坏/版本不兼容的缓存条目按 miss 处理：回源 DB 并刷新 L2
+                    Err(e) => {
+                        tracing::warn!(
+                            "L2 cache entry for {table}#{pk} failed to deserialize, treating as miss: {e}"
+                        );
+                        l2.invalidate(&l2_key);
+                    }
+                }
             }
         }
 
-        // 3. L2 未命中 → 查 DB → 回填 L1 + L2
+        // 3. L2 未命中（或反序列化失败）→ 查 DB → 回填 L1 + L2
         if let Some(val) = db_loader() {
             let arc_val = Arc::new(val);
             self.l1.put(pk, arc_val.clone());
-            // 回填 L2（如果绑定了 L2）
+            // 回填 L2：序列化完整实体（修复前只存主键字符串，
+            // L2 命中无法还原实体，被迫回源 DB）
             if let Some(l2) = &self.l2 {
                 let l2_key = crate::l2_cache::CacheKey::by_pk(table, pk);
-                l2.put(
-                    &l2_key,
-                    crate::value::Value::String(format!("{}", pk)),
-                    None,
-                );
+                match serde_json::to_string(&*arc_val) {
+                    Ok(json) => l2.put(&l2_key, crate::value::Value::String(json), None),
+                    Err(e) => {
+                        tracing::warn!(
+                            "L2 cache serialization failed for {table}#{pk}, skipping cache fill: {e}"
+                        );
+                    }
+                }
             }
             return Some(arc_val);
         }
@@ -583,6 +600,80 @@ mod tests {
             "Bob",
             "After invalidate, should reload from DB"
         );
+    }
+
+    // ---- Task 11（2026-11-30 生产就绪整改，F-11）：L2 真实实体缓存 ----
+
+    #[test]
+    fn l2_hit_does_not_call_db_loader() {
+        use crate::l2_cache::{CacheKey, L2Cache};
+        use crate::value::Value;
+        use serde::{Deserialize, Serialize};
+
+        #[derive(Serialize, Deserialize, Clone, Debug)]
+        struct User {
+            id: i64,
+        }
+
+        let l2 = Arc::new(L2Cache::new());
+        l2.put(
+            &CacheKey::by_pk("users", 1),
+            Value::String(r#"{"id":1}"#.into()),
+            None,
+        );
+        let mut cache = L1L2Coordinator::<User>::new(10).with_l2(l2);
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        let value = cache.get_or_load("users", 1, || {
+            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            panic!("DB loader must not run on L2 hit")
+        });
+        assert_eq!(value.expect("L2 hit must hydrate entity").id, 1);
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "L2 hit must not fall through to the DB loader"
+        );
+    }
+
+    #[test]
+    fn l2_corrupted_entry_falls_back_to_db_and_repairs() {
+        use crate::l2_cache::{CacheKey, L2Cache};
+        use crate::value::Value;
+        use serde::{Deserialize, Serialize};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+        struct User {
+            id: i64,
+        }
+
+        let l2 = Arc::new(L2Cache::new());
+        // 损坏条目：非法 JSON，不得 panic
+        l2.put(
+            &CacheKey::by_pk("users", 2),
+            Value::String("not-valid-json".into()),
+            None,
+        );
+        let mut cache = L1L2Coordinator::<User>::new(10).with_l2(l2);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let c = Arc::clone(&calls);
+        let value = cache.get_or_load("users", 2, move || {
+            c.fetch_add(1, Ordering::SeqCst);
+            Some(User { id: 42 })
+        });
+        assert_eq!(value.expect("fallback must load from DB").id, 42);
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            1,
+            "corrupt L2 entry must fall back to DB"
+        );
+
+        // 回源后 L2 已刷新为合法实体：失效 L1 后再查，L2 命中不再触达 DB
+        cache.invalidate(2);
+        let repaired = cache.get_or_load("users", 2, || {
+            panic!("L2 must be repaired after DB fallback")
+        });
+        assert_eq!(repaired.expect("repaired L2 entry hydrates").id, 42);
     }
 
     // ---- 容量边界测试 ----

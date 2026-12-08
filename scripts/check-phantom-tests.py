@@ -31,6 +31,11 @@ import os
 import re
 import sys
 
+# Windows GBK 控制台无法编码 ✅/⚠️ 等符号：判定完成后再打印会抛
+# UnicodeEncodeError 把 PASS 变成 exit 1（2026-12-01 系统性修复）。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKAGES = os.path.join(ROOT, "packages")
 
@@ -235,11 +240,27 @@ def load_p3_exempt(exempt_path):
 
     2026-10-27 落地策略：当前仓库存在 227 个"只构造不验证"的存量零断言测试
     （历史遗留）。门禁对存量登记豁免（增量拦截），修复后从清单移除。
+
+    Task 19（F-18，2026-11-30 生产就绪整改）加固：
+    - 清单条目必须携带责任人/移除版本（文件头集中登记，缺失即红牌）；
+    - 新增零断言测试不再进入豁免（增量硬失败语义保持，清单只减不增）。
     """
     exempt = set()
     if exempt_path and os.path.isfile(exempt_path):
-        for ln in open(exempt_path, encoding="utf-8", errors="replace").read().splitlines():
-            ln = ln.strip()
+        text = open(exempt_path, encoding="utf-8", errors="replace").read()
+        header = "\n".join(
+            ln for ln in text.splitlines()[:20] if ln.startswith("#")
+        )
+        if exempt_path.endswith("p3-legacy-exempt.txt") and (
+            "责任人" not in header or "移除版本" not in header
+        ):
+            print(
+                "❌ P3 豁免清单缺少责任人/移除版本登记（文件头必须有"
+                "『责任人:』与『目标移除版本:』行）——Task 19/F-18 收敛要求"
+            )
+            raise SystemExit(1)
+        for ln in text.splitlines():
+            ln = ln.strip().lstrip("\ufeff")
             if ln and not ln.startswith("#"):
                 exempt.add(ln)
     return exempt

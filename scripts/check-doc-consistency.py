@@ -182,6 +182,22 @@ def main():
         ("README.zh.md 版本徽章", version, ROOT / "README.zh.md",
          re.compile(r'(version-)(\d+\.\d+\.\d+)'),
          re.compile(r'(version-)(\d+\.\d+\.\d+)')),
+        # MSRV 声明一致性（2026-12-03 复测补漏）：原评估 P1「MSRV 声明失真」的同型回归——
+        # Cargo.toml 因 sqlx 0.9 升到 1.94，README 已同步，但 AGENTS.md/CONTRIBUTING.md/
+        # rust-toolchain.toml 注释仍写 1.81。此前本门禁只读取 rust-version 打印、不比对，
+        # 导致文档失真仍全绿。
+        ("AGENTS.md MSRV", rust_version, AGENTS_MD,
+         re.compile(r'(rust-version = ")(\d+\.\d+)"'),
+         re.compile(r'(rust-version = ")(\d+\.\d+)"')),
+        ("CONTRIBUTING.md MSRV", rust_version, ROOT / "CONTRIBUTING.md",
+         re.compile(r'(workspace `rust-version = ")(\d+\.\d+)"'),
+         re.compile(r'(workspace `rust-version = ")(\d+\.\d+)"')),
+        ("CONTRIBUTING.md 英文 MSRV", rust_version, ROOT / "CONTRIBUTING.md",
+         re.compile(r'(Rust )(\d+\.\d+)(?=\+ \(edition 2021)'),
+         re.compile(r'(Rust )(\d+\.\d+)(?=\+ \(edition 2021)')),
+        ("rust-toolchain.toml 注释 MSRV", rust_version, ROOT / "rust-toolchain.toml",
+         re.compile(r'(Cargo\.toml 的 rust-version = ")(\d+\.\d+)"'),
+         re.compile(r'(Cargo\.toml 的 rust-version = ")(\d+\.\d+)"')),
     ]
 
     # 先做一轮检查

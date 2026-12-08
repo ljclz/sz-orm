@@ -291,6 +291,25 @@ pub trait Connection: Send + Sync {
     /// 必须依赖本方法统一复位。
     fn mark_session_clean(&mut self) {}
 
+    /// Task 12（F-13，2026-11-30 生产就绪整改）：可选的 prepared 句柄能力。
+    ///
+    /// 能真实复用预备语句句柄的适配器（如 sz-orm-sqlx 的 SQLite 实现）覆盖本
+    /// 方法并返回一个 'static 执行闭包。已知边界：SqliteConnection 在 sqlx 0.9
+    /// 不可 Clone，闭包无法直接绑定物理连接——适配器捕获来源池克隆，命中时
+    /// 实际在**另一条**池连接上执行。因此调用方（`query_prepared`）在未提交
+    /// 事务中或池容量为 1 时必须绕过缓存（Task 20 P1-2）。
+    /// 句柄随 `conn_id` 在连接关闭时经 `invalidate_conn` 淘汰；回池不移除，
+    /// 但 `conn_id` 一次性、不自增复用，失效句柄无从命中。默认实现返回
+    /// `None`（无句柄能力），`query_prepared` 的 Miss 分支仅执行查询，不存句柄。
+    #[cfg(feature = "prepared-stmt-cache")]
+    fn prepared_execute_fn<'a>(
+        &'a mut self,
+        sql: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Option<crate::prepared_cache::ExecuteFn>> + Send + 'a>> {
+        let _ = sql;
+        Box::pin(std::future::ready(None))
+    }
+
     /// 参数绑定执行（INSERT/UPDATE/DELETE）
     ///
     /// 使用真实 prepared statement 绑定参数，避免 SQL 注入。
@@ -458,6 +477,10 @@ pub struct PooledConnection {
     created_at: Instant,
     last_used_at: Instant,
     pool: Option<Pool>,
+    /// Task 9（2026-11-30 生产就绪整改）：查询超时（acquire 时从池配置复制）。
+    /// inherent 执行入口（query/query_with_params/execute/execute_with_params）
+    /// 统一据此用 tokio::time::timeout 约束；None = 显式不限时。
+    query_timeout: Option<Duration>,
     /// v9.0.0 M5：已知可用标记，release 时置 true，acquire 快速路径跳过 is_connected/ping
     #[doc(hidden)]
     pub known_good: bool,
@@ -469,10 +492,13 @@ pub struct PooledConnection {
 impl PooledConnection {
     fn new(conn: Box<dyn Connection>, pool: Pool) -> Self {
         let now = Instant::now();
+        // Task 9：acquire 时刻从池配置复制查询超时，inherent 执行入口据此统一约束
+        let query_timeout = pool.config.query_timeout;
         Self {
             conn,
             created_at: now,
             last_used_at: now,
+            query_timeout,
             pool: Some(pool),
             known_good: false,
             #[cfg(feature = "prepared-stmt-cache")]
@@ -513,6 +539,129 @@ impl PooledConnection {
         std::mem::replace(&mut self.conn, Box::new(ClosedConnection))
     }
 
+    // === Task 9（2026-11-30 生产就绪整改）：查询超时覆盖所有生产执行路径 ===
+    //
+    // inherent 方法优先于 Deref 目标的 trait 方法（Rust 方法解析规则）：
+    // 外部经 acquire() 拿到的 PooledConnection 调用下表中的方法时统一走这里
+    // 的超时包装；实现内部需要绕过时经 self.conn 字段直调。None = 显式不限时。
+    //
+    // 覆盖范围（Task 20 P1-1 红队复核收口，2026-12-01）：
+    //   query / query_with_params / execute / execute_with_params /
+    //   query_values / query_values_with_params / execute_batch /
+    //   execute_batch_params。
+    //
+    // 修复前 `execute_batch` / `execute_batch_params` / `query_values(_with_params)`
+    // 的实现在 trait 默认方法内以 `&mut dyn Connection` 递归调用，方法查找落在
+    // trait 方法上并绕过本类型的 inherent 包装——批量写入与位置式查询实际不受
+    // 池配置超时约束（红队实测）。现以 inherent 版覆盖，整批/整查询共用一次总时限。
+    //
+    // 明确不覆盖：query_stream / query_stream_cursor。流是调用方按需拉取的
+    // 迭代器，对整段消费施加墙钟超时会把「合法的长扫描」判成失败；适配器的
+    // 原生游标实现由消费节奏驱动，也无法在借用的 self 上安全施加总时限。
+    // 需要限制流式耗时的调用方应自行用 `tokio::time::timeout` 包裹消费循环。
+
+    /// 带超时约束的查询（覆盖 Deref 到 `Connection::query` 的方法查找）
+    pub async fn query(&mut self, sql: &str) -> Result<QueryRows, crate::DbError> {
+        match self.query_timeout {
+            Some(t) => tokio::time::timeout(t, self.conn.query(sql))
+                .await
+                .unwrap_or(Err(crate::DbError::QueryTimeout(t))),
+            None => self.conn.query(sql).await,
+        }
+    }
+
+    /// 带超时约束的参数化查询
+    pub async fn query_with_params(
+        &mut self,
+        sql: &str,
+        params: &[crate::value::Value],
+    ) -> Result<QueryRows, crate::DbError> {
+        match self.query_timeout {
+            Some(t) => tokio::time::timeout(t, self.conn.query_with_params(sql, params))
+                .await
+                .unwrap_or(Err(crate::DbError::QueryTimeout(t))),
+            None => self.conn.query_with_params(sql, params).await,
+        }
+    }
+
+    /// 带超时约束的写执行
+    pub async fn execute(&mut self, sql: &str) -> Result<u64, crate::DbError> {
+        match self.query_timeout {
+            Some(t) => tokio::time::timeout(t, self.conn.execute(sql))
+                .await
+                .unwrap_or(Err(crate::DbError::QueryTimeout(t))),
+            None => self.conn.execute(sql).await,
+        }
+    }
+
+    /// 带超时约束的参数化写执行
+    pub async fn execute_with_params(
+        &mut self,
+        sql: &str,
+        params: &[crate::value::Value],
+    ) -> Result<u64, crate::DbError> {
+        match self.query_timeout {
+            Some(t) => tokio::time::timeout(t, self.conn.execute_with_params(sql, params))
+                .await
+                .unwrap_or(Err(crate::DbError::QueryTimeout(t))),
+            None => self.conn.execute_with_params(sql, params).await,
+        }
+    }
+
+    /// 带超时约束的位置式查询（Task 20 P1-1：覆盖 `query_values` 全路径）
+    pub async fn query_values(
+        &mut self,
+        sql: &str,
+    ) -> Result<crate::value::QueryValues, crate::DbError> {
+        match self.query_timeout {
+            Some(t) => tokio::time::timeout(t, self.conn.query_values(sql))
+                .await
+                .unwrap_or(Err(crate::DbError::QueryTimeout(t))),
+            None => self.conn.query_values(sql).await,
+        }
+    }
+
+    /// 带超时约束的参数化位置式查询（Task 20 P1-1）
+    pub async fn query_values_with_params(
+        &mut self,
+        sql: &str,
+        params: &[crate::value::Value],
+    ) -> Result<crate::value::QueryValues, crate::DbError> {
+        match self.query_timeout {
+            Some(t) => tokio::time::timeout(t, self.conn.query_values_with_params(sql, params))
+                .await
+                .unwrap_or(Err(crate::DbError::QueryTimeout(t))),
+            None => self.conn.query_values_with_params(sql, params).await,
+        }
+    }
+
+    /// 带超时约束的批量执行（Task 20 P1-1：覆盖 `execute_batch` 全路径）
+    ///
+    /// 一次总时限而非逐条时限：批量语义本身是一次逻辑操作，逐条计时会让
+    /// 「部分语句已执行」的失败边界更难预期。
+    pub async fn execute_batch(&mut self, sqls: &[String]) -> Result<u64, crate::DbError> {
+        match self.query_timeout {
+            Some(t) => tokio::time::timeout(t, self.conn.execute_batch(sqls))
+                .await
+                .unwrap_or(Err(crate::DbError::QueryTimeout(t))),
+            None => self.conn.execute_batch(sqls).await,
+        }
+    }
+
+    /// 带超时约束的参数化批量写入（Task 20 P1-1）
+    pub async fn execute_batch_params(
+        &mut self,
+        sql: &str,
+        params_batch: &[Vec<crate::value::Value>],
+    ) -> Result<u64, crate::DbError> {
+        match self.query_timeout {
+            Some(t) => tokio::time::timeout(t, self.conn.execute_batch_params(sql, params_batch))
+                .await
+                .unwrap_or(Err(crate::DbError::QueryTimeout(t))),
+            None => self.conn.execute_batch_params(sql, params_batch).await,
+        }
+    }
+
     /// R8：连接级唯一标识（PreparedStatementCache 分桶键）
     #[cfg(feature = "prepared-stmt-cache")]
     pub fn prepared_conn_id(&self) -> ConnId {
@@ -521,12 +670,30 @@ impl PooledConnection {
 
     /// R8：经由池级预处理缓存执行参数化查询
     ///
-    /// 流程：查缓存（命中直接返回）→ 未命中委托 `Connection::query_with_params`。
+    /// 流程：查缓存（命中时调用缓存的执行闭包）→ 未命中时从适配器获取执行前景
+    /// （覆盖 [`Connection::prepared_execute_fn`] 的适配器）→ 存入句柄 → 执行；
+    /// 无能力适配器直接委托普通参数化查询。
     /// 缓存未启用（`SZ_ORM_PREPARED_CACHE=0`）时等价于一次普通参数化查询。
     ///
-    /// 句柄由适配器层存入（`PreparedStatementCache::store_handle`，以
-    /// [`Self::prepared_conn_id`] 为桶键）；未实现句柄存储的适配器恒为未命中，
-    /// 语义仍正确（只是没有缓存收益）。
+    /// Task 12（F-13，2026-11-30 生产就绪整改）：修复前 Miss 分支只执行查询
+    /// 不保存句柄，`prepared-stmt-cache` 启用形同虚设（无复用收益）。
+    ///
+    /// Task 20 P1-2（红队复核收口，2026-12-01）：缓存闭包由适配器以「来源池
+    /// 克隆」实现（sqlx 0.9 的 `SqliteConnection` 不可 Clone，闭包无法绑定物理
+    /// 连接），命中时**会从池里再借一条连接执行**。由此必须绕过缓存的两种
+    /// 情况：
+    /// 1. 调用方处于未提交事务中——命中路径在事务外的另一条连接上执行，
+    ///    看不到本事务未提交的写入（跳连接可见性错误）；
+    /// 2. 池容量为 1——命中路径的二次 acquire 会自我阻塞到 `acquire_timeout`。
+    ///
+    /// 两条情况直接在当前连接上执行（语义与命中前一致，仅失去句柄复用）。
+    /// 另：命中路径整体纳入 `query_timeout`（闭包内原本只有 30s acquire 超时，
+    /// fetch 阶段无任何时限）。
+    ///
+    /// 句柄生命周期：`conn_id` 为一次性标识（`NEXT_POOLED_CONN_ID` 自增，
+    /// 仅 `PooledConnection::new` 赋值、不回写复用），连接关闭时经
+    /// `close_connection` → `invalidate_conn` 淘汰；回池不移除，但桶键不会
+    /// 跨物理连接复用，失效句柄无从命中。
     #[cfg(feature = "prepared-stmt-cache")]
     pub async fn query_prepared(
         &mut self,
@@ -534,14 +701,49 @@ impl PooledConnection {
         params: &[crate::value::Value],
     ) -> Result<QueryRows, crate::DbError> {
         let cache = self.pool.as_ref().and_then(|p| p.prepared_cache.clone());
-        match cache {
-            Some(cache) => match cache.get_or_prepare(self.conn_id, sql, params).await? {
-                PreparedLookup::Hit(rows) => Ok(rows),
-                PreparedLookup::Miss => self.conn.query_with_params(sql, params).await,
-            },
-            None => self.conn.query_with_params(sql, params).await,
+        // Task 20 P1-2：跨连接执行的两个不适用条件（见方法文档）
+        let handles_safe = prepared_handle_cross_connection_safe(
+            self.conn.in_transaction(),
+            self.pool.as_ref().map(|p| p.max_size()),
+        );
+        let cache = cache.filter(|_| handles_safe);
+        if let Some(cache) = cache {
+            let lookup = match self.query_timeout {
+                Some(t) => tokio::time::timeout(t, cache.get_or_prepare(self.conn_id, sql, params))
+                    .await
+                    .map_err(|_| crate::DbError::QueryTimeout(t))?,
+                None => cache.get_or_prepare(self.conn_id, sql, params).await,
+            };
+            match lookup? {
+                PreparedLookup::Hit(rows) => return Ok(rows),
+                PreparedLookup::Miss => {
+                    // Task 12（F-13）：Miss 时从适配器获取执行闭包并存入缓存
+                    //（默认能力返回 None → 直接执行，不存句柄，语义不变）。
+                    // 表提取失败不影响执行（存空表清单，仅缺表级失效索引）。
+                    if let Some(exec_fn) = self.conn.prepared_execute_fn(sql).await {
+                        let tables = crate::prepared_cache::extract_tables_simple(sql);
+                        cache.store_handle(self.conn_id, sql, tables, exec_fn);
+                    }
+                }
+            }
         }
+        // Task 9：Miss / 绕过分支路由到 inherent 超时包装（不直调 self.conn）
+        self.query_with_params(sql, params).await
     }
+}
+
+/// Task 20 P1-2（红队复核收口，2026-12-01）：prepared 句柄跨连接复用的安全判定。
+///
+/// 适配器提供的执行闭包持有「来源池克隆」，命中时会从池里再借一条连接执行。
+/// 以下两种情况必须绕过缓存，回落到当前连接：
+/// - `in_transaction`：事务内的读写必须在同一连接上，否则看不到未提交写入；
+/// - `pool_capacity == 1`：命中路径的二次 acquire 会自我阻塞到 `acquire_timeout`。
+///
+/// `pool_capacity` 为 `None`（连接已脱离池）时按安全处理（无池可借，
+/// 闭包由适配器自身前提保证可用）。
+#[cfg(feature = "prepared-stmt-cache")]
+fn prepared_handle_cross_connection_safe(in_transaction: bool, pool_capacity: Option<u32>) -> bool {
+    !(in_transaction || matches!(pool_capacity, Some(1)))
 }
 
 /// PooledConnection 的 Drop 实现：自动归还连接到池中
@@ -564,6 +766,7 @@ impl Drop for PooledConnection {
                 conn,
                 created_at: self.created_at,
                 last_used_at: self.last_used_at,
+                query_timeout: self.query_timeout,
                 pool: None,
                 known_good: true,
                 #[cfg(feature = "prepared-stmt-cache")]
@@ -1414,6 +1617,11 @@ pub struct Pool {
     connection_created_count: Arc<AtomicU64>,
     /// 累计关闭连接数
     connection_closed_count: Arc<AtomicU64>,
+    /// 停机超时被强制放弃的在途连接累计数
+    ///
+    /// `shutdown_with_timeout` 到期仍未归还的在途连接会计入此值，
+    /// 便于运维判断“关机时有连接未及时归还”是否发生（不必依赖 stderr 日志）。
+    shutdown_forced_close_count: Arc<AtomicU32>,
     /// v10.11.0 T1.4：快速路径统计（CachePadded 64B 对齐，取/还连接分离统计）
     fast_path_stats: Arc<FastPathStats>,
     /// R8：池级预处理语句句柄缓存（`prepared-stmt-cache` feature，默认启用）
@@ -1454,6 +1662,7 @@ impl Clone for Pool {
             release_count: self.release_count.clone(),
             connection_created_count: self.connection_created_count.clone(),
             connection_closed_count: self.connection_closed_count.clone(),
+            shutdown_forced_close_count: self.shutdown_forced_close_count.clone(),
             fast_path_stats: Arc::clone(&self.fast_path_stats),
             #[cfg(feature = "prepared-stmt-cache")]
             prepared_cache: self.prepared_cache.clone(),
@@ -1522,6 +1731,7 @@ impl Pool {
             release_count: Arc::new(AtomicU64::new(0)),
             connection_created_count: Arc::new(AtomicU64::new(0)),
             connection_closed_count: Arc::new(AtomicU64::new(0)),
+            shutdown_forced_close_count: Arc::new(AtomicU32::new(0)),
             fast_path_stats: Arc::new(FastPathStats::new()),
             #[cfg(feature = "prepared-stmt-cache")]
             prepared_cache: prepared_cache_from_env(),
@@ -2814,6 +3024,14 @@ impl Pool {
         removed
     }
 
+    /// 返回自池创建以来因停机超时被强制放弃的在途连接累计数
+    ///
+    /// 正常停机（所有在途连接在超时前归还）时保持 0；仅有
+    /// `shutdown_with_timeout` 到期分支会累加。
+    pub fn shutdown_forced_close_count(&self) -> u32 {
+        self.shutdown_forced_close_count.load(Ordering::SeqCst)
+    }
+
     /// 优雅停机：关闭所有空闲连接，等待所有在途连接归还
     ///
     /// 1. 标记池为已关闭（拒绝新 acquire）
@@ -2846,6 +3064,8 @@ impl Pool {
             if Instant::now() >= deadline {
                 let remaining = self.total_count.load(Ordering::SeqCst);
                 if remaining > 0 {
+                    self.shutdown_forced_close_count
+                        .fetch_add(remaining, Ordering::SeqCst);
                     eprintln!(
                         "graceful shutdown timeout, {} connections force closed",
                         remaining
@@ -2916,6 +3136,7 @@ impl Pool {
                         conn,
                         created_at: now,
                         last_used_at: now,
+                        query_timeout: self.config.query_timeout,
                         pool: None,
                         known_good: false,
                         #[cfg(feature = "prepared-stmt-cache")]
@@ -2945,11 +3166,18 @@ impl Pool {
     /// 强制 `query_timeout` 配置生效：使用 `tokio::time::timeout` 包裹
     /// `conn.query(sql)`，超时返回 `DbError::QueryError`。未配置时使用 30 秒默认值。
     pub async fn query_with_timeout(&self, sql: &str) -> Result<QueryRows, crate::DbError> {
-        let timeout = self.config.query_timeout.unwrap_or(Duration::from_secs(30));
         let mut conn = self.acquire().await.map_err(crate::DbError::PoolError)?;
-        tokio::time::timeout(timeout, conn.query(sql))
-            .await
-            .map_err(|_| crate::DbError::QueryError(format!("Query timeout after {:?}", timeout)))?
+        // Task 9：复用 PooledConnection inherent 方法的同一超时映射；
+        // 配置为 None 时保留旧的 30s 兜底（原 query_with_timeout 语义）。
+        match self.config.query_timeout {
+            Some(_) => conn.query(sql).await,
+            None => {
+                let fallback = Duration::from_secs(30);
+                tokio::time::timeout(fallback, conn.query(sql))
+                    .await
+                    .unwrap_or(Err(crate::DbError::QueryTimeout(fallback)))
+            }
+        }
     }
 }
 
@@ -3182,6 +3410,7 @@ pub use leak_detection::{LeakDetectionConfig, LeakDetectionError, LeakEntry, Lea
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::DbError;
 
     /// 测试用的模拟连接
     struct MockConnection {
@@ -3197,14 +3426,29 @@ mod tests {
     impl Connection for MockConnection {
         fn execute<'a>(
             &'a mut self,
-            _sql: &'a str,
+            sql: &'a str,
         ) -> Pin<Box<dyn Future<Output = Result<u64, crate::DbError>> + Send + 'a>> {
+            // Task 9（2026-11-30 生产就绪整改）：慢 SQL 永不完成，供超时路径测试
+            if sql.contains("slow_function()") {
+                return Box::pin(std::future::pending());
+            }
+            Box::pin(async move { Ok(1) })
+        }
+
+        fn execute_with_params<'a>(
+            &'a mut self,
+            sql: &'a str,
+            _params: &'a [crate::value::Value],
+        ) -> Pin<Box<dyn Future<Output = Result<u64, crate::DbError>> + Send + 'a>> {
+            if sql.contains("slow_function()") {
+                return Box::pin(std::future::pending());
+            }
             Box::pin(async move { Ok(1) })
         }
 
         fn query_with_params<'a>(
             &'a mut self,
-            _sql: &'a str,
+            sql: &'a str,
             _params: &'a [crate::value::Value],
         ) -> Pin<
             Box<
@@ -3217,6 +3461,10 @@ mod tests {
                     + 'a,
             >,
         > {
+            // Task 9：慢 SQL 永不完成（覆盖 query_with_params 超时路径）
+            if sql.contains("slow_function()") {
+                return Box::pin(std::future::pending());
+            }
             Box::pin(async move {
                 let mut row = std::collections::HashMap::new();
                 row.insert("id".to_string(), crate::value::Value::I64(1));
@@ -3226,7 +3474,7 @@ mod tests {
 
         fn query<'a>(
             &'a mut self,
-            _sql: &'a str,
+            sql: &'a str,
         ) -> Pin<
             Box<
                 dyn Future<
@@ -3238,7 +3486,58 @@ mod tests {
                     + 'a,
             >,
         > {
+            // Task 9：慢 SQL 永不完成（默认查询超时测试锚点）
+            if sql.contains("slow_function()") {
+                return Box::pin(std::future::pending());
+            }
             Box::pin(async move { Ok(vec![]) })
+        }
+
+        // Task 20 P1-1：位置式查询与批量路径的超时测试锚点
+        fn query_values<'a>(
+            &'a mut self,
+            sql: &'a str,
+        ) -> Pin<
+            Box<dyn Future<Output = Result<crate::value::QueryValues, crate::DbError>> + Send + 'a>,
+        > {
+            if sql.contains("slow_function()") {
+                return Box::pin(std::future::pending());
+            }
+            Box::pin(async move { Ok((vec![], vec![])) })
+        }
+
+        fn query_values_with_params<'a>(
+            &'a mut self,
+            sql: &'a str,
+            _params: &'a [crate::value::Value],
+        ) -> Pin<
+            Box<dyn Future<Output = Result<crate::value::QueryValues, crate::DbError>> + Send + 'a>,
+        > {
+            if sql.contains("slow_function()") {
+                return Box::pin(std::future::pending());
+            }
+            Box::pin(async move { Ok((vec![], vec![])) })
+        }
+
+        fn execute_batch<'a>(
+            &'a mut self,
+            sqls: &'a [String],
+        ) -> Pin<Box<dyn Future<Output = Result<u64, crate::DbError>> + Send + 'a>> {
+            if sqls.iter().any(|s| s.contains("slow_function()")) {
+                return Box::pin(std::future::pending());
+            }
+            Box::pin(async move { Ok(sqls.len() as u64) })
+        }
+
+        fn execute_batch_params<'a>(
+            &'a mut self,
+            sql: &'a str,
+            params_batch: &'a [Vec<crate::value::Value>],
+        ) -> Pin<Box<dyn Future<Output = Result<u64, crate::DbError>> + Send + 'a>> {
+            if sql.contains("slow_function()") {
+                return Box::pin(std::future::pending());
+            }
+            Box::pin(async move { Ok(params_batch.len() as u64) })
         }
 
         fn begin_transaction<'a>(
@@ -3284,6 +3583,260 @@ mod tests {
         async fn create(&self) -> Result<Box<dyn Connection>, crate::DbError> {
             Ok(Box::new(MockConnection::new()))
         }
+    }
+
+    // === Task 9（2026-11-30 生产就绪整改）：查询超时覆盖所有生产执行路径 ===
+    //
+    // 修复前：只有显式 Pool::query_with_timeout 使用 query_timeout 配置，
+    // 经 acquire() 拿到的 PooledConnection 上直接调用的 query/query_with_params/
+    // execute/execute_with_params 完全不受超时约束——慢查询可无限挂起。
+    // 修复后：PooledConnection 新增 inherent 执行方法（覆盖 Deref 方法查找），
+    // 统一受池配置 query_timeout 约束，超时返回 DbError::QueryTimeout。
+
+    fn timeout_test_pool(timeout: Duration) -> Pool {
+        let config = PoolConfigBuilder::new()
+            .query_timeout(timeout)
+            .build()
+            .unwrap();
+        Pool::new(config, Arc::new(MockConnectionFactory)).unwrap()
+    }
+
+    #[tokio::test]
+    async fn default_query_timeout_applies_to_plain_query() {
+        let pool = timeout_test_pool(Duration::from_millis(25));
+        let mut conn = pool.acquire().await.unwrap();
+        let started = std::time::Instant::now();
+        let err = conn.query("SELECT slow_function()").await.unwrap_err();
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "timeout must fire promptly, took {:?}",
+            started.elapsed()
+        );
+        assert!(
+            matches!(err, DbError::QueryTimeout(t) if t == Duration::from_millis(25)),
+            "expected DbError::QueryTimeout(25ms), got {err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn query_timeout_applies_to_query_with_params() {
+        let pool = timeout_test_pool(Duration::from_millis(25));
+        let mut conn = pool.acquire().await.unwrap();
+        let err = conn
+            .query_with_params("SELECT slow_function()", &[])
+            .await
+            .unwrap_err();
+        assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
+    }
+
+    #[tokio::test]
+    async fn query_timeout_applies_to_execute() {
+        let pool = timeout_test_pool(Duration::from_millis(25));
+        let mut conn = pool.acquire().await.unwrap();
+        let err = conn
+            .execute("UPDATE t SET v = slow_function()")
+            .await
+            .unwrap_err();
+        assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
+    }
+
+    #[tokio::test]
+    async fn query_timeout_applies_to_execute_with_params() {
+        let pool = timeout_test_pool(Duration::from_millis(25));
+        let mut conn = pool.acquire().await.unwrap();
+        let err = conn
+            .execute_with_params("UPDATE t SET v = slow_function()", &[])
+            .await
+            .unwrap_err();
+        assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
+    }
+
+    #[tokio::test]
+    async fn fast_queries_pass_through_unaffected() {
+        let pool = timeout_test_pool(Duration::from_millis(25));
+        let mut conn = pool.acquire().await.unwrap();
+        let rows = conn.query("SELECT 1").await.expect("fast query must pass");
+        assert_eq!(rows.len(), 0);
+        let n = conn.execute("INSERT INTO t VALUES (1)").await.unwrap();
+        assert_eq!(n, 1);
+    }
+
+    // === Task 20 P1-1（红队复核收口，2026-12-01）：batch / 位置式查询超时 ===
+    //
+    // 红队发现 `Connection::execute_batch` 等 trait 默认实现内部以
+    // `self.execute(...)`（`&mut dyn Connection`）递归，方法查找落在 trait 上，
+    // 绕过 PooledConnection 的 inherent 超时包装——批量写入可无限挂起。
+    // 下列测试直接调用经 `acquire()` 得到的连接上的同名方法：若无 inherent
+    // 覆盖，调用会命中 MockConnection 的 pending 实现并永远挂起（测试超时），
+    // 有覆盖则返回 QueryTimeout。
+
+    #[tokio::test]
+    async fn query_timeout_applies_to_query_values() {
+        let pool = timeout_test_pool(Duration::from_millis(25));
+        let mut conn = pool.acquire().await.unwrap();
+        let started = std::time::Instant::now();
+        let err = conn
+            .query_values("SELECT slow_function()")
+            .await
+            .unwrap_err();
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "timeout must fire promptly, took {:?}",
+            started.elapsed()
+        );
+        assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
+    }
+
+    #[tokio::test]
+    async fn query_timeout_applies_to_query_values_with_params() {
+        let pool = timeout_test_pool(Duration::from_millis(25));
+        let mut conn = pool.acquire().await.unwrap();
+        let err = conn
+            .query_values_with_params("SELECT slow_function()", &[])
+            .await
+            .unwrap_err();
+        assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
+    }
+
+    #[tokio::test]
+    async fn query_timeout_applies_to_execute_batch() {
+        let pool = timeout_test_pool(Duration::from_millis(25));
+        let mut conn = pool.acquire().await.unwrap();
+        let sqls = vec!["UPDATE t SET v = slow_function()".to_string()];
+        let started = std::time::Instant::now();
+        let err = conn.execute_batch(&sqls).await.unwrap_err();
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "timeout must fire promptly, took {:?}",
+            started.elapsed()
+        );
+        assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
+    }
+
+    #[tokio::test]
+    async fn query_timeout_applies_to_execute_batch_params() {
+        let pool = timeout_test_pool(Duration::from_millis(25));
+        let mut conn = pool.acquire().await.unwrap();
+        let err = conn
+            .execute_batch_params("UPDATE t SET v = slow_function()", &[vec![]])
+            .await
+            .unwrap_err();
+        assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
+    }
+
+    #[tokio::test]
+    async fn fast_batch_and_positional_queries_pass_through() {
+        let pool = timeout_test_pool(Duration::from_millis(25));
+        let mut conn = pool.acquire().await.unwrap();
+        let (_cols, rows) = conn.query_values("SELECT 1").await.expect("fast must pass");
+        assert!(rows.is_empty());
+        let (_cols, rows) = conn
+            .query_values_with_params("SELECT 1", &[])
+            .await
+            .expect("fast must pass");
+        assert!(rows.is_empty());
+        let n = conn
+            .execute_batch(&["INSERT INTO t VALUES (1)".to_string()])
+            .await
+            .expect("fast batch must pass");
+        assert_eq!(n, 1);
+        let n = conn
+            .execute_batch_params("INSERT INTO t VALUES (?)", &[vec![], vec![]])
+            .await
+            .expect("fast batch must pass");
+        assert_eq!(n, 2);
+    }
+
+    // === Task 20 P1-2（红队复核收口，2026-12-01）：prepared 句柄跨连接复用守卫 ===
+    //
+    // 缓存里的执行闭包持有「来源池克隆」，命中时会在**另一条**连接上执行：
+    // 事务中会读不到未提交写入，容量为 1 时二次 acquire 自我阻塞。
+    // 守卫在两种情况下绕过缓存，回落当前连接。
+
+    #[cfg(feature = "prepared-stmt-cache")]
+    #[test]
+    fn prepared_handle_safe_only_outside_tx_and_multi_slot_pool() {
+        assert!(prepared_handle_cross_connection_safe(false, Some(5)));
+        assert!(prepared_handle_cross_connection_safe(false, None));
+        assert!(!prepared_handle_cross_connection_safe(true, Some(5)));
+        assert!(!prepared_handle_cross_connection_safe(true, None));
+        assert!(!prepared_handle_cross_connection_safe(false, Some(1)));
+        assert!(prepared_handle_cross_connection_safe(false, Some(2)));
+    }
+
+    #[cfg(feature = "prepared-stmt-cache")]
+    fn counting_exec_fn(
+        calls: Arc<std::sync::atomic::AtomicUsize>,
+    ) -> crate::prepared_cache::ExecuteFn {
+        Arc::new(move |_params: &[crate::value::Value]| {
+            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Box::pin(async { Ok(vec![]) })
+                as std::pin::Pin<
+                    Box<
+                        dyn std::future::Future<Output = Result<QueryRows, DbError>>
+                            + Send
+                            + 'static,
+                    >,
+                >
+        })
+    }
+
+    /// 容量为 1：已借出唯一连接，命中路径若再 acquire 会自我阻塞；必须绕过。
+    #[cfg(feature = "prepared-stmt-cache")]
+    #[tokio::test]
+    async fn prepared_cache_bypassed_when_pool_capacity_is_one() {
+        let config = PoolConfigBuilder::new().max_size(1).build().unwrap();
+        let pool = Pool::new(config, Arc::new(MockConnectionFactory)).unwrap();
+        let Some(cache) = pool.prepared_cache().cloned() else {
+            return; // 环境显式关闭（SZ_ORM_PREPARED_CACHE=0）
+        };
+        let mut conn = pool.acquire().await.unwrap();
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        cache.store_handle(
+            conn.prepared_conn_id(),
+            "SELECT id FROM users",
+            vec!["users".into()],
+            counting_exec_fn(calls.clone()),
+        );
+        let rows = conn
+            .query_prepared("SELECT id FROM users", &[])
+            .await
+            .expect("bypass must fall back to the current connection");
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "capacity=1 must not execute the cached closure (nested acquire self-deadlock)"
+        );
+        assert_eq!(rows.len(), 1, "fallback query must still return data");
+    }
+
+    /// 容量充足且不在事务中：句柄照常复用（守卫不能把正常缓存也关掉）。
+    #[cfg(feature = "prepared-stmt-cache")]
+    #[tokio::test]
+    async fn prepared_cache_still_reused_when_guards_allow() {
+        let config = PoolConfigBuilder::new().max_size(5).build().unwrap();
+        let pool = Pool::new(config, Arc::new(MockConnectionFactory)).unwrap();
+        let Some(cache) = pool.prepared_cache().cloned() else {
+            return;
+        };
+        let mut conn = pool.acquire().await.unwrap();
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        cache.store_handle(
+            conn.prepared_conn_id(),
+            "SELECT id FROM users",
+            vec!["users".into()],
+            counting_exec_fn(calls.clone()),
+        );
+        let rows = conn
+            .query_prepared("SELECT id FROM users", &[])
+            .await
+            .unwrap();
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "safe conditions must keep using the cached handle"
+        );
+        assert!(rows.is_empty(), "cached closure result must be returned");
     }
 
     // === 存活变异体补杀测试（2026-09-26 审计 G20 移交项）===
@@ -5102,9 +5655,18 @@ mod tests {
         let factory = Arc::new(MockConnectionFactory) as Arc<dyn ConnectionFactory>;
         let config = PoolConfigBuilder::new().max_size(4).build().unwrap();
         let pool = Pool::new(config, factory).unwrap();
+        // G20 变异测试补充：空池必须立返回，不能空转到 deadline
+        // （对应变异体：`while total_count > 0` 改为 `>= 0`，会循环至超时）
+        let started = Instant::now();
         pool.shutdown_with_timeout(Duration::from_secs(1)).await;
+        assert!(
+            started.elapsed() < Duration::from_millis(500),
+            "空池停机应立返回，实测 {:?}",
+            started.elapsed()
+        );
         assert!(pool.closed.load(Ordering::SeqCst));
         assert_eq!(pool.total_count.load(Ordering::SeqCst), 0);
+        assert_eq!(pool.shutdown_forced_close_count(), 0);
     }
 
     #[tokio::test]
@@ -5136,6 +5698,40 @@ mod tests {
         pool.shutdown_with_timeout(Duration::from_secs(1)).await;
         let result = pool.acquire().await;
         assert!(result.is_err());
+    }
+
+    /// G20 变异测试补充：在途连接未归还时必须真的等到 deadline 才返回
+    ///
+    /// 对应变异体：`if Instant::now() >= deadline` 改为 `<`（会立即返回）
+    /// 与 `if remaining > 0` 改为 `== 0`（超时不计入强制关闭数）。
+    #[tokio::test]
+    async fn test_shutdown_with_timeout_waits_until_deadline_when_in_flight() {
+        let factory = Arc::new(MockConnectionFactory) as Arc<dyn ConnectionFactory>;
+        let config = PoolConfigBuilder::new().max_size(4).build().unwrap();
+        let pool = Pool::new(config, factory).unwrap();
+        let conn = pool.acquire().await.unwrap();
+
+        let started = Instant::now();
+        pool.shutdown_with_timeout(Duration::from_millis(150)).await;
+        let elapsed = started.elapsed();
+
+        assert!(
+            elapsed >= Duration::from_millis(140),
+            "在途连接未归还时 shutdown 应等满 deadline(150ms)，实测仅 {elapsed:?}"
+        );
+        assert_eq!(
+            pool.total_count.load(Ordering::SeqCst),
+            1,
+            "连接仍被调用方持有，total_count 应保持 1"
+        );
+        assert_eq!(
+            pool.shutdown_forced_close_count(),
+            1,
+            "超时分支应记入 1 个强制放弃的在途连接"
+        );
+
+        // 停机后归还：池已关闭，release 直接关闭连接
+        pool.release(conn).await;
     }
 
     // ========================================================================

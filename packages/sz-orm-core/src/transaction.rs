@@ -157,7 +157,9 @@ fn validate_savepoint_name(name: &str) -> Result<(), TxError> {
 /// 内部连接以 `Option<Box<dyn Connection>>` 形式持有：
 /// - 事务执行期间，连接存在
 /// - 调用 `take_connection()` 可在 commit/rollback 后取回连接归还到连接池
-/// - Drop 时若事务仍 Active，会尝试 spawn 后台 rollback 任务
+/// - Drop 时若事务仍 Active，会同步等待回滚完成后才返回（Task 13/F-13tx：
+///   SQLite 同步回滚完全有效；MySQL/PG 存在跨 runtime IO 约束降级路径，
+///   详见 Drop 实现注释与 transaction_drop_real_driver_tests）
 pub struct Transaction {
     conn: Arc<Mutex<Option<Box<dyn Connection>>>>,
     state: TransactionState,
@@ -713,24 +715,95 @@ pub async fn run_savepoint<T>(
 
 impl Drop for Transaction {
     fn drop(&mut self) {
-        // 如果事务未被显式提交或回滚，在 drop 时尝试回滚
-        // 注意：无法在 Drop 中 await，所以这里 spawn 一个后台任务执行 rollback
-        if self.state == TransactionState::Active {
-            let conn = self.conn.clone();
-            // 尝试获取当前 tokio 运行时句柄；若不存在（如非 async 上下文）则跳过
-            if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                // spawn 后台任务：锁连接 → rollback → 连接随 Arc 释放而 Drop
-                // 若任务因 runtime 关闭未执行，连接 Drop 时由驱动/池策略兜底
-                handle.spawn(async move {
-                    let mut conn_guard = conn.lock().await;
-                    if let Some(ref mut conn) = *conn_guard {
-                        let _ = conn.rollback().await;
-                    }
-                });
-            }
-            // 标记为已回滚（即使后台任务未完成，状态机也需要前进）
-            self.state = TransactionState::RolledBack;
+        // Task 13（F-13tx，2026-11-30 生产就绪整改）：未提交/未回滚事务的 Drop
+        // 必须等待回滚完成后才返回。
+        //
+        // 修复前：spawn 后台 rollback 后立即标记 RolledBack（fire-and-forget）——
+        // drop 返回时回滚可能尚未执行（竞态：drop 后立即可见未回滚数据），
+        // runtime 关闭时后台任务可能根本不执行（静默不回滚）。
+        //
+        // 修复后：独占持有连接时（Arc::try_unwrap 成功——正常路径无其他持有者），
+        // 在专用线程的临时运行时上同步驱动回滚，join 等待完成后才标记 RolledBack。
+        //
+        // 真实驱动语义（Task 13 复核 P2-1 据实修正，不得凭“worker 通道”假设）：
+        // - SQLite：sqlx-sqlite 连接内部有专用 worker 线程，回滚命令经通道交给
+        //   worker 执行，跨 runtime 安全——同步回滚完全有效；
+        // - MySQL/PostgreSQL：sqlx 连接无内部 worker，socket 注册在**创建连接的
+        //   原 runtime** IO driver 上；在临时 runtime 上驱动回滚违反 tokio
+        //   跨 runtime IO 资源约束，可能 panic（显性失败：join 捕获 + error 日志）
+        //   或回滚未同步生效。降级路径安全：连接随 drop 关闭 socket，服务端
+        //   回滚未提交事务；池归还卫生守卫（in_transaction 检查）确保开放事务
+        //   连接不会还回池。真实驱动行为级验证见
+        //   tests/transaction_drop_real_driver_tests.rs（env 门控，真库可用时复验）。
+        //
+        // Arc 被共享时（防御性分支，当前代码路径不可达——run_savepoint 经方法
+        // 操作同一锁，不克隆 Arc）退回原 spawn 后台任务行为。
+        if self.state != TransactionState::Active {
+            return;
         }
+        let conn_arc = std::mem::replace(&mut self.conn, Arc::new(Mutex::new(None)));
+        match Arc::try_unwrap(conn_arc) {
+            Ok(mutex) => {
+                let joined =
+                    std::thread::spawn(move || match tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                    {
+                        Ok(rt) => rt.block_on(async move {
+                            let mut guard = mutex.lock().await;
+                            if let Some(mut conn) = guard.take() {
+                                // 限时是必需的：MySQL/PG 的 socket 注册在**原 runtime** 的
+                                // IO driver 上，临时 runtime 上的 rollback future 可能永远
+                                // 不被唤醒（2026-12-03 G7 真库实跑：drop 挂死 40 分钟未返回，
+                                // 生产侧等价于请求线程永久阻塞）。超时即丢弃连接，由服务端在
+                                // 断连时回滚未提交事务——宁可不提交，也不能挂死。
+                                match tokio::time::timeout(
+                                    std::time::Duration::from_secs(2),
+                                    conn.rollback(),
+                                )
+                                .await
+                                {
+                                    Ok(Ok(())) => {}
+                                    Ok(Err(e)) => {
+                                        tracing::warn!("transaction drop rollback failed: {e}")
+                                    }
+                                    Err(_) => tracing::warn!(
+                                        "transaction drop rollback timed out after 2s; closing connection to force server-side rollback"
+                                    ),
+                                }
+                                // 显式丢弃：关闭 socket，服务端回滚开放事务
+                                drop(conn);
+                            }
+                        }),
+                        Err(e) => {
+                            tracing::error!(
+                                "transaction drop rollback: temp runtime build failed: {e}"
+                            );
+                        }
+                    })
+                    .join();
+                if joined.is_err() {
+                    tracing::error!("transaction drop rollback panicked on helper thread");
+                }
+            }
+            Err(shared) => {
+                // Arc 被共享：退回 spawn 后台任务（原行为，尽力而为）
+                if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                    handle.spawn(async move {
+                        let mut conn_guard = shared.lock().await;
+                        if let Some(ref mut conn) = *conn_guard {
+                            let _ = conn.rollback().await;
+                        }
+                    });
+                } else {
+                    tracing::error!(
+                        "transaction drop rollback skipped: no runtime and shared connection"
+                    );
+                }
+            }
+        }
+        // 回滚完成后（或已尽力）状态机前进
+        self.state = TransactionState::RolledBack;
     }
 }
 
@@ -1196,7 +1269,7 @@ mod tests {
         Ok(())
     }
 
-    /// 验证 Drop 时若事务仍 Active，会 spawn 后台 rollback 任务
+    /// 验证 Drop 时若事务仍 Active，会同步等待回滚完成后才返回（Task 13/F-13tx）
     #[tokio::test]
     async fn test_transaction_drop_rolls_back_when_active() {
         use std::sync::atomic::{AtomicBool, Ordering};
@@ -1987,6 +2060,101 @@ mod tests {
         tx.rollback_to_savepoint("_sp_1").await?;
         tx.release_savepoint("_sp_2").await?;
         Ok(())
+    }
+
+    /// 回归守卫（2026-12-03 G7 真库实跑）：MySQL 上 drop 未提交事务曾在临时
+    /// runtime 驱动回滚时永久阻塞（socket 注册在原 runtime 的 IO driver 上，
+    /// rollback future 永不唤醒），生产等价后果是请求线程挂死。Drop 必须限时
+    /// 返回：即使回滚永不完成，也要在超时后丢弃连接（服务端断连回滚）。
+    ///
+    /// 不依赖真实数据库，默认套件（不带 `--ignored`）即可拦住“Drop 不做事”
+    /// 与“状态早退判断反转”两类变异。
+    #[test]
+    fn t26tx_drop_returns_when_rollback_never_completes() {
+        use std::future::Future;
+        use std::pin::Pin;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc as StdArc;
+        use std::time::Instant;
+
+        struct HangingRollback {
+            attempts: StdArc<AtomicUsize>,
+        }
+
+        impl Connection for HangingRollback {
+            fn execute<'a>(
+                &'a mut self,
+                _sql: &'a str,
+            ) -> Pin<Box<dyn Future<Output = Result<u64, crate::DbError>> + Send + 'a>>
+            {
+                Box::pin(async { Ok(1) })
+            }
+            fn query<'a>(
+                &'a mut self,
+                _sql: &'a str,
+            ) -> Pin<
+                Box<
+                    dyn Future<
+                            Output = Result<
+                                Vec<std::collections::HashMap<String, crate::value::Value>>,
+                                crate::DbError,
+                            >,
+                        > + Send
+                        + 'a,
+                >,
+            > {
+                Box::pin(async { Ok(vec![]) })
+            }
+            fn begin_transaction<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                Box::pin(async { Ok(()) })
+            }
+            fn commit<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                Box::pin(async { Ok(()) })
+            }
+            fn rollback<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                // 永不完成：模拟 MySQL socket 绑定在原 runtime 上的情形
+                self.attempts.fetch_add(1, Ordering::SeqCst);
+                Box::pin(std::future::pending())
+            }
+            fn is_connected(&self) -> bool {
+                true
+            }
+            fn ping<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+                Box::pin(async { true })
+            }
+            fn close<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                Box::pin(async { Ok(()) })
+            }
+        }
+
+        let attempts = StdArc::new(AtomicUsize::new(0));
+        let conn = Box::new(HangingRollback {
+            attempts: attempts.clone(),
+        });
+
+        let started = Instant::now();
+        {
+            let _tx = Transaction::new(conn, TransactOptions::default());
+            // 块结束 drop：必须限时返回，不能等一个永不完成的 rollback
+        }
+        let elapsed = started.elapsed();
+
+        assert!(
+            attempts.load(Ordering::SeqCst) >= 1,
+            "drop must attempt rollback before giving up"
+        );
+        assert!(
+            elapsed < Duration::from_secs(6),
+            "drop must be bounded (took {elapsed:?}); unbounded wait hangs production threads"
+        );
     }
 }
 

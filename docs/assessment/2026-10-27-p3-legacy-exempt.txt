@@ -1,10 +1,14 @@
 # 2026-10-27 P3 存量零断言测试豁免基线（自动生成，供人工确认）
 # 格式: <相对路径>:<函数名>
+#
+# Task 19（F-18，2026-11-30 生产就绪整改）：存量豁免必须逐条收敛。
+# 责任人: ORM 维护者；目标移除版本: v11.1.0——本文件剩余每一条豁免
+# 都必须在对应测试补上真实行为断言后从本清单删除，禁止新增条目。
+# 2026-12-01 移除 2 条（sz-orm-back lib.rs 两测试已改写为行为级断言），
+# 剩余 180 条逐版本收敛。
 packages/sz-orm-ai/src/ai_deep/nl_rewrite_pipeline.rs:test_rewrite_injection_filtered
 packages/sz-orm-ai/src/index_advisor.rs:test_lifecycle_manager_maintainer_evictor
 packages/sz-orm-ai/tests/sql_validator_test.rs:test_dialect_mysql_syntax_error
-packages/sz-orm-back/src/lib.rs:test_backup_manager_new
-packages/sz-orm-back/src/lib.rs:test_restore_manager_new
 packages/sz-orm-back/src/restore.rs:backup_table_is_referenced_for_back_compatibility
 packages/sz-orm-bench/src/prod_db_guard.rs:test_allow_test_db_with_sz_orm_test_keyword
 packages/sz-orm-bench/src/prod_db_guard.rs:test_allow_sqlite_memory

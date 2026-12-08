@@ -44,16 +44,17 @@ pub struct PyTransaction {
 
 impl Drop for PyTransaction {
     fn drop(&mut self) {
-        // 若事务未显式 commit/rollback，归还连接（PooledConnection::drop
-        // 需要 tokio runtime 上下文来 spawn 归还任务）。
-        if self.conn.is_some() {
-            if tokio::runtime::Handle::try_current().is_ok() {
-                self.conn.take();
-            } else {
-                runtime().block_on(async {
-                    self.conn.take();
-                });
+        // P0-F07（2026-11-30 生产就绪整改）：未 commit/rollback 的对象被 GC 时
+        // 必须显式回滚并等待完成——此前仅 take() 连接归还池，归还路径
+        // 不保证回滚（实测未提交数据在 drop 后立即可见）。
+        if self.active {
+            if let Some(mut conn) = self.conn.take() {
+                let result = runtime().block_on(async move { conn.execute("ROLLBACK").await });
+                if let Err(e) = result {
+                    eprintln!("[warn] PyTransaction::drop rollback failed: {e}");
+                }
             }
+            self.active = false;
         }
     }
 }
@@ -91,45 +92,55 @@ impl PyTransaction {
     }
 
     /// 提交事务（真实 COMMIT，连接归还连接池）。
+    ///
+    /// P0-F07：命令成功前不 take() 连接——失败时保留连接与 active 状态，
+    /// 允许调用方继续 rollback；仅成功后释放连接。
     pub(crate) fn commit(&mut self) -> PyResult<bool> {
         if !self.active {
             return Err(PyRuntimeError::new_err("transaction is not active"));
         }
-        let mut conn = self
+        let conn = self
             .conn
-            .take()
+            .as_mut()
             .ok_or_else(|| PyRuntimeError::new_err("transaction has no active connection"))?;
-        runtime()
-            .block_on(async move {
-                let result = conn.execute("COMMIT").await;
-                // 在 tokio 上下文中 drop 连接，确保 sqlx 连接释放不 panic
-                drop(conn);
-                result
-            })
-            .map_err(|e| PyRuntimeError::new_err(format!("commit: {e}")))?;
-        self.active = false;
-        Ok(true)
+        let result = runtime().block_on(async { conn.execute("COMMIT").await });
+        match result {
+            Ok(_) => {
+                // 成功：连接随 take 释放回池
+                drop(self.conn.take());
+                self.active = false;
+                Ok(true)
+            }
+            Err(e) => Err(PyRuntimeError::new_err(format!(
+                "commit: {e} — connection retained; call rollback() to recover"
+            ))),
+        }
     }
 
     /// 回滚事务（真实 ROLLBACK，连接归还连接池）。
+    ///
+    /// P0-F07：命令成功前不 take() 连接——失败时保留连接与 active 状态；
+    /// 仅成功后释放连接。
     pub(crate) fn rollback(&mut self) -> PyResult<bool> {
         if !self.active {
             return Err(PyRuntimeError::new_err("transaction is not active"));
         }
-        let mut conn = self
+        let conn = self
             .conn
-            .take()
+            .as_mut()
             .ok_or_else(|| PyRuntimeError::new_err("transaction has no active connection"))?;
-        runtime()
-            .block_on(async move {
-                let result = conn.execute("ROLLBACK").await;
-                // 在 tokio 上下文中 drop 连接，确保 sqlx 连接释放不 panic
-                drop(conn);
-                result
-            })
-            .map_err(|e| PyRuntimeError::new_err(format!("rollback: {e}")))?;
-        self.active = false;
-        Ok(true)
+        let result = runtime().block_on(async { conn.execute("ROLLBACK").await });
+        match result {
+            Ok(_) => {
+                // 成功：连接随 take 释放回池
+                drop(self.conn.take());
+                self.active = false;
+                Ok(true)
+            }
+            Err(e) => Err(PyRuntimeError::new_err(format!(
+                "rollback: {e} — connection retained; transaction state kept for retry"
+            ))),
+        }
     }
 
     /// 创建保存点。

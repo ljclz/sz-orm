@@ -1,11 +1,11 @@
 ﻿# SZ-ORM — 鲜视达 ORM
 
 > **Rust 异步 ORM 工作空间（生产就绪）**，兼容 ThinkORM 风格 API
-> v11.0.0 · 73 工作空间成员 · 21714+ 测试 · 29 种方言 · 已发布 crates.io
+> v11.0.0 · 73 工作空间成员 · 21767+ 测试（合并后待回归复核）· 29 种方言 · 已发布 crates.io
 
-[![Rust](https://img.shields.io/badge/rust-1.81.0+-orange.svg)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/rust-1.94.0+-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-21714+-green.svg)](#测试)
+[![Tests](https://img.shields.io/badge/tests-21767+-green.svg)](#测试)
 [![Dialects](https://img.shields.io/badge/dialects-29-red.svg)](#支持的数据库)
 [![Packages](https://img.shields.io/badge/packages-73-purple.svg)](#工作空间结构)
 [![Version](https://img.shields.io/badge/version-11.0.0-blue.svg)](CHANGELOG.md)
@@ -99,11 +99,11 @@ println!("{}", report.to_json().unwrap());
 |------|------|
 | 工作空间成员 | **73**（70 个 sz-orm-* lib + cli + examples + quickstart-sqlite） |
 | 支持数据库方言 | **29 种数据库方言**（默认编译 22 种，另 7 种由 `dialect-*` feature 门控；`--all-features` 下为 25 种 SQL + 4 种 NoSQL，含国产信创 6 种。方言层指 SQL 生成/转义，不等于连接驱动：真实驱动为 sqlx 的 MySQL/PostgreSQL/SQLite + `sz-orm-oracle` + `sz-orm-mssql`） |
-| 测试用例 | **21714 passed, 0 failed** |
+| 测试用例 | **21767 passed, 0 failed** |
 | 代码规模 | **~639,200 LOC**（src ~504,900 + tests ~131,400 + benches ~2,700 + examples ~200） |
 | 项目成熟度 | **早期生产可用（内部项目）**（sz-pay 生产试点，crates.io 已发布 sz-orm-core） |
 | 异步运行时 | Tokio 1.40+ |
-| Rust 最低版本 | 1.81.0+（Cargo.toml rust-version = "1.81"） |
+| Rust 最低版本 | 1.94.0+（Cargo.toml rust-version = "1.94"，与 sqlx 0.9 要求对齐） |
 | sqlx 版本 | 0.9.0 |
 | 已知 Bug | **0** |
 | `panic!`/`unimplemented!`/`todo!`/`unreachable!` | **0**（生产代码） |
@@ -290,11 +290,11 @@ sz-orm-ai = { version = "2.4", features = ["ai-nl2sql-enhanced", "ai-index-advis
 - **`DbType::DuckDB`**：新增枚举变体，`as_str()` / `from_str()` / `default_port()` 均已支持
 - 10 个单元测试覆盖建表、改表、类型映射
 
-### Redis 分布式缓存后端默认启用
+### Redis 分布式缓存后端（可选 feature）
 
 - **`RedisBackend`**（Fix #39）：基于 redis 0.27 + `tokio-comp` + `connection-manager`（自动重连连接池）
 - 支持 `GET` / `SET EX` / `DEL` / `SCAN` + pipeline 批量删除（避免 `KEYS` 阻塞主线程）
-- **默认启用**：`redis` feature 已加入 `default`，`RedisBackend::new("redis://127.0.0.1:6379/0")` 开箱即用
+- **按需启用，默认不启用**（2026-12-01 勘误，Task 18/F-20）：`redis` feature 不在 `sz-orm-core` 的 `default` 中——请显式声明 `features = ["redis"]`，并自行将后端接入 `L2Cache`；feature 清单以 `sz-orm-core/Cargo.toml` 为准
 - 新增 1 个单元测试（无效 URL 错误路径）+ 4 个真实集成测试（`--ignored`，需本地 Redis 服务）
 
 ### crates.io 发布
@@ -588,7 +588,7 @@ let sql = sql_string!("SELECT * FROM users WHERE id = ?"; params: 1); // OK — 
 | GBase 8s | `GBaseDialect`（委托 `SqlServerDialect`，TDS 网关边界已登记） | —（dbaccess CLI 通道） | ✅ 矩阵 GB1~GB3 | 9088 |
 | PolarDB | `PolarDbDialect`（委托 PG 方言族；仅适用 PolarDB for PostgreSQL，PolarDB-X 走 MySQL 族） | — | ✅ 矩阵 PLX1~PLX6（PolarDB-X 一键镜像） | — |
 | DuckDB | `DuckDBDialect`（独立实现，支持 INSERT OR IGNORE） | — | ⚠️ 仅 SQL 生成 + SQLite 差分对拍 | — |
-| Redis | NoSQL（无 SQL 方言，L2Cache 分布式缓存后端默认启用） | — | — | 6379 |
+| Redis | NoSQL（无 SQL 方言；L2Cache 分布式缓存后端经可选 `redis` feature 提供） | — | — | 6379 |
 | MongoDB | NoSQL | — | — | 27017 |
 | VectorDB | 向量数据库 | sz-orm-vector | — | 19530 |
 | PureJsDb | JS 引擎 DB | — | — | — |
@@ -988,7 +988,7 @@ SZ-ORM 通过 **7 线验证体系**保障质量：
 | **Chaos** | 故障鲁棒性 | `chaos.rs` |
 | **Formal** | 形式化不变量验证 | `formal.rs` |
 
-**总计：21714 tests, 0 failed**（部分测试需真实 DB/云凭证）
+**总计：21767 tests, 0 failed**（部分测试需真实 DB/云凭证）
 
 ### 运行测试
 

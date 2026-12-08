@@ -23,12 +23,62 @@
 
 ## [Unreleased]
 
+### Security
+
+- **生产就绪整改批次（Task 1~20，2026-11-30 ~ 2026-12-01，分支 `fix/production-readiness-remediation`，基线 `99b4ea30`，29 提交）**——依据 `docs/assessment/2026-11-30-production-readiness-assessment.md` 的 P0/P1/P2 清单逐项整改，复评结论见 `docs/assessment/2026-12-01-production-readiness-retest.md`：
+  - **P0 组**：CTE 慢路径丢参数（`3a354927`）、SQLite 解码失败静默变 NULL（`163383e5`）、schema 内省空实现改分后端真实实现且未支持后端失败关闭（`0713cc2e`，PG 列级主键判定由 `027ceb3a` 收口）、Python CRUD 字符串拼接改白名单+绑定（`8fe83f4b`）、Python 遗留事务四入口失败关闭（`d85b0570`）、JWT `token_use`/`iss`/`aud` 三臂校验与未配置受众即全拒（`294aff34`）、TLS 配置不再被静默忽略（`d4b475e6`）、RLS/脱敏/撤销密钥 fail-closed（`a80d62c2`）
+  - **P1 组**：查询超时覆盖批量与位置式执行路径（`6b4abd9b` + `4dcfa9a`）、内层池容量对齐（`00a4c83a`）、L2 命中存完整实体且不再回源（`7d016a41`）、SingleFlight 取消安全（`a70acfd2`）、prepared 句柄持久化及跨连接安全守卫（`d1faa3df` + `4dcfa9a`）、事务 Drop 等待回滚完成（`442a4ed4`）、真实库 CI 环境变量与阻断（`899f97a4`）、MSRV 对齐 sqlx 0.9（`ff3c4561`）、三后端性能预算（`2b3e01b0`）
+  - **P2 组**：发布矩阵按依赖拓扑生成（`eb52b4e6`）、STABILITY/默认 feature/安装口径对齐（`0a7cffcd`）、幻影测试改行为级断言（`8600fff8`）
+  - **依赖公告收口（2026-12-01 追加）**：13 条 → **10 条升级修复 + 3 条可达性登记**。已升级：actix-http 3.20.0→3.22.1、actix-web 4.18.1→4.20.0（合 7 条）、libz-sys 1.1.31→1.1.33、url 2.5.8→2.5.9、libsqlite3-sys 0.30.1→**0.40.0**（生产路径；需 sqlx 0.9.1 + rusqlite 0.43 + sea-orm 2.0 联动解除 `links = "sqlite3"` 冲突）。复验：`cargo deny check` EXIT=0（advisories/bans/licenses/sources 全 ok）
+
+### Changed（破坏性）
+
+- SQLite 解码错误不再静默降为 `NULL`，改为返回 `DbError`（`163383e5`）
+- `SchemaSync` 对不支持的后端由「成功返回空表清单」改为 `DbError::Unsupported`（`0713cc2e`）
+- Python 绑定：`Pool.begin_transaction/commit_transaction/rollback_transaction/execute_transaction` 四个遗留入口改为抛错并指向 `create_transaction()`；`update/delete/find` 的 `where` 由字符串改为 JSON 对象（`8fe83f4b`、`d85b0570`）
+- `CacheCoordinator`/`L1L2Coordinator` 的泛型约束由 `T: Clone` 收紧为 `T: Clone + Serialize + DeserializeOwned`（L2 需存完整实体，`7d016a41`）
+- 启用 TLS 但后端不支持（SQLite/Oracle/MSSQL）时连接失败，不再静默降级明文（`d4b475e6`）
+- MSRV 提升至 1.94（sqlx 0.9 要求，`ff3c4561`）
+- 依赖大版本升级（依赖公告收口）：`sqlx` 0.9.0→0.9.1、`rusqlite` 0.32→0.43（`sz-orm-studio` 公共字段 `Arc<Mutex<rusqlite::Connection>>` 类型随之变化）、`sea-orm` 1.1→2.0（`bench-seaorm` / `real-bench` 可选依赖）、`async-nats` 0.38→0.53（`nats` feature）、`actix-web` 4.20 / `actix-http` 3.22
+
+### Fixed
+
+- 新增 `DbError::QueryTimeout`（DB005 / HTTP 504 / gRPC 4），覆盖 `query`/`query_with_params`/`execute`/`execute_with_params`/`query_values(_with_params)`/`execute_batch(_params)`（`6b4abd9b`、`4dcfa9a`）
+- prepared 句柄在未提交事务中或池容量为 1 时绕过缓存，避免跨连接读到事务外数据与二次 acquire 自阻塞（`4dcfa9a`）
+- 两个基线既有的时序脆弱测试确定性化：断路器半开重熔（`0833ae31`）、事务持有期边界（`761db83`，均为负载下假失败，非弱化断言）
+- 文档死链 6 处（`f49f2e65`）、G9 凭据扫描误报（`39c7a1bc`）、`sz-orm-back` rustfmt 遗漏（`e9ac51f`）
+- sea-orm 1.1→2.0 升级在**非默认特性**下引入的编译断裂：`sz-orm-bench` 9 处 `query_all/query_one/execute(stmt)` 改签名（2.0 为 `&S: StatementBuilder`），改用等价 `*_raw(stmt)`；`Expr::col(..).eq(v)` 在 sea-query 1.0 由 `ExprTrait` 提供，补导入（`v62_perf_alignment.rs`、`regression_seaorm_alignment.rs`）。由 G10 全特性编译首次暴露
+- 停机超时路径可观测与可测：新增 `Pool::shutdown_forced_close_count()`（超时被强制放弃的在途连接累计数），新增 `test_shutdown_with_timeout_waits_until_deadline_when_in_flight` 并给空池用例补时长上界（`fb77176c`，G20 变异抽样驱动）
+
+### CI
+
+- 真实库 job 增加 `transaction_drop_real_driver_tests` 与 `schema_sync_introspection` 的 `--ignored` 运行（此前仅有 `#[ignore]`、CI 从不执行，`60c99bf`）
+- 门禁脚本 Windows GBK 假红修复（系统性）：`scripts/*.py` 中 22 个会打印 ✅/⚠️ 的检查器统一 `stdout.reconfigure(utf-8)`——此前判定已通过仍在打印时抛 `UnicodeEncodeError`，G8/G16/G17/G26/G27/G28/G30 均曾假红
+- G17 登记 `sz-orm-core` 的 dev-dependency `sz-orm-sqlx`（仅用于 `schema_sync_introspection` / `transaction_drop_real_driver_tests` 两个真驱动测试，不进生产依赖图）
+- 门禁脚本 Python 3.8 兼容修复（系统性）：8 个脚本使用 PEP-585 泛型注解（`list[...]`/`dict[...]`）却缺 `from __future__ import annotations`，在 Python 3.8 下 `TypeError: 'type' object is not subscriptable` 直接崩溃（`check-glossary-consistency`/`check-allow-deprecated-dangling` 等门禁因此长期不可执行）。已统一补导入，修复后 `check-allow-deprecated-dangling --removed-apis ... --workspace .` EXIT=0、`check-deprecation-period` EXIT=0
+- G28 门禁改指仓库根 `SECURITY.md`（`docs/Security.md` 自 `a2d982b2` 已迁移为根文档，门禁长期指错路径），根文档版本声明补到 11.0.0
+- G12 新增 MSRV 声明比对：此前门禁只读取 `rust-version` 打印、不比对文档，导致 MSRV 升至 1.94 后 AGENTS.md（1.81）/CONTRIBUTING.md（1.81 两处）/`rust-toolchain.toml` 注释（1.81）全部漂移仍全绿；现已纳入门禁并修复 4 处，同时纠正 CONTRIBUTING 与使用指南/架构设计/对比分析中的过期「当前版本 10.13.5」声明
+- 绑定层 API 覆盖门禁首次按正确口径实跑：`check-binding-coverage.py --bindings cabi,python,js,go,java,cpp,wasm --core-api-list scripts/core-api-list.json` 分母 35 项，cabi/js/go/cpp/wasm 35/35、java 34/35、python 32/35（均 ≥ 91.43%，阈值 0.9，EXIT=0）；并加参数形状守卫——`--bindings` 误传路径时旧实现会输出“0/2999 = 0.00% 全不达标”的假红报告，现改为目录不存在即 fail-fast（EXIT=2）
+- G7 真实数据库/中间件链路（mysql:8.0 / postgres:16-alpine / Oracle 23ai Free FREEPDB1 / redis:7-alpine / nats:2-alpine / eclipse-mosquitto:2）：`integration_mysql --ignored` **25 passed**、`integration_pg --ignored` **22 passed**、`schema_sync_introspection --ignored` **2 passed**、`transaction_drop_real_driver_tests --ignored` **2.25s 通过**（此前挂死 40 分钟）、`integration_redis --ignored`（features redis）**4 passed**、`real_nats`（features nats）**1 passed**、`real_broker`（features real-broker）**1 passed**、`integration_oracle --ignored` **10 passed**（含 10 万行 bulk insert）；真库实跑抓出并修复两项真实缺陷（`0d43393e` MySQL Bytes 元数据、`d2ed448e` 事务 Drop 无界等待）
+- 下游兼容性以 sz-pay 影子副本复验（不改下游）：旧 `_upstream/sz-rust` 快照因仍 re-export 已移除的 `Query` 门面而编译失败，换当前上游 sz-rust（`f7d459e5`）后 `cargo check` **EXIT=0**——发布说明必须写明“先升级 sz-rust 再升级 sz-orm”
+- 新增默认套件回归用例 `t26tx_drop_returns_when_rollback_never_completes`（`d1e59ee2`）：用一个 rollback 永不完成的假连接验证 Drop 必在限时内返回且确实尝试过回滚（不再依赖 `--ignored` 真库用例才能发现回退）
+- G20 diff 口径实测：97 变异体、实测吞吐 15/97/24min（预外推约 2.6h，归入 CI 长时项）；`transaction.rs` 子集 **2/2 caught**。同类登记：cargo-mutants 与验证共用 `CARGO_TARGET_DIR` 会造成变异产物污染→假红，变异跑必须用独立 target 目录
+
+### Known issues（上游阻塞，已登记）
+
+- 3 条依赖公告上游无修复版本，已附可达性证据登记（`deny.toml` + CI `--ignore` 共 16 条同步，G26 PASS）：cookie 0.16.2（actix-web 4.20 仍锁 ^0.16，`private`/`signed` feature 未编译——`cargo tree -e features` 实证，本构建不可达）、curve25519-dalek 4.1.3（async-nats 0.53 仍约束 nkeys ^0.4，仅 NATS feature + AVX-512）、rustls-webpki 0.102.8（rumqttc 0.25.1 仍锁 ^0.102.8，仅 real-broker feature）
+- `--all-features` 全 workspace 在 Windows 上需短 ASCII 构建目录（`CARGO_TARGET_DIR`）：路径含中文/过长时 `aws-lc-sys` 的 `cl.exe` 编译 `stdalign_check.c` 报 exit 2（环境限制而非代码缺陷，CI Linux runner 不受影响）；短路径下 `cargo check --workspace --all-targets --all-features` EXIT=0
+
 - test(core): **G20 B3 typed_ast.rs 变异收官（2026-12-08 终态）**——8 分片 436 变异体 `--features typed-dsl` 全量重跑全部收官：**430C/2M/26U，viable 杀灭率 430/432 = 99.5%**（≥70% 大幅达标）；唯一 2M：`TypedSelectQuery<T>::build` 容量边界（:763 `limit > 0` guard 恒真 + `>`→`>=`），登记修复批五；补测批二/三全链生效实证——早期污染期 5 条存疑 MISSED（extract_field_name/subquery_sql/PartitionBy/JsonPathGet）经干净重跑全部证伪转 CAUGHT；分片明细：s0 55C/s1 55C/s2 40C+2M+13U/s3 53C+2U/s4 53C+2U/s5 50C+5U/s6 55C/s7 51C；过程坑位固化：SzHourlyClean idle 阈值误杀变异目录（protected 列表）、cmd 中文路径 GBK 撕裂、schtasks 双触发撞车、keepalive `--iterate` 幂等自动重启环（12.5h 零事故护航）
 - test(core): G20 B 层变异盲区修复批二/三 + P3 真库臂 + 修复批四四批收官（报告 §9.3 终态登记 `6a24740`，全批入库推送 origin/main = `99b4ea30`，34 关全过）——**plan_cache.rs 372 变异体全量重扫 211/372 已测：205C/6M/12U，viable 杀灭率 97.2%**（历史最好；修复批二 `62f6c406` 21 处定向测试使 extract_tables_from_str/LruKReplacer::evict 边界转 CAUGHT，修复批三 `3ec85cd1` 12 新测试使 PlanCacheKey::eq 与 LruOrder64::link_tail 双双转 CAUGHT；剩余 6 处 MISSED 全部为容量边界深盲区（store_optimize/adjust_capacity/LruKReplacer::evict/AdaptiveCacheCapacity::adapt 的 `>=` 方向类）登记待修复批四）；l2_cache.rs 225 变异体 86.5% 收官（`9953a596`）；修复批四（eecd7941）TDD 修复 P3 真库臂发现两生产缺陷——MySQL JSON 列 serde_json::Value 解码通道（sqlx str::compatible 不含 ColumnType::Json 致静默 Null）+ PG TEXT[] Array 解码臂（value.rs ColType::Array 新增 + Vec<String> 通道）；P3 真库臂（13d26f33）14 测试 MySQL/PG 全类型精确边界往返（i64::MIN/MAX、u64::MAX 不截断、NUMERIC(38,6)、NULL/空串/二进制严格区分）；core lib all-features 4518 passed / 0 failed
 - test(sz-orm-sqlx): szrsql 2026-11-27 晚终态转绿（master tip `da1b489d7`，修复提交 `d235d50eb` "CTE/set_op 参数替换下钻根修 + lock_timeout/NOWAIT 接线与 FOR UPDATE 拒缓存"）——**SZ4（CTE+绑参扩展协议 M1 guard）/SZ13（lock_timeout 失效）双修复确认，套件 23/23 ×3 轮稳定 + 裸 socket 匿名/命名终验全过 + 零回归 integration_szrsql 8/8 + kill_recover 1/1**；SZ4/SZ13 测试注释转正已修复口径；深度差分全链五轮复评（11-20 首测 19/4 → 11-27 晚 23/23）收官，当前 master 全绿零留档（报告 §三-G，audit-verify 8 通过 0 失败）
 
 - test(sz-orm-sqlx): szrsql 2026-11-27 复评（master tip `e8aeda04c`，RLS ADV-26/27/28 根修族 + WAL 恢复 m4 根修 + RR 快照冻结合并 + PERF-22/24 + JSONB ? 系根修 69 提交）——**21 passed / 2 failed**：SZ1 转绿（**根因系 sz-orm 断言非引擎**——新 tip v 列 Describe INT8→INT4，断言硬编码 I64 失配，改 value_as_i64 多宽度解码；写路径 EXCLUDED 冲突更新全程正确）；**SZ4 真实上游缺陷复发留档**（CTE+$1 扩展协议 M1 guard——裸 socket 匿名/命名/带 OID/Describe/cast 全形态复现，简单协议字面量正常；psycopg2 探针经 mogrify 实证参数内联从未走绑参，不作协议层对照）；**SZ13 新发现上游缺陷留档**（lock_timeout 失效——被锁行带超时 FOR UPDATE 不报 55P03 返回空集，NOWAIT 55P03 正常对照）；默认套件 23 ignored 不假红 + 零回归 integration_szrsql 8/8 + kill_recover 1/1（报告 §三-F，audit-verify 8 通过 0 失败；环境教训：复测前核对监听进程 CommandLine 归属——首轮 21/2 实际打在并行 perf 实例 WAL 开旧二进制上）
 - test(sz-orm-sqlx): szrsql 2026-11-25 复测（master tip `15cdf46bd`，含 RLS 修复族 ADV-04/12/23/24 + PERF-19/21 根修 60+ 提交）——**23/23 全绿 ×3 轮稳定 + 零回归 integration_szrsql 8/8 + kill_recover 1/1**；过程定性：首轮 19/4（M4 空读/SZ1/SZ4/SZ5）经 psycopg2 双协议探针证明引擎四形态语义全部正确——**根因系 SZ5 测试 SQL 自身不合法**（INSERT 漏无默认值 PK 列 id，PG 语义应 23502；旧版 szrsql 宽松自动补 id 掩盖，本批上游对齐 PG 严格拒绝属正确性改进），其错误状态污染服务器端共享状态连带 M4/SZ1/SZ4 假失败；修正测试 SQL（显式提供 id）后全绿。教训：**套件批量失败先找共同污染源，勿急于登记多个上游缺陷**（报告 §三-E，audit-verify 8 通过 0 失败，探针 /d/tmp/sz_probe_1125.py）
+
+### Docs
+
+- 新增 `docs/release-notes-v11.0.0.md`（待签字稿）：汇总 3 条可达性登记公告与签字栏、两批破坏性变更及迁移动作、**升级顺序硬约束（sz-rust → sz-orm → 业务）**及影子副本 `E0432` 证据、真库验证口径与已知限制；`docs/README.md` 导航补「发布与升级」入口
 
 ## [10.13.5] - 2026-11-21
 

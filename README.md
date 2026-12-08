@@ -1,11 +1,11 @@
 ﻿# SZ-ORM — Xianshida ORM
 
 > **Rust asynchronous ORM workspace (production ready)**, ThinkORM-style API compatible
-> v11.0.0 · 73 workspace members · 21714+ tests · 29 dialects (22 by default, 7 feature-gated) · sz-orm-core published on crates.io
+> v11.0.0 · 73 workspace members · 21767+ tests (post-merge re-test pending) · 29 dialects (22 by default, 7 feature-gated) · sz-orm-core published on crates.io
 
-[![Rust](https://img.shields.io/badge/rust-1.81.0+-orange.svg)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/rust-1.94.0+-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-21714+-green.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-21767+-green.svg)](#tests)
 [![Dialects](https://img.shields.io/badge/dialects-29-red.svg)](#supported-databases)
 [![Packages](https://img.shields.io/badge/packages-73-purple.svg)](#workspace-structure)
 [![Version](https://img.shields.io/badge/version-11.0.0-blue.svg)](CHANGELOG.md)
@@ -133,11 +133,11 @@ println!("{}", report.to_json().unwrap());
 |------|------|
 | Workspace members | **73** (70 sz-orm-* libs + cli + examples + quickstart-sqlite) |
 | Supported DB dialects | **29 dialects** — 22 compiled by default, 7 behind `dialect-*` features (at `--all-features`: 25 SQL + 4 NoSQL); dialect layer = SQL generation, not a connection driver (drivers: sqlx MySQL/PostgreSQL/SQLite + `sz-orm-oracle` + `sz-orm-mssql`) |
-| Test cases | **21714 passed, 0 failed** |
+| Test cases | **21767 passed, 0 failed** |
 | Code size | **~639,200 LOC** (src ~504,900 + tests ~131,400 + benches ~2,700 + examples ~200) |
 | Project maturity | **Early production ready (internal project)** (sz-pay production pilot, crates.io has published sz-orm-core) |
 | Async runtime | Tokio 1.40+ |
-| Minimum Rust version | 1.81.0+ (Cargo.toml rust-version = "1.81") |
+| Minimum Rust version | 1.94.0+ (Cargo.toml rust-version = "1.94", aligned with sqlx 0.9 requirement) |
 | sqlx version | 0.9.0 |
 | Known bugs | **0** |
 | `panic!`/`unimplemented!`/`todo!`/`unreachable!` | **0** (production code) |
@@ -324,11 +324,11 @@ See [CHANGELOG.md](CHANGELOG.md) and [Upgrade Guide](docs/v3.3.0-upgrade-guide.m
 - **`DbType::DuckDB`**: new enum variant, `as_str()` / `from_str()` / `default_port()` all supported
 - 10 unit tests covering table creation, table alteration, type mapping
 
-### Redis Distributed Cache Backend Enabled by Default
+### Redis Distributed Cache Backend (opt-in feature)
 
 - **`RedisBackend`** (Fix #39): based on redis 0.27 + `tokio-comp` + `connection-manager` (auto-reconnect connection pool)
 - Supports `GET` / `SET EX` / `DEL` / `SCAN` + pipeline batch delete (avoids `KEYS` blocking main thread)
-- **Enabled by default**: `redis` feature added to `default`, `RedisBackend::new("redis://127.0.0.1:6379/0")` works out of the box
+- **Opt-in, not enabled by default** (erratum 2026-12-01, Task 18/F-20): the `redis` feature is NOT in `sz-orm-core` default features — enable it explicitly with `features = ["redis"]` and wire the backend into `L2Cache` yourself; see `sz-orm-core/Cargo.toml` for the authoritative feature list
 - Added 1 unit test (invalid URL error path) + 4 real integration tests (`--ignored`, requires local Redis service)
 
 ### crates.io Publication
@@ -637,7 +637,7 @@ let sql = sql_string!("SELECT * FROM users WHERE id = ?"; params: 1); // OK — 
 | GBase 8s | `GBaseDialect` (delegates to `SqlServerDialect`; TDS-gateway boundary documented) | — (dbaccess CLI channel) | ✅ Matrix GB1~GB3 | 9088 |
 | PolarDB | `PolarDbDialect` (delegates to PG dialect family; PolarDB for PostgreSQL only — PolarDB-X uses the MySQL family) | — | ✅ Matrix PLX1~PLX6 (PolarDB-X all-in-one image) | — |
 | DuckDB | `DuckDBDialect` (independent impl, supports INSERT OR IGNORE) | — | ⚠️ SQL generation + SQLite differential only | — |
-| Redis | NoSQL (no SQL dialect, L2Cache distributed cache backend enabled by default) | — | — | 6379 |
+| Redis | NoSQL (no SQL dialect; L2Cache distributed cache backend available via the opt-in `redis` feature) | — | — | 6379 |
 | MongoDB | NoSQL | — | — | 27017 |
 | VectorDB | Vector database | sz-orm-vector | — | 19530 |
 | PureJsDb | JS engine DB | — | — | — |

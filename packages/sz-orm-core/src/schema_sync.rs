@@ -30,8 +30,10 @@
 //! // ddl: ["ALTER TABLE users ADD COLUMN email VARCHAR(255)"]
 //! ```
 
+use std::collections::HashMap;
+
 use crate::pool::Connection;
-use crate::DbError;
+use crate::{DbError, DbType};
 
 // ============================================================================
 // 类型定义
@@ -914,17 +916,235 @@ impl SchemaSync {
 }
 
 // ============================================================================
-// 内省（简化版：从 DB 读取表结构）
+// 内省（P0-F06：真实实现——SQLite/MySQL/PostgreSQL 读取真实表结构；
+// 其余后端失败关闭，禁止用空列表冒充空库）
 // ============================================================================
 
 /// 从 DB 读取现有表结构
 ///
-/// 简化实现：返回空列表（实际应由各方言 introspector 实现）
+/// P0-F06（2026-11-30 生产就绪整改）：此前为「永远返回空列表」的简化实现，
+/// 非空数据库被当作空库，schema diff 与破坏性同步分析不可信。
+/// 现按后端分流：
+///
+/// - SQLite：`sqlite_master` + `PRAGMA table_info`
+/// - MySQL/MariaDB：`information_schema.columns`（`DATABASE()` 作用域）
+/// - PostgreSQL：`information_schema.columns`（`current_schema()` 作用域）
+/// - 其余后端 / 未声明类型的连接：`DbError::Unsupported`（失败关闭）
 pub async fn introspect(conn: &mut dyn Connection) -> Result<Vec<TableDef>, DbError> {
-    // 简化：查询 information_schema.tables 获取表列表
-    // 实际实现应由各方言 introspector 提供
-    let _ = conn;
-    Ok(Vec::new())
+    match conn.db_type() {
+        Some(DbType::Sqlite) => introspect_sqlite(conn).await,
+        Some(DbType::MySQL) | Some(DbType::MariaDB) => introspect_mysql(conn).await,
+        Some(DbType::PostgreSQL) => introspect_pg(conn).await,
+        Some(other) => Err(DbError::Unsupported(format!(
+            "schema introspection not supported for {other:?}"
+        ))),
+        None => Err(DbError::Unsupported(
+            "schema introspection not supported: connection does not declare its database type"
+                .to_string(),
+        )),
+    }
+}
+
+/// 元数据行取字符串（大小写自适应：MySQL 部分版本元数据列名返回大写）
+fn metadata_str(row: &HashMap<String, crate::value::Value>, keys: &[&str]) -> Option<String> {
+    for key in keys {
+        for candidate in [key.to_string(), key.to_uppercase(), key.to_lowercase()] {
+            match row.get(&candidate) {
+                Some(crate::value::Value::String(s)) => return Some(s.clone()),
+                // MySQL/MariaDB 适配器把文本列解码为 Bytes（见 sz-orm-sqlx any.rs 的
+                // MySqlTypeInfo::VAR_STRING 分支），非 UTF-8 的元数据直接跳过。
+                Some(crate::value::Value::Bytes(b)) => {
+                    if let Ok(s) = std::str::from_utf8(b) {
+                        return Some(s.to_string());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    None
+}
+
+/// 元数据行取整数值（PRAGMA notnull/pk 等）
+fn metadata_i64(row: &HashMap<String, crate::value::Value>, keys: &[&str]) -> Option<i64> {
+    for key in keys {
+        for candidate in [key.to_string(), key.to_uppercase(), key.to_lowercase()] {
+            if let Some(v) = row.get(&candidate) {
+                if let Some(n) = v.as_i64() {
+                    return Some(n);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// 元数据行取布尔值（PG is_pk 为 Bool；PRAGMA 0/1 为 I64）
+fn metadata_bool(row: &HashMap<String, crate::value::Value>, keys: &[&str]) -> Option<bool> {
+    for key in keys {
+        for candidate in [key.to_string(), key.to_uppercase(), key.to_lowercase()] {
+            if let Some(v) = row.get(&candidate) {
+                match v {
+                    crate::value::Value::Bool(b) => return Some(*b),
+                    other => {
+                        if let Some(n) = other.as_i64() {
+                            return Some(n != 0);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// 元数据行取默认值（字符串或 NULL）
+fn metadata_default(row: &HashMap<String, crate::value::Value>, keys: &[&str]) -> Option<String> {
+    for key in keys {
+        for candidate in [key.to_string(), key.to_uppercase(), key.to_lowercase()] {
+            match row.get(&candidate) {
+                Some(crate::value::Value::String(s)) => return Some(s.clone()),
+                // MySQL 的 COLUMN_DEFAULT 也是 Bytes；不解码会把 Debug/Display 形态
+                //（如 "Bytes([49])"）当成默认值写进 diff 结果。
+                Some(crate::value::Value::Bytes(b)) => {
+                    if let Ok(s) = std::str::from_utf8(b) {
+                        return Some(s.to_string());
+                    }
+                    return None;
+                }
+                Some(crate::value::Value::Null) | None => continue,
+                Some(other) => return Some(other.to_string()),
+            }
+        }
+    }
+    None
+}
+
+/// SQLite 内省：`sqlite_master` 列表 + 每表 `PRAGMA table_info`
+async fn introspect_sqlite(conn: &mut dyn Connection) -> Result<Vec<TableDef>, DbError> {
+    let rows = conn
+        .query(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+        )
+        .await?;
+    let mut tables = Vec::with_capacity(rows.len());
+    for row in rows {
+        let Some(name) = metadata_str(&row, &["name"]) else {
+            continue;
+        };
+        // 表名来自 sqlite_master 本身，但仍不得裸拼进 PRAGMA：
+        // 含双引号的标识符会改变语句结构——失败关闭而不是猜测转义。
+        if name.contains('"') || name.contains('\0') {
+            return Err(DbError::Unsupported(format!(
+                "schema introspection: unsupported SQLite table name {name:?}"
+            )));
+        }
+        let pragma = format!("PRAGMA table_info(\"{name}\")");
+        let cols = conn.query(&pragma).await?;
+        let mut columns = Vec::with_capacity(cols.len());
+        for c in cols {
+            let Some(cname) = metadata_str(&c, &["name"]) else {
+                continue;
+            };
+            let ctype = metadata_str(&c, &["type"]).unwrap_or_default();
+            let notnull = metadata_i64(&c, &["notnull"]).unwrap_or(0) != 0;
+            let pk = metadata_i64(&c, &["pk"]).unwrap_or(0) > 0;
+            // SQLite PRAGMA notnull 对 INTEGER PRIMARY KEY 可能为 0，但主键本身隐含非空
+            let nullable = !notnull && !pk;
+            let default = metadata_default(&c, &["dflt_value"]);
+            columns.push(ColumnDef::new(cname, ctype, nullable, pk, default));
+        }
+        tables.push(TableDef::new(name, columns));
+    }
+    Ok(tables)
+}
+
+/// MySQL/MariaDB 内省：information_schema.columns（DATABASE() 作用域）
+async fn introspect_mysql(conn: &mut dyn Connection) -> Result<Vec<TableDef>, DbError> {
+    let rows = conn
+        .query(
+            "SELECT table_name, column_name, column_type, is_nullable, column_key, column_default \
+             FROM information_schema.columns \
+             WHERE table_schema = DATABASE() \
+             ORDER BY table_name, ordinal_position",
+        )
+        .await?;
+    group_metadata_rows(rows, &["column_name", "COLUMN_NAME"])
+}
+
+/// PostgreSQL 内省：information_schema.columns（current_schema() 作用域）+ PK 关联
+async fn introspect_pg(conn: &mut dyn Connection) -> Result<Vec<TableDef>, DbError> {
+    let rows = conn
+        .query(
+            "SELECT c.table_name, c.column_name, c.data_type, c.is_nullable, \
+                    c.column_default, c.character_maximum_length, \
+                    (kcu.column_name IS NOT NULL) AS is_pk \
+             FROM information_schema.columns c \
+             LEFT JOIN information_schema.table_constraints tc \
+               ON tc.table_schema = c.table_schema AND tc.table_name = c.table_name \
+              AND tc.constraint_type = 'PRIMARY KEY' \
+             LEFT JOIN information_schema.key_column_usage kcu \
+               ON kcu.constraint_name = tc.constraint_name \
+              AND kcu.table_schema = tc.table_schema AND kcu.column_name = c.column_name \
+             WHERE c.table_schema = current_schema() \
+             ORDER BY c.table_name, c.ordinal_position",
+        )
+        .await?;
+    // F-RT1（Task 3 红队复核条件）：is_pk 必须按列级 kcu.column_name 判定——
+    // table_constraints 无 column_name 列，按 tc.constraint_name 判定会对
+    // 有主键表的所有列恒真（表级误判），产生虚假可密性差异。
+    group_metadata_rows(rows, &["column_name", "COLUMN_NAME"])
+}
+
+/// 将 information_schema 行集按表分组为 TableDef（保持 table_name 首次出现顺序）
+fn group_metadata_rows(
+    rows: Vec<HashMap<String, crate::value::Value>>,
+    column_name_keys: &[&str],
+) -> Result<Vec<TableDef>, DbError> {
+    let mut order: Vec<String> = Vec::new();
+    let mut grouped: HashMap<String, Vec<ColumnDef>> = HashMap::new();
+    for row in rows {
+        let Some(table) = metadata_str(&row, &["table_name", "TABLE_NAME"]) else {
+            continue;
+        };
+        let Some(column) = metadata_str(&row, column_name_keys) else {
+            continue;
+        };
+        // MySQL 用完整 column_type（如 varchar(255)）；PG 用 data_type + 长度
+        let mut sql_type = metadata_str(&row, &["column_type", "COLUMN_TYPE"])
+            .or_else(|| metadata_str(&row, &["data_type", "DATA_TYPE"]))
+            .unwrap_or_default();
+        if let Some(len) = metadata_i64(
+            &row,
+            &["character_maximum_length", "CHARACTER_MAXIMUM_LENGTH"],
+        ) {
+            if sql_type.contains("char") && !sql_type.contains('(') {
+                sql_type = format!("{sql_type}({len})");
+            }
+        }
+        let is_nullable = metadata_str(&row, &["is_nullable", "IS_NULLABLE"]).unwrap_or_default();
+        // MySQL：column_key 是 'PRI'/'UNI'/'MUL' 字符串；PG：is_pk 是布尔。两者取其一。
+        let pk = metadata_str(&row, &["column_key", "COLUMN_KEY"])
+            .map(|k| k.eq_ignore_ascii_case("PRI"))
+            .or_else(|| metadata_bool(&row, &["is_pk", "IS_PK"]))
+            .unwrap_or(false);
+        let nullable = is_nullable.eq_ignore_ascii_case("YES") && !pk;
+        let default = metadata_default(&row, &["column_default", "COLUMN_DEFAULT"]);
+        if !grouped.contains_key(&table) {
+            order.push(table.clone());
+        }
+        grouped
+            .entry(table)
+            .or_default()
+            .push(ColumnDef::new(column, sql_type, nullable, pk, default));
+    }
+    Ok(order
+        .into_iter()
+        .map(|name| {
+            let columns = grouped.remove(&name).unwrap_or_default();
+            TableDef::new(name, columns)
+        })
+        .collect())
 }
 
 // ============================================================================
@@ -1295,6 +1515,12 @@ mod tests {
     }
 
     impl Connection for T26ssMockConn {
+        fn db_type(&self) -> Option<DbType> {
+            // P0-F06：模拟空 SQLite 库（query 返回空行集 → sqlite_master 无表），
+            // 供 sync_dry_run/sync 既有测试维持「空库生成建表 DDL」语义。
+            Some(DbType::Sqlite)
+        }
+
         fn execute<'a>(
             &'a mut self,
             sql: &'a str,
@@ -1566,7 +1792,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn t26ss_introspect_returns_empty() {
+    async fn t26ss_introspect_mock_empty_db_returns_empty() {
+        // P0-F06：mock 声明 SQLite 且 sqlite_master 查询返回空 → 空库合法地返回空列表。
+        // 非空库/未声明后端的行为由 tests/schema_sync_introspection.rs 行为级验证。
         let mut conn = T26ssMockConn::new();
         let tables = introspect(&mut conn).await.unwrap();
         assert!(tables.is_empty());
@@ -1642,5 +1870,41 @@ mod tests {
         assert_eq!(result.audit_entries, 1);
         assert_eq!(conn.begin_count, 1);
         assert_eq!(conn.commit_count, 1);
+    }
+
+    /// MySQL 适配器把文本列解码为 `Value::Bytes`（sz-orm-sqlx `any.rs` 的 VAR_STRING 分支），
+    /// 不是 `Value::String`。2026-12-03 G7 真库实跑抓出：`metadata_str` 只认 `String`，
+    /// 导致 `introspect_mysql` 把每一行都跳过、返回空表清单（PG 走 String 分支所以正常）。
+    #[test]
+    fn test_group_metadata_rows_accepts_mysql_bytes() {
+        let mut row = HashMap::new();
+        row.insert(
+            "TABLE_NAME".to_string(),
+            crate::value::Value::Bytes(b"sz_orm_introspect_probe".to_vec()),
+        );
+        row.insert(
+            "COLUMN_NAME".to_string(),
+            crate::value::Value::Bytes(b"id".to_vec()),
+        );
+        row.insert(
+            "COLUMN_TYPE".to_string(),
+            crate::value::Value::Bytes(b"bigint".to_vec()),
+        );
+        row.insert(
+            "IS_NULLABLE".to_string(),
+            crate::value::Value::Bytes(b"NO".to_vec()),
+        );
+        row.insert(
+            "COLUMN_KEY".to_string(),
+            crate::value::Value::Bytes(b"PRI".to_vec()),
+        );
+
+        let tables = group_metadata_rows(vec![row], &["column_name", "COLUMN_NAME"])
+            .expect("group mysql-shaped rows");
+        assert_eq!(tables.len(), 1, "MySQL bytes rows must not be dropped");
+        assert_eq!(tables[0].name, "sz_orm_introspect_probe");
+        let id = tables[0].get_column("id").expect("id column");
+        assert!(id.primary_key, "COLUMN_KEY=PRI must mark the column as PK");
+        assert!(!id.nullable, "IS_NULLABLE=NO must not be nullable");
     }
 }

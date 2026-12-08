@@ -23,6 +23,11 @@ import re
 import subprocess
 import sys
 
+# Windows GBK 控制台无法编码 ✅/⚠️ 等符号：判定完成后再打印会抛
+# UnicodeEncodeError 把 PASS 变成 exit 1（2026-12-01 系统性修复）。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKAGES = os.path.join(ROOT, "packages")
 
@@ -50,6 +55,10 @@ CORE_ALLOWLIST = {
     "sz-orm-search",       # search feature
     "sz-orm-timeseries",   # timeseries feature
     "sz-orm-tracing",      # distributed-tracing feature
+    # 仅 dev-dependency（不进入生产依赖图）：真驱动集成测试需要 sqlx 适配器
+    # 使用方：tests/schema_sync_introspection.rs、tests/transaction_drop_real_driver_tests.rs
+    # （CI 真实库 job 以 --ignored 执行，见 ci.yml）
+    "sz-orm-sqlx",
 }
 
 

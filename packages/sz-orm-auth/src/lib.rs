@@ -87,7 +87,9 @@ mod tests {
     #[test]
     fn test_jwt_authenticator_via_lib_root() {
         // v1.2.1 H-1 修复：authenticate 必须配置 password_verifier
+        // P0-F02：verify_token 严格校验 aud——签发面与校验面必须显式一致
         let auth = JwtAuthenticator::new("secret", "issuer", 3600)
+            .with_audiences(vec!["lib-test".to_string()])
             .with_password_verifier(std::sync::Arc::new(MockVerifier));
         let creds = Credentials::new("user", "pass");
 

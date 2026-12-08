@@ -51,6 +51,8 @@ bench-comparison/bench-*.txt
 # Python 编译缓存（2026-08-13 清理误入库的 *.pyc）
 __pycache__/
 *.pyc
+# Python 测试用本地 venv（maturin 构建的 sz_orm.pyd 等二进制产物，禁止入库）
+packages/sz-orm-python/tests/.pylib/
 
 # Publish logs
 scripts/publish-log*.txt

@@ -135,6 +135,81 @@ async fn test_run_workload_real_mysql() {
     }
 }
 
+// Task 16（F-21，2026-11-30 生产就绪整改）：SzOrm 框架 MySQL/PG 性能预算。
+// 修复前 run_workload_real(SzOrm) 对 MySQL/PostgreSQL 返回「暂不支持」
+//（红证据：修复前源码 real_db.rs 的 run()/warmup() 分支原样返回该错误；
+// 且 real-bench feature 因缺 simd 转发整体编译失败——基线 stash 对照确认存量）。
+// 修复后 SzOrmWorkload 经 sz-orm Pool + Sqlx 工厂接入三后端同口径负载。
+// 凭据仅经环境变量注入（不入库不入代码）；无实例时 expect 显式提示配置，
+// not-run 不冒充通过。
+
+#[tokio::test]
+#[ignore = "需要 MySQL 服务：set SZ_ORM_BENCH_MYSQL_URL（disposable 实例），--ignored 运行"]
+async fn szorm_mysql_benchmark_is_supported() {
+    let mut config = BenchConfig::new();
+    config.db_backend = DbBackend::Mysql;
+    config.db_connection = std::env::var("SZ_ORM_BENCH_MYSQL_URL")
+        .expect("set SZ_ORM_BENCH_MYSQL_URL to a disposable MySQL database");
+    config.measure_rounds = 1_000;
+    config.warmup_rounds = 50;
+    config.dataset_size = 1_000;
+
+    let result = sz_orm_bench::run_workload_real(
+        FrameworkType::SzOrm,
+        WorkloadType::SingleRowQuery,
+        &config,
+    )
+    .await;
+    let result = result.unwrap_or_else(|e| panic!("SzOrm MySQL benchmark failed: {e}"));
+    assert!(result.is_real_db, "is_real_db must be true");
+    // 性能预算基线：样本数 >= 1000、分位数关系自洽、错误率为 0（执行失败即 Err）
+    assert!(
+        result.raw_latencies.len() >= 1_000,
+        "sample count must be >= 1000, got {}",
+        result.raw_latencies.len()
+    );
+    assert!(
+        result.p99_us >= result.p95_us && result.p95_us >= result.p50_us,
+        "quantile ordering violated: p50={} p95={} p99={}",
+        result.p50_us,
+        result.p95_us,
+        result.p99_us
+    );
+}
+
+#[tokio::test]
+#[ignore = "需要 PostgreSQL 服务：set SZ_ORM_BENCH_PG_URL（disposable 实例），--ignored 运行"]
+async fn szorm_postgres_benchmark_is_supported() {
+    let mut config = BenchConfig::new();
+    config.db_backend = DbBackend::Postgres;
+    config.db_connection = std::env::var("SZ_ORM_BENCH_PG_URL")
+        .expect("set SZ_ORM_BENCH_PG_URL to a disposable PostgreSQL database");
+    config.measure_rounds = 1_000;
+    config.warmup_rounds = 50;
+    config.dataset_size = 1_000;
+
+    let result = sz_orm_bench::run_workload_real(
+        FrameworkType::SzOrm,
+        WorkloadType::SingleRowQuery,
+        &config,
+    )
+    .await;
+    let result = result.unwrap_or_else(|e| panic!("SzOrm PostgreSQL benchmark failed: {e}"));
+    assert!(result.is_real_db, "is_real_db must be true");
+    assert!(
+        result.raw_latencies.len() >= 1_000,
+        "sample count must be >= 1000, got {}",
+        result.raw_latencies.len()
+    );
+    assert!(
+        result.p99_us >= result.p95_us && result.p95_us >= result.p50_us,
+        "quantile ordering violated: p50={} p95={} p99={}",
+        result.p50_us,
+        result.p95_us,
+        result.p99_us
+    );
+}
+
 #[test]
 fn test_validate_db_connection_rejects_production() {
     assert!(matches!(

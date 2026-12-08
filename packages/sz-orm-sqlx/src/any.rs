@@ -55,99 +55,114 @@ fn needs_raw_sql(sql: &str) -> bool {
 ///
 /// **注意**：必须使用 `parse_sqlite` 而非通用 `from_type_name`：SQLite 的 INTEGER 类型
 /// 实际为 64 位动态存储，通用映射会错误地归类为 I32，导致数值截断。
+///
+/// **P0-F05（2026-11-30 生产就绪整改）**：返回 `Result<Value, DbError>`——
+/// 解码错误（类型不匹配/溢出）不再静默转 NULL，一律经 `map_sqlx_error`
+/// 向上传播；仅 `Ok(None)`（真实 SQL NULL）映射为 `Value::Null`。
 fn row_to_value_with_coltype_sqlite(
     row: &sqlx::sqlite::SqliteRow,
     ordinal: usize,
     col_type: ColType,
-) -> Value {
+) -> Result<Value, DbError> {
     match col_type {
         ColType::Bool => match row.try_get::<Option<bool>, usize>(ordinal) {
-            Ok(v) => v.map(Value::Bool).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::Bool).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::I8 => match row.try_get::<Option<i8>, usize>(ordinal) {
-            Ok(v) => v.map(Value::I8).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::I8).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::I16 => match row.try_get::<Option<i16>, usize>(ordinal) {
-            Ok(v) => v.map(Value::I16).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::I16).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::I32 => match row.try_get::<Option<i32>, usize>(ordinal) {
-            Ok(v) => v.map(Value::I32).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::I32).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::I64 => match row.try_get::<Option<i64>, usize>(ordinal) {
-            Ok(v) => v.map(Value::I64).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::I64).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::U8 => match row.try_get::<Option<u8>, usize>(ordinal) {
-            Ok(v) => v.map(Value::U8).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::U8).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::U16 => match row.try_get::<Option<u16>, usize>(ordinal) {
-            Ok(v) => v.map(Value::U16).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::U16).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::U32 => match row.try_get::<Option<u32>, usize>(ordinal) {
-            Ok(v) => v.map(Value::U32).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::U32).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         // SQLite 无原生 u64，按 i64 解码
         ColType::U64 => match row.try_get::<Option<i64>, usize>(ordinal) {
-            Ok(v) => v.map(Value::I64).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::I64).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::F32 => match row.try_get::<Option<f32>, usize>(ordinal) {
-            Ok(v) => v.map(Value::F32).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::F32).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::F64 => match row.try_get::<Option<f64>, usize>(ordinal) {
-            Ok(v) => v.map(Value::F64).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::F64).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::Decimal => match row.try_get::<Option<String>, usize>(ordinal) {
-            Ok(v) => v.map(Value::Decimal).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::Decimal).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::String => match row.try_get::<Option<String>, usize>(ordinal) {
-            Ok(v) => v.map(Value::String).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::String).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         ColType::Bytes => match row.try_get::<Option<Vec<u8>>, usize>(ordinal) {
-            Ok(v) => v.map(Value::Bytes).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
+            Ok(v) => Ok(v.map(Value::Bytes).unwrap_or(Value::Null)),
+            Err(e) => Err(map_sqlx_error(e)),
         },
         // SQLite 中 DATE/DATETIME/TIME/JSON/UUID 通常以 TEXT 存储
         ColType::Date | ColType::DateTime | ColType::Time | ColType::Json | ColType::Uuid => {
             match row.try_get::<Option<String>, usize>(ordinal) {
-                Ok(v) => v.map(Value::String).unwrap_or(Value::Null),
-                Err(_) => Value::Null,
+                Ok(v) => Ok(v.map(Value::String).unwrap_or(Value::Null)),
+                Err(e) => Err(map_sqlx_error(e)),
             }
         }
-        ColType::Unknown => {
-            // 未知类型（表达式/聚合列，SQLite type_info 返回空串），按
-            // i64 → f64 → bool → String 顺序回退（与 MySQL/PG 臂一致）。
-            // 修复前 bool 优先：任意非零整数被解码为 Bool(true)，下游
-            // as_i64() 恒为 1 —— COUNT(*)=50 被读成 1（2026-09-25 实测
-            // 复现的静默读损坏）。表达式布尔值读为 I64(0/1)，as_bool()
-            // 对整数类型语义不变。
-            if let Ok(v) = row.try_get::<Option<i64>, usize>(ordinal) {
-                return v.map(Value::I64).unwrap_or(Value::Null);
-            }
-            if let Ok(v) = row.try_get::<Option<f64>, usize>(ordinal) {
-                return v.map(Value::F64).unwrap_or(Value::Null);
-            }
-            if let Ok(v) = row.try_get::<Option<bool>, usize>(ordinal) {
-                return v.map(Value::Bool).unwrap_or(Value::Null);
-            }
-            if let Ok(v) = row.try_get::<Option<String>, usize>(ordinal) {
-                return v.map(Value::String).unwrap_or(Value::Null);
-            }
-            Value::Null
-        }
-        // ColType 标记为 #[non_exhaustive]，未来新增变体按 Unknown 处理
-        _ => Value::Null,
+        ColType::Unknown => sqlite_unknown_col_fallback(row, ordinal),
+        // ColType 标记为 #[non_exhaustive]，未来新增变体按 Unknown 回退链处理
+        _ => sqlite_unknown_col_fallback(row, ordinal),
+    }
+}
+
+/// Unknown/表达式列的类型回退链：i64 → f64 → bool → String → Bytes。
+///
+/// 每次尝试的解码失败表示「换下一种类型重试」，仅当回退链全部失败时
+/// 才向上传播最后一个错误（fail closed，不再静默转 NULL）。
+///
+/// 历史语义保留：回退顺序 i64 优先（2026-09-25 修复 bool 优先导致
+/// COUNT(*) 被读成 1 的静默读损坏——表达式布尔值读为 I64(0/1)，
+/// `as_bool()` 对整数类型语义不变）。P0-F05 新增 Bytes 兜底：
+/// 此前 BLOB 在回退链全部失败后被静默转 NULL。
+fn sqlite_unknown_col_fallback(
+    row: &sqlx::sqlite::SqliteRow,
+    ordinal: usize,
+) -> Result<Value, DbError> {
+    if let Ok(v) = row.try_get::<Option<i64>, usize>(ordinal) {
+        return Ok(v.map(Value::I64).unwrap_or(Value::Null));
+    }
+    if let Ok(v) = row.try_get::<Option<f64>, usize>(ordinal) {
+        return Ok(v.map(Value::F64).unwrap_or(Value::Null));
+    }
+    if let Ok(v) = row.try_get::<Option<bool>, usize>(ordinal) {
+        return Ok(v.map(Value::Bool).unwrap_or(Value::Null));
+    }
+    if let Ok(v) = row.try_get::<Option<String>, usize>(ordinal) {
+        return Ok(v.map(Value::String).unwrap_or(Value::Null));
+    }
+    match row.try_get::<Option<Vec<u8>>, usize>(ordinal) {
+        Ok(v) => Ok(v.map(Value::Bytes).unwrap_or(Value::Null)),
+        Err(e) => Err(map_sqlx_error(e)),
     }
 }
 
@@ -219,6 +234,8 @@ impl ConnectionFactory for SqlxSqliteConnectionFactory {
                 conn: Some(conn),
                 connected: true,
                 in_transaction: false,
+                #[cfg(feature = "prepared-stmt-cache")]
+                source_pool: Some(self.pool.pool.clone()),
             },
         ))))
     }
@@ -228,6 +245,12 @@ pub struct SqlxSqliteConnection {
     conn: Option<sqlx::pool::PoolConnection<sqlx::Sqlite>>,
     connected: bool,
     in_transaction: bool,
+    /// Task 12（F-13）：来源池克隆——prepared 句柄执行闭包经它取连接执行。
+    /// sqlx 0.9 的 SqliteConnection 不可 Clone，闭包无法直接绑定物理连接；
+    /// 捕获池克隆（廉价 Arc 克隆）并依赖连接归还时随 conn_id 的句柄淘汰
+    ///（pool release 路径 invalidate_conn）保证不跨连接复用失效句柄。
+    #[cfg(feature = "prepared-stmt-cache")]
+    source_pool: Option<sqlx::SqlitePool>,
 }
 
 impl Connection for SqlxSqliteConnection {
@@ -268,6 +291,98 @@ impl Connection for SqlxSqliteConnection {
         })
     }
 
+    /// Task 12（F-13）：可选的 prepared 句柄能力——返回 'static 执行闭包。
+    ///
+    /// 已知边界：sqlx 0.9 的 SqliteConnection 不可 Clone，闭包无法直接绑定
+    /// 物理连接，捕获来源池克隆（廉价 Arc 克隆）经池执行；连接归还时句柄
+    /// 随 conn_id 经 `invalidate_conn` 淘汰，不会跨连接复用失效句柄。
+    /// 慢查询兜底：闭包执行套 acquire 超时（防句柄在无空闲连接时永久排队）。
+    #[cfg(feature = "prepared-stmt-cache")]
+    fn prepared_execute_fn<'a>(
+        &'a mut self,
+        sql: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Option<sz_orm_core::prepared_cache::ExecuteFn>> + Send + 'a>>
+    {
+        let Some(source_pool) = self.source_pool.clone() else {
+            return Box::pin(std::future::ready(None));
+        };
+        let sql_owned = sql.to_string();
+        Box::pin(async move {
+            Some(Arc::new(move |params: &[Value]| {
+                let pool = source_pool.clone();
+                let sql = sql_owned.clone();
+                let params: Vec<Value> = params.to_vec();
+                Box::pin(async move {
+                    let mut conn =
+                        tokio::time::timeout(std::time::Duration::from_secs(30), pool.acquire())
+                            .await
+                            .map_err(|_| DbError::PoolError(sz_orm_core::PoolError::Timeout))?
+                            .map_err(map_sqlx_error)?;
+                    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
+                    for v in &params {
+                        q = match v {
+                            Value::Null => q.bind(None::<i64>),
+                            Value::Bool(b) => q.bind(*b),
+                            Value::I8(n) => q.bind(*n),
+                            Value::I16(n) => q.bind(*n),
+                            Value::I32(n) => q.bind(*n),
+                            Value::I64(n) => q.bind(*n),
+                            Value::U8(n) => q.bind(*n),
+                            Value::U16(n) => q.bind(*n),
+                            Value::U32(n) => q.bind(*n),
+                            Value::U64(n) => q.bind(u64_to_i64(*n)?),
+                            Value::F32(f) => q.bind(*f),
+                            Value::F64(f) => q.bind(*f),
+                            Value::String(s) => q.bind(s.as_str()),
+                            Value::Decimal(s) => q.bind(s.as_str()),
+                            Value::Bytes(b) => q.bind(b.as_slice()),
+                            // 字符串类变体直接按文本绑定（与 execute_with_params 同口径）
+                            Value::Uuid(s)
+                            | Value::Date(s)
+                            | Value::DateTime(s)
+                            | Value::Time(s)
+                            | Value::Json(s) => q.bind(s.as_str()),
+                            other => q.bind(other.to_string()),
+                        };
+                    }
+                    let rows = q.fetch_all(&mut *conn).await.map_err(map_sqlx_error)?;
+                    // Task 2 口径：SQLite 解码错误不再静默转 NULL，复用同一映射
+                    let mut result: Vec<HashMap<String, Value>> = Vec::with_capacity(rows.len());
+                    let col_types: Vec<ColType> = rows
+                        .first()
+                        .map(|row| {
+                            row.columns()
+                                .iter()
+                                .map(|col| ColType::parse_sqlite(col.type_info().name()))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let col_names: Vec<String> = rows
+                        .first()
+                        .map(|row| {
+                            row.columns()
+                                .iter()
+                                .map(|col| col.name().to_string())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    for row in &rows {
+                        let mut record = HashMap::with_capacity(col_types.len());
+                        for (i, name) in col_names.iter().enumerate() {
+                            let value = row_to_value_with_coltype_sqlite(row, i, col_types[i])?;
+                            record.insert(name.clone(), value);
+                        }
+                        result.push(record);
+                    }
+                    Ok(result)
+                })
+                    as std::pin::Pin<
+                        Box<dyn std::future::Future<Output = Result<QueryRows, DbError>> + Send>,
+                    >
+            }) as sz_orm_core::prepared_cache::ExecuteFn)
+        })
+    }
+
     fn query<'a>(
         &'a mut self,
         sql: &'a str,
@@ -303,7 +418,7 @@ impl Connection for SqlxSqliteConnection {
             for row in &rows {
                 let mut record = HashMap::with_capacity(col_types.len());
                 for (i, name) in col_names.iter().enumerate() {
-                    let value = row_to_value_with_coltype_sqlite(row, i, col_types[i]);
+                    let value = row_to_value_with_coltype_sqlite(row, i, col_types[i])?;
                     record.insert(name.clone(), value);
                 }
                 result.push(record);
@@ -517,7 +632,7 @@ impl Connection for SqlxSqliteConnection {
             for row in &rows {
                 let mut record = HashMap::with_capacity(col_types.len());
                 for (i, name) in col_names.iter().enumerate() {
-                    let value = row_to_value_with_coltype_sqlite(row, i, col_types[i]);
+                    let value = row_to_value_with_coltype_sqlite(row, i, col_types[i])?;
                     record.insert(name.clone(), value);
                 }
                 result.push(record);
@@ -557,7 +672,7 @@ impl Connection for SqlxSqliteConnection {
             for row in &rows {
                 let mut row_values: Vec<Value> = Vec::with_capacity(col_names.len());
                 for (idx, _) in col_names.iter().enumerate() {
-                    row_values.push(row_to_value_with_coltype_sqlite(row, idx, col_types[idx]));
+                    row_values.push(row_to_value_with_coltype_sqlite(row, idx, col_types[idx])?);
                 }
                 result_rows.push(row_values);
             }
@@ -626,7 +741,7 @@ impl Connection for SqlxSqliteConnection {
             for row in &rows {
                 let mut row_values: Vec<Value> = Vec::with_capacity(col_names.len());
                 for (idx, _) in col_names.iter().enumerate() {
-                    row_values.push(row_to_value_with_coltype_sqlite(row, idx, col_types[idx]));
+                    row_values.push(row_to_value_with_coltype_sqlite(row, idx, col_types[idx])?);
                 }
                 result_rows.push(row_values);
             }
@@ -664,7 +779,7 @@ impl Connection for SqlxSqliteConnection {
                 }
                 let mut record = HashMap::with_capacity(col_names.len());
                 for (i, name) in col_names.iter().enumerate() {
-                    let value = row_to_value_with_coltype_sqlite(&row, i, col_types[i]);
+                    let value = row_to_value_with_coltype_sqlite(&row, i, col_types[i])?;
                     record.insert(name.clone(), value);
                 }
                 yield record;
@@ -989,7 +1104,7 @@ impl MySqlPoolHandle {
     }
 
     /// 容量显式版 connect（2026-10-28 P3-4，PERFV2-03）：与外层 `PoolConfig::max_size` 对齐，
-    /// 避免"外层按 max_size 记账、内层硬编码 10"的双层上限不一致（详见 SqlitePoolHandle::connect_with_max）。
+    /// 避免“外层按 max_size 记账、内层硬编码 10”的双层上限不一致（详见 SqlitePoolHandle::connect_with_max）。
     pub async fn connect_with_max(url: &str, max_connections: u32) -> Result<Self, DbError> {
         let pool = sqlx::pool::PoolOptions::<sqlx::MySql>::new()
             .max_connections(max_connections)
@@ -997,6 +1112,43 @@ impl MySqlPoolHandle {
             .idle_timeout(Some(std::time::Duration::from_secs(600)))
             .max_lifetime(Some(std::time::Duration::from_secs(1800)))
             .connect(url)
+            .await
+            .map_err(map_sqlx_error)?;
+        Ok(Self { pool })
+    }
+
+    /// P0-F03（2026-11-30 生产就绪整改）：TLS 感知建连——
+    /// 将 `TlsConfig` 注入 `MySqlConnectOptions`：强制 `VerifyCa`（拒绝降级到明文），
+    /// 注入 CA 与可选客户端证书/私钥。配置预校验（文件存在性）由
+    /// `UnifiedPool::validate_tls` 先行完成。
+    ///
+    /// 已知边界：`TlsConfig.min_version` 在 sqlx 0.9 的 `MySqlConnectOptions`
+    /// 中不暴露，本层无法消费（登记为已知边界，见 unified_pool.rs `validate_tls`）。
+    pub async fn connect_with_tls(
+        url: &str,
+        max_connections: u32,
+        tls: &sz_orm_core::TlsConfig,
+    ) -> Result<Self, DbError> {
+        let mut opts = sqlx::mysql::MySqlConnectOptions::from_str(url)
+            .map_err(map_sqlx_error)?
+            // 强制加密并验证 CA：sqlx 无「仅启用但不验证」的中间档位可选时，
+            // VerifyCa 是显式启用 TLS 的最低可接受档位（Preferred 会静默降级明文）
+            .ssl_mode(sqlx::mysql::MySqlSslMode::VerifyCa);
+        if let Some(ca) = tls.ca_cert_path.as_deref() {
+            opts = opts.ssl_ca(ca);
+        }
+        if let (Some(cert), Some(key)) = (
+            tls.client_cert_path.as_deref(),
+            tls.client_key_path.as_deref(),
+        ) {
+            opts = opts.ssl_client_cert(cert).ssl_client_key(key);
+        }
+        let pool = sqlx::pool::PoolOptions::<sqlx::MySql>::new()
+            .max_connections(max_connections)
+            .acquire_timeout(std::time::Duration::from_secs(30))
+            .idle_timeout(Some(std::time::Duration::from_secs(600)))
+            .max_lifetime(Some(std::time::Duration::from_secs(1800)))
+            .connect_with(opts)
             .await
             .map_err(map_sqlx_error)?;
         Ok(Self { pool })
@@ -2196,6 +2348,43 @@ impl PgPoolHandle {
 
     /// 容量显式版 connect（2026-10-28 P3-4，PERFV2-03）：与外层 `PoolConfig::max_size` 对齐，
     /// 避免"外层按 max_size 记账、内层硬编码 10"的双层上限不一致（详见 SqlitePoolHandle::connect_with_max）。
+    /// P0-F03（2026-11-30 生产就绪整改）：TLS 感知建连——
+    /// 将 `TlsConfig` 注入 `PgConnectOptions`：强制 `VerifyFull`（仅加密 + CA 验证 + 主机名校验，
+    /// 拒绝降级到明文），注入 CA 与可选客户端证书/私钥。配置预校验（文件存在性）由
+    /// `UnifiedPool::validate_tls` 先行完成。
+    ///
+    /// 已知边界：`TlsConfig.min_version` 在 sqlx 0.9 的 `PgConnectOptions`
+    /// 中不暴露，本层无法消费（登记为已知边界，见 unified_pool.rs `validate_tls`）。
+    pub async fn connect_with_tls(
+        url: &str,
+        max_connections: u32,
+        tls: &sz_orm_core::TlsConfig,
+    ) -> Result<Self, DbError> {
+        let mut opts = sqlx::postgres::PgConnectOptions::from_str(url)
+            .map_err(map_sqlx_error)?
+            // 强制 TLS 并完整校验（CA + 主机名）：Prefer 会静默降级明文，
+            // 显式启用 TLS 的最低可接受档位为 VerifyCa；默认取更严格的 VerifyFull
+            .ssl_mode(sqlx::postgres::PgSslMode::VerifyFull);
+        if let Some(ca) = tls.ca_cert_path.as_deref() {
+            opts = opts.ssl_root_cert(ca);
+        }
+        if let (Some(cert), Some(key)) = (
+            tls.client_cert_path.as_deref(),
+            tls.client_key_path.as_deref(),
+        ) {
+            opts = opts.ssl_client_cert(cert).ssl_client_key(key);
+        }
+        let pool = sqlx::pool::PoolOptions::<sqlx::Postgres>::new()
+            .max_connections(max_connections)
+            .acquire_timeout(std::time::Duration::from_secs(30))
+            .idle_timeout(Some(std::time::Duration::from_secs(600)))
+            .max_lifetime(Some(std::time::Duration::from_secs(1800)))
+            .connect_with(opts)
+            .await
+            .map_err(map_sqlx_error)?;
+        Ok(Self { pool })
+    }
+
     pub async fn connect_with_max(url: &str, max_connections: u32) -> Result<Self, DbError> {
         let pool = sqlx::pool::PoolOptions::<sqlx::Postgres>::new()
             .max_connections(max_connections)
@@ -3071,6 +3260,8 @@ mod tests {
             conn: None,
             connected: false,
             in_transaction: false,
+            #[cfg(feature = "prepared-stmt-cache")]
+            source_pool: None,
         }
     }
 
@@ -3095,6 +3286,8 @@ mod tests {
             conn: None,
             connected: false,
             in_transaction: true,
+            #[cfg(feature = "prepared-stmt-cache")]
+            source_pool: None,
         };
         let result = c.begin_transaction().await;
         assert!(result.is_err());
@@ -3134,6 +3327,8 @@ mod tests {
             conn: None,
             connected: true,
             in_transaction: false,
+            #[cfg(feature = "prepared-stmt-cache")]
+            source_pool: None,
         };
         assert!(!c.is_connected());
     }
@@ -3144,6 +3339,8 @@ mod tests {
             conn: None,
             connected: false,
             in_transaction: true,
+            #[cfg(feature = "prepared-stmt-cache")]
+            source_pool: None,
         };
         assert!(c.in_transaction());
         let c2 = closed_sqlite();
@@ -3690,64 +3887,64 @@ mod row_decode_tests {
         // U64 臂：SQLite 无原生 u64，按 i64 解码为 Value::I64（删除臂 → Unknown i64 回退，
         // 恰好同为 I64——故须配合精确类型断言而非仅相等）
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&row, 0, ColType::I64),
+            row_to_value_with_coltype_sqlite(&row, 0, ColType::I64).unwrap(),
             Value::I64(1)
         );
         // U8 臂：Value::U8(2)；删除臂 → Unknown 回退得 Value::I64(2) ≠ U8 → 杀
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&row, 1, ColType::U8),
+            row_to_value_with_coltype_sqlite(&row, 1, ColType::U8).unwrap(),
             Value::U8(2)
         );
         // F64 臂：Value::F64(3.5)；删除臂 → Unknown 回退得 Value::F64(3.5)——同值但
         // Unknown 路径先试 i64 失败再 f64，删除臂断言等价——故 F64 臂用"非整型 f64 值"
         // 与 Null 通道钉死 Err 分支：
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&row, 2, ColType::F64),
+            row_to_value_with_coltype_sqlite(&row, 2, ColType::F64).unwrap(),
             Value::F64(3.5)
         );
         // String 臂
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&row, 3, ColType::String),
+            row_to_value_with_coltype_sqlite(&row, 3, ColType::String).unwrap(),
             Value::String("txt".into())
         );
         // Bytes 臂
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&row, 4, ColType::Bytes),
+            row_to_value_with_coltype_sqlite(&row, 4, ColType::Bytes).unwrap(),
             Value::Bytes(b"ABC".to_vec())
         );
         // U64 臂（同 I64 通道）
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&row, 5, ColType::U64),
+            row_to_value_with_coltype_sqlite(&row, 5, ColType::U64).unwrap(),
             Value::I64(42)
         );
         // NULL：任意臂都应得 Null（Err 分支杀灭：非 Null 值 + 错误 ColType 才能区分）
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&row, 6, ColType::I64),
+            row_to_value_with_coltype_sqlite(&row, 6, ColType::I64).unwrap(),
             Value::Null
         );
         // Decimal 臂：TEXT 源转 Decimal（删除臂 → Unknown 回退 i64 失败/f64 失败/bool 失败
         // → String 兜底——值同但跳数不同；用 parse 后位数控）
         let row2 = sqlite_row("SELECT '12.34' AS d").await;
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&row2, 0, ColType::Decimal),
+            row_to_value_with_coltype_sqlite(&row2, 0, ColType::Decimal).unwrap(),
             Value::Decimal("12.34".into())
         );
         // U16 臂：源列值 2 装得下 u8/u16/u32/i16——各臂精确变体断言互异
         let row3 = sqlite_row("SELECT 300 AS big_u16").await;
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&row3, 0, ColType::U16),
+            row_to_value_with_coltype_sqlite(&row3, 0, ColType::U16).unwrap(),
             Value::U16(300)
         );
         // Date/DateTime/Time/Json/Uuid 组臂：TEXT 通道
         let row4 = sqlite_row("SELECT '2026-11-17' AS d").await;
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&row4, 0, ColType::Date),
+            row_to_value_with_coltype_sqlite(&row4, 0, ColType::Date).unwrap(),
             Value::String("2026-11-17".into())
         );
         // Unknown 臂回退顺序：i64 → f64 → bool → String（ bool 行为验证）
         let row5 = sqlite_row("SELECT 1 AS flag").await;
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&row5, 0, ColType::Unknown),
+            row_to_value_with_coltype_sqlite(&row5, 0, ColType::Unknown).unwrap(),
             Value::I64(1)
         );
     }
@@ -3759,7 +3956,8 @@ mod row_decode_tests {
         // 全类型臂）；此处登记为 CI 车道责任，避免误以为离线可测。
         // （占位断言防止本 mod 意外清空被误报零断言）
         assert_eq!(
-            row_to_value_with_coltype_sqlite(&sqlite_row("SELECT 7 AS x").await, 0, ColType::I32),
+            row_to_value_with_coltype_sqlite(&sqlite_row("SELECT 7 AS x").await, 0, ColType::I32)
+                .unwrap(),
             Value::I32(7)
         );
     }

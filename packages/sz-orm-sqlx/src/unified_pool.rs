@@ -26,7 +26,7 @@
 use std::sync::Arc;
 use sz_orm_core::{
     ConnectionFactory, DbError, Dialect, Pool, PoolConfig, PoolConfigBuilder, PoolError,
-    PoolStatus, PooledConnection,
+    PoolStatus, PooledConnection, TlsConfig,
 };
 
 use crate::any::{
@@ -62,19 +62,56 @@ impl UnifiedPool {
     }
 
     /// 连接数据库，根据 DSN 自动识别后端，使用自定义 PoolConfig
+    ///
+    /// P0-F03（2026-11-30 生产就绪整改）：`PoolConfig.tls` 必须真实消费。
+    /// 启用 TLS 时：SQLite（嵌入式无网络传输层）/Oracle/MSSQL（未接线）直接
+    /// 失败关闭；MySQL/PostgreSQL 先经 `validate_tls` 预校验（缺 CA、文件缺失、
+    /// 证书私钥不成对均拒绝），再经 `connect_with_tls` 注入 sqlx ssl 选项。
+    /// 此前 TLS 字段被静默忽略，用户得到「配置成功但未启用」的假象。
     pub async fn connect_with_config(dsn: &str, config: PoolConfig) -> Result<Self, DbError> {
         let backend = AnyBackend::from_dsn(dsn)?;
+        let tls = config.tls.as_ref().filter(|t| t.enabled);
+        if let Some(tls) = tls {
+            match &backend {
+                AnyBackend::MySql => validate_tls("MySQL", tls)?,
+                AnyBackend::Postgres => validate_tls("PostgreSQL", tls)?,
+                AnyBackend::Sqlite => {
+                    return Err(DbError::Unsupported(
+                        "TLS is not supported for SQLite (embedded, no network transport); \
+                         remove the tls config or use a network database backend"
+                            .to_string(),
+                    ));
+                }
+                other => {
+                    return Err(DbError::Unsupported(format!(
+                        "TLS is not wired for {other:?} backend in UnifiedPool; \
+                         refusing to silently ignore enabled TLS"
+                    )));
+                }
+            }
+        }
         let factory: Arc<dyn ConnectionFactory> = match backend {
             AnyBackend::MySql => {
-                let handle = Arc::new(MySqlPoolHandle::connect(dsn).await?);
+                // Task 10（2026-11-30 生产就绪整改）：内层池容量对齐外层 max_size，
+                // 消除「外层按 max_size 记账、内层固定 10」的确定性 acquire 超时。
+                let handle = Arc::new(match tls {
+                    Some(tls) => {
+                        MySqlPoolHandle::connect_with_tls(dsn, config.max_size, tls).await?
+                    }
+                    None => MySqlPoolHandle::connect_with_max(dsn, config.max_size).await?,
+                });
                 Arc::new(SqlxMySqlConnectionFactory::new(handle))
             }
             AnyBackend::Postgres => {
-                let handle = Arc::new(PgPoolHandle::connect(dsn).await?);
+                let handle = Arc::new(match tls {
+                    Some(tls) => PgPoolHandle::connect_with_tls(dsn, config.max_size, tls).await?,
+                    None => PgPoolHandle::connect_with_max(dsn, config.max_size).await?,
+                });
                 Arc::new(SqlxPgConnectionFactory::new(handle))
             }
             AnyBackend::Sqlite => {
-                let handle = Arc::new(SqlitePoolHandle::connect(dsn).await?);
+                let handle =
+                    Arc::new(SqlitePoolHandle::connect_with_max(dsn, config.max_size).await?);
                 Arc::new(SqlxSqliteConnectionFactory::new(handle))
             }
             AnyBackend::Oracle => {
@@ -237,6 +274,52 @@ impl std::fmt::Debug for UnifiedPool {
             .field("backend", &self.backend)
             .finish_non_exhaustive()
     }
+}
+
+/// P0-F03：TLS 配置预校验（失败关闭，先于任何网络连接）
+///
+/// - CA 必须配置且文件存在（拒绝无 CA 的“隐形 TLS”）
+/// - 客户端证书/私钥必须成对配置且文件存在（双向 TLS）
+///
+/// 边界：`TlsConfig.min_version` 在 sqlx 0.9 connect options 中不暴露，
+/// 本层无法消费（登记为已知边界，见 `MySqlPoolHandle::connect_with_tls`）。
+fn validate_tls(backend: &str, tls: &TlsConfig) -> Result<(), DbError> {
+    let Some(ca) = tls.ca_cert_path.as_deref() else {
+        return Err(DbError::ConfigError(format!(
+            "TLS enabled for {backend} but ca_cert_path is not configured; \
+             refusing unverified TLS"
+        )));
+    };
+    if !std::path::Path::new(ca).exists() {
+        return Err(DbError::ConfigError(format!(
+            "TLS ca_cert_path not found: {ca}"
+        )));
+    }
+    match (
+        tls.client_cert_path.as_deref(),
+        tls.client_key_path.as_deref(),
+    ) {
+        (Some(cert), Some(key)) => {
+            if !std::path::Path::new(cert).exists() {
+                return Err(DbError::ConfigError(format!(
+                    "TLS client_cert_path not found: {cert}"
+                )));
+            }
+            if !std::path::Path::new(key).exists() {
+                return Err(DbError::ConfigError(format!(
+                    "TLS client_key_path not found: {key}"
+                )));
+            }
+        }
+        (None, None) => {}
+        _ => {
+            return Err(DbError::ConfigError(
+                "TLS client_cert_path and client_key_path must be configured together (mutual TLS)"
+                    .to_string(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -2,11 +2,17 @@
 
 JavaScript/Node.js bindings for sz-orm-core: async ORM with Model, QueryBuilder, Pool, Transaction.
 
-## 安装
+## 安装（从源码构建）
+
+**npm 上没有 `@sz-orm/core` 包**（截至 2026-12-01 从未发布）。请用 napi-rs 从
+仓库源码构建 Node 扩展：
 
 ```bash
-npm install @sz-orm/core
+git clone <this-repo> && cd packages/sz-orm-js
+npm run build        # napi build --release（详见本包 package.json）
 ```
+
+构建产物为本地 `.node` 原生模块；`require` 路径以构建配置为准。
 
 ## 基本用法
 

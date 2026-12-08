@@ -79,7 +79,9 @@ fn test_jwt_encoder_decode() {
 
 #[test]
 fn test_jwt_authenticator_flow() {
+    // P0-F02：verify_token 严格校验 token_use/iss/aud——签发面与校验面必须显式一致
     let auth = JwtAuthenticator::new("secret", "issuer", 3600)
+        .with_audiences(vec!["api".to_string()])
         .with_password_verifier(Arc::new(TestVerifier));
     let creds = Credentials::new("user", "pass");
     let token = auth.authenticate(&creds).unwrap();

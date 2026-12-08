@@ -25,7 +25,7 @@ sz-orm-sqlx = { workspace = true, optional = true }
 sz-orm-oracle = { path = "../sz-orm-oracle", version = "11.0.0", optional = true }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "mysql", "postgres", "sqlite", "chrono", "json"], optional = true }
 tokio = { workspace = true, optional = true }
-sea-orm = { version = "1.1", optional = true, features = ["runtime-tokio-rustls", "sqlx-sqlite", "sqlx-mysql", "sqlx-postgres"] }
+sea-orm = { version = "2.0", optional = true, features = ["runtime-tokio-rustls", "sqlx-sqlite", "sqlx-mysql", "sqlx-postgres"] }
 # v7.5.0 stability-matrix 依赖
 sz-orm-fusion = { path = "../sz-orm-fusion", version = "11.0.0", optional = true }
 # v10.13.0 metrics-wiring：查询路径指标接入参考实现（真实生产调用点，feature 默认关闭）
@@ -40,7 +40,10 @@ default = []
 # v7.5.0 稳定性压测矩阵（默认关闭，依赖 sz-orm-fusion/chaos）
 stability-matrix = ["dep:sz-orm-fusion", "sz-orm-fusion/chaos"]
 # 启用真实 DB 基准测试（sz-orm + sqlx + sea-orm + oracle）
-real-bench = ["dep:sz-orm-core", "dep:sz-orm-sqlx", "dep:sz-orm-oracle", "dep:sqlx", "dep:tokio", "dep:sea-orm"]
+# Task 16（F-21）：转发 sz-orm-core/simd——real_db.rs 的 SIMD 加速比实测
+# 引用 sz_orm_core::simd，此前未转发导致 real-bench feature 编译失败（存量缺陷，
+# 基线 stash 对照确认与本任务无关）
+real-bench = ["dep:sz-orm-core", "dep:sz-orm-sqlx", "dep:sz-orm-oracle", "dep:sqlx", "dep:tokio", "dep:sea-orm", "sz-orm-core/simd"]
 # diesel 基准（diesel 不在本地缓存，暂不启用）
 real-bench-diesel = ["real-bench"]
 

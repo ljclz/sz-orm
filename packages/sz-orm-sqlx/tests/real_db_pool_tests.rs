@@ -1149,3 +1149,37 @@ async fn pg_release_resets_session_state() {
     );
     pool.release(reused).await;
 }
+
+// ===================== Task 10（2026-11-30 生产就绪整改）：双层池容量对齐 =====================
+//
+// 修复前：UnifiedPool 外层按 PoolConfig::max_size 记账，内层 sqlx 池固定 10 连接
+//（三个 handle 的默认 connect() 与 connect_with_tls 均硬编码 10）——
+// max_size > 10 时实际并发被内层截断，确定性出现 acquire 超时。
+// 修复后：所有后端内层池容量 = 外层 max_size。
+
+#[tokio::test]
+async fn unified_pool_respects_outer_max_size() {
+    use std::time::Duration;
+    use sz_orm_sqlx::UnifiedPool;
+
+    let config = PoolConfigBuilder::new()
+        .max_size(32)
+        .acquire_timeout(10)
+        .build()
+        .unwrap();
+    let pool = UnifiedPool::connect_with_config("sqlite::memory:", config)
+        .await
+        .unwrap();
+    let acquired = tokio::time::timeout(Duration::from_secs(2), async {
+        let mut guards = Vec::new();
+        for _ in 0..32 {
+            guards.push(pool.acquire().await.unwrap());
+        }
+        guards
+    })
+    .await;
+    assert!(
+        acquired.is_ok(),
+        "inner pool must allow 32 simultaneous leases (capacity aligned with outer max_size)"
+    );
+}

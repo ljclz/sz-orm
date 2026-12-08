@@ -657,7 +657,7 @@ cargo build --features sz-orm-macros/db-verify
 
 - 本规范定义 **SZ-ORM 工程化的全局规范**，是 sz-orm 项目所有 crate 必须遵守的约定；
 - [`AGENTS.md`](../AGENTS.md) 定义 **AI 工作指南与项目架构**，是本规范的前置阅读材料；
-- [`docs/audit/`](audit/) 存放 **审计报告与基线文档**，本规范是其工程化审计结论的落地；
+- [`docs/assessment/`](assessment/) 存放 **审计报告与基线文档**，本规范是其工程化审计结论的落地；
 - [`docs/adr/`](adr/) 是 ADR 索引，包含 ADR-0001（严禁修改上游仓库）等架构决策；
 - 本规范与 sz-rust 的工程实践规范（`sz-rust/docs/sz-rust-engineering-practices.md`，独立仓库）对齐，共享门禁 8-10 的设计理念。
 

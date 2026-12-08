@@ -26,6 +26,11 @@ import re
 import sys
 from pathlib import Path
 
+# Windows GBK 控制台无法编码 ✅/❌ 符号，会在判定已通过后抛
+# UnicodeEncodeError 变成假红（G37 同类；2026-12-01 G28/G27 处置时复现）。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
 SERVER_GATE = SCRIPTS / "run-gates-v10120-server.sh"

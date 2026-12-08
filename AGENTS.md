@@ -1,7 +1,7 @@
 # sz-orm 项目 AI 工作指南
 
 - 版本：11.0.0（workspace.package.version 集中管理）
-- 语言：Rust 2021 Edition（rust-version = "1.81"）
+- 语言：Rust 2021 Edition（rust-version = "1.94"）
 - 工作空间：73（70 lib 包 + cli + examples + quickstart-sqlite）；v5.1.0 新增 sz-orm-studio / sz-orm-lsp；v4.3.0 新增 sz-orm-explain / sz-orm-flamegraph / sz-orm-adaptive / sz-orm-fusion / sz-orm-n1-lint；v4.4.0 新增 sz-orm-advisor / sz-orm-diagnosis；v4.5.0 新增 sz-orm-parallel / sz-orm-stream；v4.6.0 不新增包，7 个 feature gate 扩展既有包；v4.7.0 不新增包，7 个 feature gate 扩展既有包；v7.3.0 不新增包，10 个 feature gate 扩展既有包，3 个默认启用 perf-accel/ha-events/health-subitems，7 个按需启用 auto-failover/limit-queue-timeout/tracing-db-attrs/ai-config/ann-accel/eco-config/warp-adapt）
 - 核心依赖：tokio（异步运行时）、sqlx（DB 驱动）、crossbeam-queue（连接池无锁队列）、serde/serde_json（序列化）
 - 绑定层依赖：sz-orm-cabi/sz-orm-java/sz-orm-go/sz-orm-cpp 依赖 sz-orm-sqlx（SQLite 后端）+ jni 0.22（Java）；sz-orm-python 依赖 sz-orm-sqlx + pyo3 0.20（PyPool 真实连接）；sz-orm-stream dev-dependencies 含 tokio/futures（集成测试）
@@ -218,3 +218,14 @@ cargo build --features sz-orm-macros/db-verify
 7. **授权入账**：所有者全局授权收到当轮即通信板登记+CLAIMS 扩界声明即生效，禁降级为「等逐项立项」。
 8. **复核换人**：环④复评与环⑤红队执行者≠实施者；**发现登记**：非自身 scope 问题→发现清单五态流转，pending 超 3 天升级所有者（五要素格式）。
 9. **并行线规则**：所有新任务由总控线派子代理执行（独立句柄+CLAIMS 租约），不再开游离会话直接改仓；例外=所有者亲令。
+
+### v11.0.0 生产就绪整改复测（2026-12-01，worktree `sz-orm-remediation`，29+1 提交）
+
+| 维度 | 实测 | 命令 | 报告 |
+|------|------|------|------|
+| 全量测试 | **12773 passed / 0 failed**（451 个测试套件；`sz-orm-python` lib 需 `PYTHONHOME`，单独 39 passed） | `cargo test --workspace` | `docs/assessment/2026-12-01-production-readiness-retest.md` |
+| 编译/静态 | `cargo check --workspace --all-targets` 0；`cargo clippy --workspace --all-targets -D warnings` 0；`cargo doc --workspace --no-deps` 0；73/73 包 rustfmt 0 | 同左 | 同上 §3.1 |
+| 项目门禁 | G9/G8/G26/G30/G33/G19/G12/G35/G27/**G28** 全 PASS；`cargo deny check` 四项全 ok（13 条公告 → 10 条升级修复 + 3 条可达性登记） | `scripts/check-*.py`、`cargo deny check` | 同上 §3.2、§6.1 |
+| 红色复测 | 逐任务非实施者复核：P0 组 PASS；P1 组初评 P1×3 → 已收口后复评 **P0=0/P1=0/P2=2/P3=5** | spawn_agent 独立复核 | 同上 §4 |
+
+原阻断两项已处置：G28 归零（门禁改指仓库根 `SECURITY.md`，版本头补到 11.0.0）；13 条依赖公告 10 条升级修复、3 条附可达性证据登记（cookie 未编译 / dalek、webpki 上游阻塞）。真实库/Redis/NATS/bench/TLS 真握手等未运行场景已在报告 §6.4 登记，不计入通过。

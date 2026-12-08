@@ -29,7 +29,7 @@
 | 深度差分 | **13 站引擎** + SzRSQL 自身，能力块→对应物逐站验证 | docs/assessment/2026-11-* 系列 |
 | 门禁 | **37 道**（核心 25 + 增强 26~37） | AGENTS.md 门禁清单（G33 以行数为权威） |
 | 异步运行时 | 仅 Tokio（ADR-0011） | docs/adr/0011 |
-| Rust | 1.81+（2021 edition） | Cargo.toml `rust-version` |
+| Rust | 1.94+（2021 edition，与 sqlx 0.9 要求对齐） | Cargo.toml `rust-version` |
 | 生产试点 | sz-pay（6 个 sz-orm 包） | AGENTS.md |
 | 诚实声明 | 单作者；部分方言仅 SQL 生成无真驱动；RocketMQ 为 stub；对象存储 6/7 为内存 mock；组件默认"需手动接入" | README 诚实声明；AGENTS.md 约束 11 |
 
@@ -165,7 +165,7 @@ Hooks / 审计 / 慢查询守卫              ⑦ 横切面（需按文档接入
 |---|---|---|---|
 | 1 | MySQL 8.0.29（宝塔@8802） | 17/17 | IS NULL 四渲染路径、索引/FK/约束名 quote、64 字节标识符上限 |
 | 2 | PostgreSQL 18 | 26/26 | 大小写保留语义、NUMERIC 38 位、CTE/DISTINCT ON/SKIP LOCKED |
-| 3 | SQLite 3.46（bundled） | 16/16 | STRICT 表、RETURNING 回填、bundled 默认 foreign_keys=ON |
+| 3 | SQLite 3.54.1（bundled） | 16/16 | STRICT 表、RETURNING 回填、bundled 默认 foreign_keys=ON |
 | 4 | SQL Server 2022 | 18/18 | OFFSET 须 ORDER BY、HOLDLOCK、@P 占位符 |
 | 5 | MariaDB 11.8 | 13/13 | SEQUENCE/RETURNING 引擎扩展、CHECK 真执行 |
 | 6 | TiDB v8.5 | 13/13 | 悲观锁语句级、SI 快照首读建立 |
@@ -191,7 +191,7 @@ Hooks / 审计 / 慢查询守卫              ⑦ 横切面（需按文档接入
 | 查 API 签名 | [docs/sz-ormAPI参考.md](sz-ormAPI参考.md) + rustdoc（`cargo doc --workspace --no-deps`） |
 | 理解架构与设计决策 | [docs/sz-orm架构设计.md](sz-orm架构设计.md) + [docs/adr/](adr/README.md) |
 | 从 SQLx/Diesel/SeaORM 迁移 | [docs/migration-guide-sqlx.md](migration-guide-sqlx.md) / [diesel](migration-guide-diesel.md) / [seaorm](migration-guide-seaorm.md) |
-| 看安全策略与漏洞披露 | [docs/Security.md](Security.md) |
+| 看安全策略与漏洞披露 | [SECURITY.md](../SECURITY.md) |
 | 看 API 稳定性/契约 | [docs/API-STABILITY.md](API-STABILITY.md) / [docs/api-contracts.md](api-contracts.md) |
 | 遵守工程规范与门禁 | [AGENTS.md](../AGENTS.md) + [docs/sz-orm-engineering-practices.md](sz-orm-engineering-practices.md) |
 | 查术语中英对照 | [docs/glossary-zh-en.md](glossary-zh-en.md) |

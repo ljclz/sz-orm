@@ -2321,7 +2321,15 @@ impl<M: Model> QueryBuilder<M> {
                         match enhancer.enhance_query(table, &tid.to_string()) {
                             Ok(Some(c)) => Some((c.sql_fragment, c.params)),
                             Ok(None) => None,
-                            Err(_) => None,
+                            // P0-F08（2026-11-30 生产就绪整改）：RLS 增强器错误
+                            // （策略冲突/配额拒绝）失败关闭——注入拒绝全部行的谓词，
+                            // 保留一条错误日志记录原始策略冲突，不再静默省略 RLS。
+                            Err(e) => {
+                                tracing::error!(
+                                    "RLS enhancer failed for table {table:?} (tenant {tid}), failing closed: {e}"
+                                );
+                                Some(("1 = 0".to_string(), Vec::new()))
+                            }
                         }
                     } else {
                         None
@@ -3057,7 +3065,9 @@ impl<M: Model> QueryBuilder<M> {
                 let (where_clause, where_params) = self.build_where_clause_with_params();
                 if !where_clause.is_empty() {
                     sql.push_str(&where_clause);
-                    params = where_params;
+                    // P0-F04（2026-11-30 生产就绪整改）：CTE 参数已先行收集于 params，
+                    // 慢路径必须追加而非覆盖，否则 CTE 占位符与绑定参数错位。
+                    params.extend(where_params);
                 }
             }
         } else {
@@ -3065,7 +3075,9 @@ impl<M: Model> QueryBuilder<M> {
             let (where_clause, where_params) = self.build_where_clause_with_params();
             if !where_clause.is_empty() {
                 sql.push_str(&where_clause);
-                params = where_params;
+                // P0-F04（2026-11-30 生产就绪整改）：同上——追加而非覆盖，
+                // 保住慢路径（软删除/租户/RLS/keyset）下的 CTE 参数。
+                params.extend(where_params);
             }
         }
 
@@ -3690,6 +3702,213 @@ mod tests {
         }
 
         fn set_pk(&mut self, _pk: Self::PrimaryKey) {}
+    }
+
+    // P0-F04（2026-11-30 生产就绪整改）：CTE 慢路径参数覆盖回归测试。
+    // OR 条件、软删除、租户、RLS、keyset 五个慢路径都不得丢弃 CTE 参数，
+    // 且 CTE 参数必须先于主查询参数（占位符从左到右对齐）。
+    struct CteSdModel;
+    impl Model for CteSdModel {
+        type PrimaryKey = i64;
+
+        fn table_name() -> &'static str {
+            "cte_sd_models"
+        }
+
+        fn pk(&self) -> Self::PrimaryKey {
+            0
+        }
+
+        fn set_pk(&mut self, _pk: Self::PrimaryKey) {}
+
+        fn soft_delete_field() -> Option<&'static str> {
+            Some("deleted_at")
+        }
+    }
+
+    struct CteTenantModel;
+    impl Model for CteTenantModel {
+        type PrimaryKey = i64;
+
+        fn table_name() -> &'static str {
+            "cte_tenant_models"
+        }
+
+        fn pk(&self) -> Self::PrimaryKey {
+            0
+        }
+
+        fn set_pk(&mut self, _pk: Self::PrimaryKey) {}
+
+        fn tenant_field() -> Option<&'static str> {
+            Some("tenant_id")
+        }
+    }
+
+    #[test]
+    fn cte_params_survive_or_where_slow_path() {
+        let qb = QueryBuilder::<TestModel>::new(get_dialect(DbType::PostgreSQL).unwrap())
+            .table("users")
+            .select(vec!["id", "name"])
+            .expect("valid columns")
+            .with_cte(
+                "active_users",
+                "SELECT id FROM users WHERE status = ?",
+                vec![Value::String("active".into())],
+            )
+            .expect("valid cte")
+            .where_eq("tenant_id", Value::I64(7))
+            .or_where_eq("role", Value::String("admin".into()));
+
+        let (sql, params) = qb.build_select_with_params();
+        assert!(sql.contains("active_users"), "CTE prefix missing: {sql}");
+        assert_eq!(
+            params,
+            vec![
+                Value::String("active".into()),
+                Value::I64(7),
+                Value::String("admin".into()),
+            ],
+            "CTE param must precede OR-path WHERE params; sql = {sql}"
+        );
+    }
+
+    #[test]
+    fn cte_params_survive_soft_delete_slow_path() {
+        let qb = QueryBuilder::<CteSdModel>::new(get_dialect(DbType::PostgreSQL).unwrap())
+            .table("users")
+            .select(vec!["id"])
+            .expect("valid columns")
+            .with_cte(
+                "active_users",
+                "SELECT id FROM users WHERE status = ?",
+                vec![Value::String("active".into())],
+            )
+            .expect("valid cte")
+            .where_eq("tenant_id", Value::I64(7));
+
+        let (sql, params) = qb.build_select_with_params();
+        assert!(sql.contains("active_users"), "CTE prefix missing: {sql}");
+        assert!(
+            sql.contains("deleted_at"),
+            "soft-delete slow path expected: {sql}"
+        );
+        assert_eq!(
+            params.first(),
+            Some(&Value::String("active".into())),
+            "CTE param must survive soft-delete slow path; sql = {sql}"
+        );
+    }
+
+    #[test]
+    fn cte_params_survive_tenant_slow_path() {
+        let qb = QueryBuilder::<CteTenantModel>::new(get_dialect(DbType::PostgreSQL).unwrap())
+            .table("users")
+            .select(vec!["id"])
+            .expect("valid columns")
+            .with_cte(
+                "active_users",
+                "SELECT id FROM users WHERE status = ?",
+                vec![Value::String("active".into())],
+            )
+            .expect("valid cte")
+            .with_tenant_id(7);
+
+        let (sql, params) = qb.build_select_with_params();
+        assert!(sql.contains("active_users"), "CTE prefix missing: {sql}");
+        assert_eq!(
+            params.first(),
+            Some(&Value::String("active".into())),
+            "CTE param must survive tenant slow path; sql = {sql}"
+        );
+    }
+
+    #[test]
+    fn cte_params_survive_keyset_slow_path() {
+        let qb = QueryBuilder::<TestModel>::new(get_dialect(DbType::PostgreSQL).unwrap())
+            .table("users")
+            .select(vec!["id"])
+            .expect("valid columns")
+            .with_cte(
+                "active_users",
+                "SELECT id FROM users WHERE status = ?",
+                vec![Value::String("active".into())],
+            )
+            .expect("valid cte")
+            .keyset_after("id", Value::I64(100), 20);
+
+        let (sql, params) = qb.build_select_with_params();
+        assert!(sql.contains("active_users"), "CTE prefix missing: {sql}");
+        assert_eq!(
+            params.first(),
+            Some(&Value::String("active".into())),
+            "CTE param must survive keyset slow path; sql = {sql}"
+        );
+        assert!(
+            params.contains(&Value::I64(100)),
+            "keyset cursor param expected: {sql:?}"
+        );
+    }
+
+    #[cfg(feature = "tenant-quota-rls-enhanced")]
+    #[test]
+    fn cte_params_survive_rls_slow_path() {
+        use std::sync::Arc;
+
+        let enhancer = Arc::new(crate::tenant_quota_rls::RlsPolicyEnhancer::new());
+        enhancer
+            .with_policy(crate::tenant_quota_rls::EnhancedRlsPolicy::new(
+                "users",
+                crate::tenant_security::Principal::new(7, vec![]),
+            ))
+            .expect("policy registration");
+
+        let qb = QueryBuilder::<TestModel>::new(get_dialect(DbType::PostgreSQL).unwrap())
+            .table("users")
+            .select(vec!["id"])
+            .expect("valid columns")
+            .with_cte(
+                "active_users",
+                "SELECT id FROM users WHERE status = ?",
+                vec![Value::String("active".into())],
+            )
+            .expect("valid cte")
+            .with_tenant_id(7)
+            .with_rls_policy_enhancer(enhancer);
+
+        let (sql, params) = qb.build_select_with_params();
+        assert!(sql.contains("active_users"), "CTE prefix missing: {sql}");
+        assert_eq!(
+            params.first(),
+            Some(&Value::String("active".into())),
+            "CTE param must survive RLS slow path; sql = {sql}"
+        );
+    }
+
+    // P0-F08（2026-11-30 生产就绪整改）：RLS 增强器错误必须失败关闭。
+    // 策略属于租户 2、请求属于租户 1 → enhance_query 返回 RlsPolicyConflict；
+    // 修复前 `Err(_) => None` 静默省略 RLS 条件（fail-open），修复后必须产生
+    // `1 = 0` 拒绝全部行的谓词。
+    #[cfg(feature = "tenant-quota-rls-enhanced")]
+    #[test]
+    fn rls_policy_conflict_fails_closed() {
+        use std::sync::Arc;
+
+        let enhancer = Arc::new(crate::tenant_quota_rls::RlsPolicyEnhancer::new());
+        enhancer
+            .with_policy(crate::tenant_quota_rls::EnhancedRlsPolicy::new(
+                "users",
+                crate::tenant_security::Principal::new(2, vec![]),
+            ))
+            .expect("policy registration");
+
+        let qb = QueryBuilder::<TestModel>::new(get_dialect(DbType::Sqlite).unwrap())
+            .table("users")
+            .with_tenant_id(1)
+            .with_rls_policy_enhancer(enhancer);
+
+        let (sql, _) = qb.build_select_with_params();
+        assert!(sql.contains("1 = 0"), "SQL must fail closed: {sql}");
     }
 
     #[test]

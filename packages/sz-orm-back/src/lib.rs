@@ -488,15 +488,50 @@ mod tests {
 
     #[tokio::test]
     async fn test_backup_manager_new() {
-        let config = BackupConfig::default();
-        let _manager = BackupManager::new(config);
-        let _manager2 = BackupManager::new(BackupConfig::new());
+        // Task 19（F-18，2026-11-30 生产就绪整改）：原测试仅构造对象不断言（幻影）。
+        // 改为行为级：初始化状态必须是空表清单——备份产出 0 行 0 表的真实文件。
+        let temp_dir = test_data_base().join(format!(
+            "sz-orm-back-init-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let manager = BackupManager::new(BackupConfig::default());
+        let result = manager.backup("init_pool", &temp_dir).await.unwrap();
+        assert_eq!(result.pool_name, "init_pool");
+        assert_eq!(result.total_tables, 0, "fresh manager must have no tables");
+        assert_eq!(result.total_rows, 0, "fresh manager must have no rows");
+        assert!(
+            result.output_path.is_file(),
+            "backup must still write a real file"
+        );
+        let _ = std::fs::remove_file(&result.output_path);
+        let _ = std::fs::remove_dir(&temp_dir);
     }
 
     #[tokio::test]
     async fn test_restore_manager_new() {
-        let _manager = RestoreManager::new();
+        // Task 19（F-18）：原测试仅构造两个实例不断言（幻影）。
+        // RestoreManager 是无状态单元（unit struct），行为面 = restore 执行；
+        // 构造后必须可执行真实 restore 调用且返回结构化错误（无有效 manifest 时）。
+        let temp_dir = test_data_base().join(format!(
+            "sz-orm-back-restore-new-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&temp_dir).unwrap();
+        let manager = RestoreManager::new();
         let _manager2 = RestoreManager::new();
+        let missing = temp_dir.join("nonexistent_backup.gz");
+        let result = manager.restore("pool_x", &missing).await;
+        assert!(
+            result.is_err(),
+            "restore of a nonexistent backup must fail with a structured error"
+        );
+        let _ = std::fs::remove_dir(&temp_dir);
     }
 
     #[tokio::test]

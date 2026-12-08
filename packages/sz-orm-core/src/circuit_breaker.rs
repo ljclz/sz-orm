@@ -680,13 +680,26 @@ mod tests {
 
     #[test]
     fn test_circuit_breaker_half_open_failure_reopens() {
-        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_millis(10));
-        cb.record_failure();
-        std::thread::sleep(Duration::from_millis(20));
-        assert!(cb.can_execute()); // HalfOpen
+        // Task 20 验收（2026-12-01）：原实现用 `reset_timeout = 10ms` +
+        // `sleep(20ms)` 进入 HalfOpen，最后一条 `assert!(!cb.can_execute())`
+        // 依赖「重新熔断后到断言之间不足 10ms」——机器负载高时（并行测试/
+        // 编译争抢 CPU）该窗口被突破，Open 自动转 HalfOpen 导致假失败
+        // （workspace 全量跑实测 1 failed：circuit_breaker.rs:689）。
+        // 改为 60s 超时并把 `last_failure_at` 回拨到「已超时」来构造 HalfOpen，
+        // 断言窗口变为 60s 量级，语义不变且与真实时钟抖动解耦。
+        let mut cb = DefaultCircuitBreaker::new(1, Duration::from_secs(60));
         cb.record_failure();
         assert_eq!(cb.state(), CircuitState::Open);
-        assert!(!cb.can_execute());
+        assert!(!cb.can_execute()); // 60s 未到期 → 拒绝
+
+        // 确定性构造「reset_timeout 已过」，不依赖真实睡眠
+        cb.last_failure_at = Some(Instant::now().checked_sub(Duration::from_secs(61)).unwrap());
+        assert!(cb.can_execute()); // HalfOpen 放行
+        assert_eq!(cb.state(), CircuitState::HalfOpen);
+
+        cb.record_failure(); // 半开探测失败 → 重新熔断
+        assert_eq!(cb.state(), CircuitState::Open);
+        assert!(!cb.can_execute()); // 刚重新熔断，60s 内拒绝
     }
 
     #[test]

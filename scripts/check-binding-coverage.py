@@ -228,6 +228,14 @@ def main():
 
     for binding_name in binding_names:
         binding_dir = packages_dir / f"sz-orm-{binding_name}" / "src"
+        # 参数形状守卫（2026-12-03）：--bindings 接受的是绑定名（cabi,python,...），
+        # 传入路径（packages/sz-orm-cabi/src）时旧实现会扫到不存在的目录、导出集为空，
+        # 输出一份“0/2999 = 0.00% 全不达标”的貌似合理报告（EXIT=1），极易被当成真缺陷。
+        # 这里改为 fail-fast，拒绝用错形状的参数。
+        if not binding_dir.is_dir():
+            parser.error(
+                f"--bindings 需传绑定名（如 cabi,python），{binding_name!r} 对应的目录不存在：{binding_dir}"
+            )
         exports = extract_binding_exports(str(binding_dir), binding_name)
 
         if use_list:

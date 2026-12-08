@@ -98,6 +98,8 @@ fn regress_access_token_rejected_by_refresh_endpoint() {
         "issuer-test",
         3600,
     )
+    // P0-F02：verify_token 严格校验 aud——签发面与校验面必须显式一致
+    .with_audiences(vec!["blackhat-poc".to_string()])
     .with_password_verifier(std::sync::Arc::new(AcceptAllVerifier));
 
     let token = auth

@@ -184,10 +184,17 @@ async fn test_timeout_rollback_then_take_connection() {
 
 #[tokio::test]
 async fn test_hold_timeout_boundary_not_triggered() {
-    let mut tx = make_tx(std::time::Duration::from_millis(100));
+    // Task 20 验收（2026-12-01）：原实现 timeout=100ms + sleep(50ms)，
+    // 只剩 50ms 余量；workspace 全量跑时（多包并行 + 机器有其他构建任务）
+    // 线程被调度剥夺超过 50ms 即会把「未超时」误判为超时
+    // （实测 1 failed：transaction_timeout_test.rs:190）。
+    // MockConnection 执行是即时的，本用例验证的是「持有期未到期则正常执行」，
+    // 把阈值放宽到 5s 保留语义且与调度抖动解耦；严格边界语义由
+    // test_timeout_not_silent_continue（2x 余量）与恰好等于不触发用例覆盖。
+    let mut tx = make_tx(std::time::Duration::from_secs(5));
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     let result = tx.execute("SELECT 1").await;
-    assert!(result.is_ok(), "持有期未超时（50ms < 100ms）应正常执行");
+    assert!(result.is_ok(), "持有期未超时（50ms << 5s）应正常执行");
 }
 
 #[tokio::test]

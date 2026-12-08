@@ -2,7 +2,7 @@
 
 本文件定义 sz-orm 各 crate 与能力的稳定性承诺。**发布说明（CHANGELOG / Release Notes）只对 Stable 层承诺语义化版本兼容**；Beta 层保证主版本内不破坏，Experimental 层可能在次版本（minor）内变更或移除。
 
-- 适用范围：v10.13.5（2026-11-27）
+- 适用范围：v11.0.0（2026-12-01）
 - 版本策略依据：`docs/adr/` 与 `docs/sz-orm-engineering-practices.md`
 - 判定口径：Stable = 有生产使用、契约有测试与门禁覆盖；Beta = 功能完整但边界仍可能调整；Experimental = 接口与行为均可能变化
 

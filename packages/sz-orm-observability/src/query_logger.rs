@@ -175,7 +175,16 @@ pub fn mask_params(params: &[String], rules: &[MaskingRule]) -> Vec<String> {
         .map(|p| {
             for rule in rules {
                 let masked = DataMasker::apply(rule, p);
-                if masked != *p && masked != "***" {
+                if masked != *p {
+                    // P0-F08 家族（2026-11-30 生产就绪整改）：
+                    // - Password 规则的 "***" 是有意全掩码输出，必须保留
+                    //  （此前 `masked != "***"` 条件把明文原样返回，密码泄漏）；
+                    // - 其余模式规则（Phone/Email 等）对短输入的 "***" 是
+                    //  「短于可见前缀」的回退，语义为未命中——保留原值
+                    //  （既有测试 non_sensitive_param_not_masked 锁定）。\
+                    if masked == "***" && !matches!(rule, MaskingRule::Password) {
+                        continue;
+                    }
                     return masked;
                 }
             }
@@ -188,6 +197,20 @@ pub fn mask_params(params: &[String], rules: &[MaskingRule]) -> Vec<String> {
 mod tests {
     use super::*;
     use sz_orm_flamegraph::Phase;
+    use sz_orm_masking::MaskingRule;
+
+    // P0-F08 家族（2026-11-30 生产就绪整改）：脱敏结果 "***" 必须保留。
+    // 修复前 `masked != "***"` 条件把全掩码结果当成「未命中规则」而原样返回明文，
+    // Password/ApiKey 类规则的输出（DataMasker 对未知密码返回 ***）被静默丢弃。
+    #[test]
+    fn mask_params_keeps_full_mask_marker() {
+        let rules = vec![MaskingRule::Password];
+        assert_eq!(
+            mask_params(&["secret".into()], &rules),
+            vec!["***".to_string()],
+            "full-mask result must be kept, not replaced with the plaintext"
+        );
+    }
 
     fn timing(phase: Phase, ms: u64) -> SerializablePhaseTiming {
         SerializablePhaseTiming {

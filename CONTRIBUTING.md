@@ -20,7 +20,7 @@
 
 | 依赖 | 要求 | 说明 |
 |------|------|------|
-| Rust | **1.81+**（workspace `rust-version = "1.81"`，Edition 2021） | 版本由根 `Cargo.toml` 的 `workspace.package.version` 统一管理（当前 10.13.5），子包一律 `version.workspace = true`，禁止手写版本号 |
+| Rust | **1.94+**（workspace `rust-version = "1.94"`，Edition 2021） | 版本由根 `Cargo.toml` 的 `workspace.package.version` 统一管理（当前 11.0.0），子包一律 `version.workspace = true`，禁止手写版本号 |
 | Python | **3.8+** | 门禁与扫描脚本（`scripts/check-*.py`）依赖 |
 | 数据库（可选） | MySQL / PostgreSQL / Oracle / SQLite | 仅集成测试与 `db-verify` 需要；本机参考配置：MySQL 8.0.29（宝塔，端口 8802）、PostgreSQL 18、Oracle 26ai Free |
 
@@ -85,7 +85,7 @@ cargo test --workspace
 ## English Summary
 
 - **ADR-0001 (iron rule)**: Never modify upstream sz-orm / sz-rust files from downstream projects — all changes must land upstream via PR. Enforced by gate 11. See [docs/sz-orm-engineering-practices.md](docs/sz-orm-engineering-practices.md).
-- **Toolchain**: Rust 1.81+ (edition 2021, workspace-managed version 10.13.5), Python 3.8+ for gate scripts. DB credentials go through environment variables (`SZ_ORM_ORACLE_PASSWORD` etc.) — never commit secrets.
+- **Toolchain**: Rust 1.94+ (edition 2021, workspace-managed version 11.0.0), Python 3.8+ for gate scripts. DB credentials go through environment variables (`SZ_ORM_ORACLE_PASSWORD` etc.) — never commit secrets.
 - **Gates**: 37 pre-merge gates (full table in [AGENTS.md](AGENTS.md)). Local minimum: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, plus `./scripts/gate.ps1` (Windows) / `./scripts/gate.sh` (Linux/macOS).
 - **Hard constraints**: no `todo!`/`unimplemented!`; parameterized SQL only (`where_eq`...); `unsafe` requires `// SAFETY:` comments; no phantom delivery (claims of "automatic/default integration" need `file:line` production call-site evidence) and no phantom tests (tests must assert behavioral side effects).
 - **PR flow**: fork → branch → gates green → PR (use the template) → five-dimensional review (correctness / readability / architecture / security / performance).

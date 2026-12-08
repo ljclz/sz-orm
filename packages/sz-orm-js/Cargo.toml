@@ -2,7 +2,7 @@
 name = "sz-orm-js"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.81"
+rust-version = "1.94"
 authors = ["SZ-ORM Team"]
 license = "MIT"
 description = "JavaScript/Node.js bindings for sz-orm-core (napi-rs): Model, QueryBuilder, Pool, Transaction"

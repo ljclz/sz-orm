@@ -12,6 +12,9 @@
   python scripts/check-downstream-compat.py --api-diff v7.3.0 v7.4.0
 """
 
+from __future__ import annotations
+
+
 import argparse
 import json
 import os

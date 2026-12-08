@@ -12,6 +12,9 @@ unwrap/panic/expect 审计脚本
   LOW      - 注释或字符串字面量中的关键词（误报，仅提示）
 """
 
+from __future__ import annotations
+
+
 import os
 import re
 import sys

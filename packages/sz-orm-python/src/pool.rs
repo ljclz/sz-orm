@@ -5,7 +5,8 @@ use pyo3::prelude::*;
 use std::sync::Arc;
 use std::sync::OnceLock;
 
-use sz_orm_core::{DbType, Pool, PoolConfigBuilder};
+use sz_orm_core::dialect::get_dialect;
+use sz_orm_core::{DbType, Pool, PoolConfigBuilder, Value as CoreValue};
 
 use crate::transaction::{create_transaction, PyTransaction};
 
@@ -20,6 +21,118 @@ pub(crate) fn runtime() -> &'static tokio::runtime::Runtime {
             .enable_all()
             .build()
             .expect("failed to build tokio runtime")
+    })
+}
+
+/// P0-F01（2026-11-30 生产就绪整改）：标识符白名单校验。
+///
+/// 表名/列名必须**先校验、再按方言 quote**（不得先拼接再校验）。
+/// 允许 ASCII 字母/数字/下划线/空格/点/连字符（含空格的安全名称经 quote 使用）；
+/// 拒绝引号、分号、注释符、括号、逗号等可改变 SQL 结构的输入。
+pub(crate) fn validate_identifier(name: &str, kind: &str) -> PyResult<()> {
+    if name.is_empty() || name.trim().is_empty() {
+        return Err(PyValueError::new_err(format!("{kind} must not be empty")));
+    }
+    if name.len() > 128 {
+        return Err(PyValueError::new_err(format!(
+            "{kind} too long ({} chars, max 128)",
+            name.len()
+        )));
+    }
+    for ch in name.chars() {
+        let allowed =
+            ch.is_ascii_alphanumeric() || ch == '_' || ch == ' ' || ch == '.' || ch == '-';
+        if !allowed {
+            return Err(PyValueError::new_err(format!(
+                "{kind} contains forbidden character {ch:?}: {name:?}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// 按方言 quote 标识符（校验必须先行）
+fn quote_ident(db_type: DbType, name: &str, kind: &str) -> PyResult<String> {
+    validate_identifier(name, kind)?;
+    let dialect =
+        get_dialect(db_type).map_err(|e| PyRuntimeError::new_err(format!("dialect: {e}")))?;
+    Ok(dialect.quote(name))
+}
+
+/// JSON 值 → sz_orm_core::Value（绑定通道）
+fn json_to_core_value(v: &serde_json::Value) -> CoreValue {
+    match v {
+        serde_json::Value::Null => CoreValue::Null,
+        serde_json::Value::Bool(b) => CoreValue::Bool(*b),
+        serde_json::Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                CoreValue::I64(i)
+            } else if let Some(f) = n.as_f64() {
+                CoreValue::F64(f)
+            } else {
+                CoreValue::String(n.to_string())
+            }
+        }
+        serde_json::Value::String(s) => CoreValue::String(s.clone()),
+        other => CoreValue::Json(other.to_string()),
+    }
+}
+
+/// P0-F01：解析 where 参数——必须是 JSON 对象，拒绝裸 SQL 片段
+fn parse_where_json(where_json: &str) -> PyResult<serde_json::Map<String, serde_json::Value>> {
+    let w: serde_json::Value = serde_json::from_str(where_json).map_err(|e| {
+        PyRuntimeError::new_err(format!(
+            "parse where_json: {e} — where must be a JSON object like {{\"col\": value}}, not raw SQL"
+        ))
+    })?;
+    w.as_object().cloned().ok_or_else(|| {
+        PyRuntimeError::new_err(
+            "where_json must be a JSON object of column = value pairs, not raw SQL",
+        )
+    })
+}
+
+/// P0-F01：参数化执行通道——值经 sz_orm_core::Value 绑定，
+/// 不再允许「只生成占位符不传参数」的裸 execute。
+fn execute_with_values(pool: &Arc<Pool>, sql: &str, params: Vec<CoreValue>) -> PyResult<u64> {
+    let pool = pool.clone();
+    runtime().block_on(async move {
+        let conn = pool
+            .acquire()
+            .await
+            .map_err(|e| PyRuntimeError::new_err(format!("acquire: {e}")));
+        match conn {
+            Ok(mut c) => c
+                .execute_with_params(sql, &params)
+                .await
+                .map_err(|e| PyRuntimeError::new_err(format!("execute: {e}"))),
+            Err(e) => Err(e),
+        }
+    })
+}
+
+/// P0-F01：参数化查询通道——WHERE 值绑定执行并序列化为 JSON 行集。
+fn query_with_values(pool: &Arc<Pool>, sql: &str, params: Vec<CoreValue>) -> PyResult<String> {
+    let pool = pool.clone();
+    runtime().block_on(async move {
+        let conn = pool
+            .acquire()
+            .await
+            .map_err(|e| PyRuntimeError::new_err(format!("acquire: {e}")));
+        match conn {
+            Ok(mut c) => {
+                let rows = c
+                    .query_with_params(sql, &params)
+                    .await
+                    .map_err(|e| PyRuntimeError::new_err(format!("query: {e}")));
+                match rows {
+                    Ok(rows) => serde_json::to_string(&rows)
+                        .map_err(|e| PyRuntimeError::new_err(format!("serialize: {e}"))),
+                    Err(e) => Err(e),
+                }
+            }
+            Err(e) => Err(e),
+        }
     })
 }
 
@@ -253,6 +366,8 @@ impl PyPool {
 
     /// 检查表是否存在
     fn table_exists(&self, table: &str) -> PyResult<bool> {
+        // P0-F01：表名先校验（白名单拒绝引号/分号/注释符），再进入插值
+        validate_identifier(table, "table name")?;
         let pool = self
             .inner
             .as_ref()
@@ -281,7 +396,9 @@ impl PyPool {
 
     /// 统计表行数
     fn count(&self, table: &str) -> PyResult<i64> {
-        let sql = format!("SELECT COUNT(*) AS cnt FROM {table}");
+        // P0-F01：表名先校验再 quote，禁止裸拼
+        let quoted = quote_ident(self.db_type, table, "table name")?;
+        let sql = format!("SELECT COUNT(*) AS cnt FROM {quoted}");
         let json = self.query_one(&sql)?;
         let v: serde_json::Value = serde_json::from_str(&json)
             .map_err(|e| PyRuntimeError::new_err(format!("parse: {e}")))?;
@@ -319,116 +436,190 @@ impl PyPool {
         create_transaction(pool)
     }
 
-    /// 开启事务（返回事务标识符，0 表示失败）
+    /// 开启事务
+    ///
+    /// P0-F07（2026-11-30 生产就绪整改，破坏性变更）：legacy bool API 每次
+    /// 重新 acquire 连接，无法保证 BEGIN/COMMIT 落在同一物理连接，破坏事务
+    /// 原子性——统一失败关闭并指向真实事务 API。
     fn begin_transaction(&self) -> PyResult<bool> {
-        let pool = self
-            .inner
-            .as_ref()
-            .ok_or_else(|| PyRuntimeError::new_err("pool not connected"))?;
-        let pool = pool.clone();
-        runtime()
-            .block_on(async move {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("acquire: {e}")))?;
-                conn.execute("BEGIN")
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("begin: {e}")))
-            })
-            .map(|_| true)
-            .map_err(|e: PyErr| e)
+        Err(PyRuntimeError::new_err(
+            "legacy begin_transaction() cannot guarantee a fixed connection; use Pool.create_transaction() instead",
+        ))
     }
 
-    /// 提交事务
+    /// 提交事务（已废弃，失败关闭）
     fn commit_transaction(&self) -> PyResult<bool> {
-        let pool = self
-            .inner
-            .as_ref()
-            .ok_or_else(|| PyRuntimeError::new_err("pool not connected"))?;
-        let pool = pool.clone();
-        runtime()
-            .block_on(async move {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("acquire: {e}")))?;
-                conn.execute("COMMIT")
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("commit: {e}")))
-            })
-            .map(|_| true)
-            .map_err(|e: PyErr| e)
+        Err(PyRuntimeError::new_err(
+            "legacy commit_transaction() cannot guarantee a fixed connection; use Pool.create_transaction() + Transaction.commit() instead",
+        ))
     }
 
-    /// 回滚事务
+    /// 回滚事务（已废弃，失败关闭）
     fn rollback_transaction(&self) -> PyResult<bool> {
-        let pool = self
-            .inner
-            .as_ref()
-            .ok_or_else(|| PyRuntimeError::new_err("pool not connected"))?;
-        let pool = pool.clone();
-        runtime()
-            .block_on(async move {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("acquire: {e}")))?;
-                conn.execute("ROLLBACK")
-                    .await
-                    .map_err(|e| PyRuntimeError::new_err(format!("rollback: {e}")))
-            })
-            .map(|_| true)
-            .map_err(|e: PyErr| e)
+        Err(PyRuntimeError::new_err(
+            "legacy rollback_transaction() cannot guarantee a fixed connection; use Pool.create_transaction() + Transaction.rollback() instead",
+        ))
     }
 
-    /// 在事务内执行 SQL
-    fn execute_transaction(&self, sql: &str) -> PyResult<u64> {
-        self.execute(sql)
+    /// 在事务内执行 SQL（已废弃，失败关闭）
+    fn execute_transaction(&self, _sql: &str) -> PyResult<u64> {
+        Err(PyRuntimeError::new_err(
+            "legacy execute_transaction() cannot guarantee a fixed connection; use Pool.create_transaction() + Transaction.execute() instead",
+        ))
     }
 
     /// 插入记录（table, json_data）→ 影响行数
+    ///
+    /// P0-F01：表名/列名先校验再按方言 quote；值经绑定通道执行，
+    /// 不再生成「只有占位符没有参数」的 SQL。
     fn insert(&self, table: &str, data: &str) -> PyResult<u64> {
         let v: serde_json::Value = serde_json::from_str(data)
             .map_err(|e| PyRuntimeError::new_err(format!("parse data: {e}")))?;
         let obj = v
             .as_object()
             .ok_or_else(|| PyRuntimeError::new_err("data must be a JSON object"))?;
-        let columns: Vec<&str> = obj.keys().map(|k| k.as_str()).collect();
+        if obj.is_empty() {
+            return Err(PyValueError::new_err(
+                "data must contain at least one column",
+            ));
+        }
+        let quoted_table = quote_ident(self.db_type, table, "table name")?;
+        let dialect = get_dialect(self.db_type)
+            .map_err(|e| PyRuntimeError::new_err(format!("dialect: {e}")))?;
+        let mut columns = Vec::with_capacity(obj.len());
+        let mut params = Vec::with_capacity(obj.len());
+        for (k, val) in obj {
+            validate_identifier(k, "column name")?;
+            columns.push(dialect.quote(k));
+            params.push(json_to_core_value(val));
+        }
         let placeholders: Vec<&str> = columns.iter().map(|_| "?").collect();
         let sql = format!(
-            "INSERT INTO {table} ({}) VALUES ({})",
+            "INSERT INTO {} ({}) VALUES ({})",
+            quoted_table,
             columns.join(", "),
             placeholders.join(", ")
         );
-        self.execute(&sql)
+        let pool = self
+            .inner
+            .as_ref()
+            .ok_or_else(|| PyRuntimeError::new_err("pool not connected, call connect() first"))?;
+        execute_with_values(pool, &sql, params)
     }
 
-    /// 更新记录（table, json_data, where_clause）→ 影响行数
-    fn update(&self, table: &str, data: &str, where_clause: &str) -> PyResult<u64> {
+    /// 更新记录（table, json_data, where_json）→ 影响行数
+    ///
+    /// P0-F01（破坏性变更）：`where` 参数语义变更为 `where_json`——JSON 对象
+    /// `{"col": value}`，逐字段生成绑定条件；裸 SQL 片段不再被接受。
+    /// 空对象拒绝执行（拒绝无 WHERE 的全表 UPDATE）。
+    fn update(&self, table: &str, data: &str, where_json: &str) -> PyResult<u64> {
         let v: serde_json::Value = serde_json::from_str(data)
             .map_err(|e| PyRuntimeError::new_err(format!("parse data: {e}")))?;
         let obj = v
             .as_object()
             .ok_or_else(|| PyRuntimeError::new_err("data must be a JSON object"))?;
-        let sets: Vec<String> = obj.keys().map(|k| format!("{k} = ?")).collect();
+        if obj.is_empty() {
+            return Err(PyValueError::new_err(
+                "data must contain at least one column",
+            ));
+        }
+        let wobj = parse_where_json(where_json)?;
+        if wobj.is_empty() {
+            return Err(PyValueError::new_err(
+                "where_json must not be empty (refusing full-table UPDATE)",
+            ));
+        }
+        let quoted_table = quote_ident(self.db_type, table, "table name")?;
+        let dialect = get_dialect(self.db_type)
+            .map_err(|e| PyRuntimeError::new_err(format!("dialect: {e}")))?;
+        let mut sets = Vec::with_capacity(obj.len());
+        let mut params = Vec::with_capacity(obj.len() + wobj.len());
+        for (k, val) in obj {
+            validate_identifier(k, "column name")?;
+            sets.push(format!("{} = ?", dialect.quote(k)));
+            params.push(json_to_core_value(val));
+        }
+        let mut conds = Vec::with_capacity(wobj.len());
+        for (k, val) in &wobj {
+            validate_identifier(k, "where column name")?;
+            conds.push(format!("{} = ?", dialect.quote(k)));
+            params.push(json_to_core_value(val));
+        }
         let sql = format!(
-            "UPDATE {table} SET {} WHERE {where_clause}",
-            sets.join(", ")
+            "UPDATE {} SET {} WHERE {}",
+            quoted_table,
+            sets.join(", "),
+            conds.join(" AND ")
         );
-        self.execute(&sql)
+        let pool = self
+            .inner
+            .as_ref()
+            .ok_or_else(|| PyRuntimeError::new_err("pool not connected, call connect() first"))?;
+        execute_with_values(pool, &sql, params)
     }
 
-    /// 删除记录（table, where_clause）→ 影响行数
-    fn delete(&self, table: &str, where_clause: &str) -> PyResult<u64> {
-        let sql = format!("DELETE FROM {table} WHERE {where_clause}");
-        self.execute(&sql)
+    /// 删除记录（table, where_json）→ 影响行数
+    ///
+    /// P0-F01（破坏性变更）：`where` 参数语义变更为 `where_json` 对象，
+    /// 逐字段生成绑定条件；裸 SQL 片段不再被接受。
+    /// 空对象拒绝执行（拒绝无 WHERE 的全表 DELETE）。
+    fn delete(&self, table: &str, where_json: &str) -> PyResult<u64> {
+        let wobj = parse_where_json(where_json)?;
+        if wobj.is_empty() {
+            return Err(PyValueError::new_err(
+                "where_json must not be empty (refusing full-table DELETE)",
+            ));
+        }
+        let quoted_table = quote_ident(self.db_type, table, "table name")?;
+        let dialect = get_dialect(self.db_type)
+            .map_err(|e| PyRuntimeError::new_err(format!("dialect: {e}")))?;
+        let mut conds = Vec::with_capacity(wobj.len());
+        let mut params = Vec::with_capacity(wobj.len());
+        for (k, val) in &wobj {
+            validate_identifier(k, "where column name")?;
+            conds.push(format!("{} = ?", dialect.quote(k)));
+            params.push(json_to_core_value(val));
+        }
+        let sql = format!("DELETE FROM {} WHERE {}", quoted_table, conds.join(" AND "));
+        let pool = self
+            .inner
+            .as_ref()
+            .ok_or_else(|| PyRuntimeError::new_err("pool not connected, call connect() first"))?;
+        execute_with_values(pool, &sql, params)
     }
 
-    /// 查找记录（table, where_clause）→ JSON 字符串
-    fn find(&self, table: &str, where_clause: &str) -> PyResult<String> {
-        let sql = format!("SELECT * FROM {table} WHERE {where_clause}");
-        self.query(&sql)
+    /// 查找记录（table, where_json）→ JSON 字符串
+    ///
+    /// P0-F01（破坏性变更）：`where` 参数语义变更为 `where_json` 对象，
+    /// 逐字段生成绑定条件；裸 SQL 片段不再被接受。空对象拒绝执行。
+    fn find(&self, table: &str, where_json: &str) -> PyResult<String> {
+        let wobj = parse_where_json(where_json)?;
+        if wobj.is_empty() {
+            return Err(PyValueError::new_err(
+                "where_json must not be empty (refusing unbounded find)",
+            ));
+        }
+        let quoted_table = quote_ident(self.db_type, table, "table name")?;
+        let dialect = get_dialect(self.db_type)
+            .map_err(|e| PyRuntimeError::new_err(format!("dialect: {e}")))?;
+        let mut conds = Vec::with_capacity(wobj.len());
+        for k in wobj.keys() {
+            validate_identifier(k, "where column name")?;
+            conds.push(format!("{} = ?", dialect.quote(k)));
+        }
+        let params: Vec<CoreValue> = wobj.values().map(json_to_core_value).collect();
+        let sql = format!(
+            "SELECT * FROM {} WHERE {}",
+            quoted_table,
+            conds.join(" AND ")
+        );
+        let pool = self
+            .inner
+            .as_ref()
+            .ok_or_else(|| PyRuntimeError::new_err("pool not connected, call connect() first"))?;
+        // P0-F01：WHERE 值经绑定通道执行（不再裸拼/不传参）。
+        // SELECT * 为既有 API 形态（本任务不改列投影语义）；标识符已校验+quote。
+        query_with_values(pool, &sql, params)
     }
 
     /// 获取池指标（JSON 字符串）
