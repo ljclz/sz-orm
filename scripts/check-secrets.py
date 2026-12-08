@@ -395,9 +395,19 @@ def scan_workspace(root: Path, ignore_patterns: set[str] | None = None) -> ScanR
     ignore_patterns = ignore_patterns or set()
     ignored = git_ignored_paths(root)
 
-    for path in root.rglob("*"):
-        if not path.is_file():
-            continue
+    # v11.0.0 race fix: transient hook-state dirs (.mimosa) create/delete files
+    # between rglob's scandir listing and descent -> FileNotFoundError kills the
+    # whole scan. os.walk with onerror=swallow is the race-tolerant equivalent.
+    import os
+
+    def _on_scan_error(_err):
+        pass
+
+    for dirpath, _dirnames, filenames in os.walk(root, onerror=_on_scan_error):
+        for fname in filenames:
+            path = Path(dirpath) / fname
+            if not path.is_file():
+                continue
 
         # 检查忽略模式
         try:
