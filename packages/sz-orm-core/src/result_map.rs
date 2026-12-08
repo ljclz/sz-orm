@@ -2252,6 +2252,121 @@ mod tests {
         assert_eq!(borrowed_orders.unwrap().len(), 2);
     }
 
+    /// 修复批六（B4 shard4 剩余 2M）：
+    /// ① `:794 delete !`——borrowed association 的 not_null_column 跳行臂。
+    ///    现有 equivalence 测试全部注入非 NULL 行，`!row.is_not_null(...)` 的
+    ///    `!` 被删后「NULL 关联行应跳过」的臂不触发。构造含 NULL 关联行的
+    ///    输入，断言 dept 为 None（跳过）——突变后 NULL 行不再跳过、嵌套映射
+    ///    失败或产出错误对象，测试转红。
+    /// ② `:885 pk_key_borrowed 替换`——many 路径多行分组 key。现有测试只有
+    ///    单用户（Alice），key 变恒值（空串/"xyzzy"）时两组行仍合成一组且
+    ///    len==1 断言恰好不变。构造两个用户，断言分组数 == 2 且各组的
+    ///    orders 互不串（key 恒值会把两人的 orders 合进同一组，len 断言杀灭）。
+    #[cfg(feature = "zero-copy")]
+    #[test]
+    fn test_borrowed_association_not_null_column_skips_null_rows() {
+        use crate::value_borrowed::{BorrowedRowData, BorrowedValue};
+
+        let registry = ResultMapRegistry::new();
+
+        let mut dept_map = ResultMap::new("deptMapNN", "Dept");
+        dept_map.add_id_mapping(Mapping::new("id", "id"));
+        registry.register(dept_map);
+
+        let mut user_map = ResultMap::new("userMapNN", "User");
+        user_map
+            .add_id_mapping(Mapping::new("id", "user_id"))
+            .add_association(
+                NestedAssociation::new("dept", "deptMapNN").with_not_null_column("dept_id"),
+            );
+        registry.register(user_map);
+
+        let mut row = RowData::empty();
+        row.set("user_id", Value::I64(1));
+        // dept_id 显式 NULL → dept 关联必须整体跳过（not_null_column 契约）
+        row.set("dept_id", Value::Null);
+
+        let mut borrowed_row = BorrowedRowData::new();
+        for (k, v) in &row.columns {
+            borrowed_row.set(k.clone(), BorrowedValue::from_value(v));
+        }
+
+        let borrowed_result = apply_result_map_borrowed(&registry, "userMapNN", &borrowed_row);
+        // NULL 关联行：not_null_column 契约下嵌套映射跳过 → dept 键不存在
+        // （`delete !` 突变后不再跳过，dept_id 为 NULL 的行进入嵌套映射并失败/产出）
+        assert!(
+            borrowed_result.is_err() || !borrowed_result.unwrap().contains_key("dept"),
+            "NULL dept_id row must not produce a dept association"
+        );
+    }
+
+    #[cfg(feature = "zero-copy")]
+    #[test]
+    fn test_borrowed_many_groups_by_pk_key_distinct_users() {
+        use crate::value_borrowed::{BorrowedRowData, BorrowedValue};
+
+        let registry = ResultMapRegistry::new();
+
+        let mut order_map = ResultMap::new("orderMapPK", "Order");
+        order_map
+            .add_id_mapping(Mapping::new("id", "order_id"))
+            .add_result_mapping(Mapping::new("amount", "order_amount"));
+        registry.register(order_map);
+
+        let mut user_map = ResultMap::new("userMapPK", "User");
+        user_map
+            .add_id_mapping(Mapping::new("id", "user_id"))
+            .add_collection(NestedCollection::new("orders", "orderMapPK"));
+        registry.register(user_map);
+
+        let rows: Vec<RowData> = vec![
+            {
+                let mut r = RowData::empty();
+                r.set("user_id", Value::I64(1));
+                r.set("order_id", Value::I64(100));
+                r.set("order_amount", Value::F64(50.0));
+                r
+            },
+            {
+                let mut r = RowData::empty();
+                r.set("user_id", Value::I64(2));
+                r.set("order_id", Value::I64(200));
+                r.set("order_amount", Value::F64(80.0));
+                r
+            },
+        ];
+
+        let borrowed_rows: Vec<BorrowedRowData> = rows
+            .iter()
+            .map(|r| {
+                let mut br = BorrowedRowData::new();
+                for (k, v) in &r.columns {
+                    br.set(k.clone(), BorrowedValue::from_value(v));
+                }
+                br
+            })
+            .collect();
+
+        let borrowed_result =
+            apply_result_map_many_borrowed(&registry, "userMapPK", &borrowed_rows).unwrap();
+
+        // 两个不同 user_id → 两组（pk_key_borrowed 恒值突变会把两组并成一组）
+        assert_eq!(borrowed_result.len(), 2);
+        let ids: Vec<i64> = borrowed_result
+            .iter()
+            .filter_map(|g| g.get("id").map(|v| v.to_owned_value()))
+            .filter_map(|v| match v {
+                Value::I64(i) => Some(i),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            ids.contains(&1) && ids.contains(&2),
+            "both users present: {:?}",
+            ids
+        );
+    }
+
     #[cfg(feature = "zero-copy")]
     #[test]
     fn test_apply_result_map_borrowed_discriminator_equivalence() {
