@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-08 会话szorm-legion-sentinel-8（哨兵巡检轮 8——双 push 并存观察+监护；哨兵线；45min cron automation-867c47b9）
+  base: f62c2675
+  write-set: CLAIMS.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（监护双 push——我方 2313001+B4 线 2313086，均 gate 第 4 关）
+
 - 2026-12-08 会话szorm-legion-pushclose-1（G12 知识图谱刷新收尾批——LEGION-1-C 合并后 Security.md 节点补录（gate 第 11 关 ADR-0001 拒 push 根因）；总控线代行 push 批延续）
   base: 84c05b09
   write-set: CLAIMS.md; docs/knowledge-map.json; docs/通信板.md
