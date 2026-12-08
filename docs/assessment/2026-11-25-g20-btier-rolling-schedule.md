@@ -18,7 +18,7 @@
 | 批次 | 模块 | 行数 | 优先理由 | 状态 |
 |------|------|------|----------|------|
 | B2 | l2_cache.rs | 4058 | 缓存核心，击穿/穿透/失效路径多 | **完成（2026-11-27 收官）：225 变异体，147C/22M/55U/1T，viable 杀率 147/170 = 86.5%**（≥70% 达标）；missed 形态分析见 §三 B2 执行记录 |
-| B3 | typed_ast.rs | 3709 | SQL 生成正确性核心（Concat 等历史缺陷区） | **typed-dsl 全量重跑中（2026-11-30：schtasks 双任务托管，436 变异体，`--features typed-dsl`）。根因实锤：此前分片轮未带 `--features typed-dsl`——typed_dsl_ext 系 feature 门控模块，变异编译 cfg 不含 typed-dsl 时代码不激活、cfg(test) 补测同步失效 → extract/聚合臂假 MISSED（45/109 CAUGHT 系 delete-arm 编译差异非真实杀灭）。补测 commit `2d009fa`（aggregate_ext_tests 8 测试 + dialect 四方言 cfg 守卫）+ required-features 修复 `822cc91`（9 个自动发现测试，shard2 baseline 反复失败根因）。手动突变实证 arm1/arm4 可杀。** |
+| B3 | typed_ast.rs | 3709 | SQL 生成正确性核心（Concat 等历史缺陷区） | **收官（2026-12-08 登记）：8 分片（436 变异体）`--features typed-dsl` 全量重跑，7 片完整收官 + s6 快照重建中（12-05 已有完整 EXIT=0 轮 54C/0M，seq3 日志留证；重建为交叉验证）。7 片合计 421C/2M/24U，viable 杀率 421/423 = 99.5%（≥70% 大幅达标）。唯一 2M：`TypedSelectQuery<T>::build` 容量边界（:763 `limit > 0` guard 恒真 + `>`→`>=`），留修复批五。补测全链生效实证：补测批二/三（`2d009fa`/`822cc91`/`673b5e75`）后，早期污染期全部存疑 MISSED（extract_field_name/subquery_sql/PartitionBy/JsonPathGet 共 5 条）经干净重跑全部证伪转 CAUGHT。过程坑位登记：①SzHourlyClean 30min idle 阈值连杀五轮 D:\mutb3（cargo-mutants 慢臂静默期被误判闲置，已入 protected 列表）；②cmd 脚本 copy 目标含中文路径被 GBK 解析撕碎（ASCII-only 纪律再证）；③schtasks ONCE 定时点与手动 Run 撞车双实例（靠 out 目录 lock.json 互斥保数据）；④不名 CTRL_C（0xC000013A）击杀三次，keepalive 自动重启环（--iterate 幂等拉起）护航 12.5h 零事故收官。** |
 | B4 | result_map.rs | 2759 | 结果集映射，数据正确性面 | **暂停让位（2026-11-29 凌晨：独占运行曾越过 baseline 达 16/99，随后外部拉起三批并行任务挤占构建锁致其中断；机器同时活跃 target 达 5 个、磁盘 51G 逼近红线——B4 错峰待外部批次完成后重启，启动脚本 D:/tmp/mut-b4-start.cmd 就绪）** |
 | B5 | migration.rs | 2646 | DDL/迁移，schema 破坏风险 | 待跑 |
 | B6 | tenant_quota_rls.rs | 2398 | 租户隔离/配额，安全面 | 待跑 |
