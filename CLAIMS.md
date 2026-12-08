@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-08 会话szorm-legion-sentinel-2（哨兵巡检轮 2——五步例行巡检零异常登记；哨兵线；45min cron automation-867c47b9）
+  base: 6bd70617
+  write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（本轮提交巡检行后补收官行）
+
 - 2026-12-08 会话szorm-legion-sentinel-1（哨兵巡检轮 1——五步巡检+F2 关闭登记+通信板巡检行；哨兵线；45min cron automation-867c47b9）
   base: 95d8592c
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
