@@ -11,6 +11,8 @@
   base: 2c9408cd（前移重登记——1-C 合并 2c9408cd 推进基线，claim-gate 红后重登记）
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; AGENTS.md
   禁改: src/**; crates/**; packages/**; cli/**; examples/**; tests/**; scripts/**; .gitignore; docs/assessment/**（发现登记不越权自修）
+  权威收官记录（总控 2026-12-08）：启用三件齐（提示词定稿/cron automation-867c47b9/首轮巡检）+remediation 收编链 A/B/C 三批闭环（F1/F3 verified，merge 2c9408cd 核验）。
+  轮末状态：收官（待派发=0——挂起项旁路：worktree 回收/stray 日志删除/push 待所有者，唤醒方=所有者指令或哨兵升级）
 - 2026-12-08 会话szorm-legion-census-1（remediation 分支收编盘点批 LEGION-1-A——fix/production-readiness-remediation 57 commits 盘点+主树脏区归属判读+合并风险评级；只读盘点线；总控派发）
   base: 6ff172eb
   write-set: （只读盘点线，零写权——回执返回总控，素材落 docs/legion/由总控线代为落盘）
@@ -26,6 +28,8 @@
   write-set: （主树合并作业：merge commit+AGENTS.md 冲突解算；禁 push；.gitignore 与两份未跟踪源头文档按 blob 哈希核对后由合并吸收）
   禁改: push；remediation worktree
   轮末状态：收官（回执已交付总控并机械核验通过：2c9408cd merge 双亲正确，AGENTS.md 增量节+MSRV 共存，树净，core lib 2918 passed，G18 只读复检 EXIT=0——总控复核 2026-12-08）
+
+> 豁免登记（三件套，2026-12-08）：本条总控收官 commit 仅含 CLAIMS.md 自身收官行——收官动作使活跃声明区为空，claim-gate precommit 必然红（暂存非空+无活跃声明）；此为门禁自指边界，非越界（staged 面仅 CLAIMS.md 一文件，write-set 内自指）。理由登记于通信板 18:55 行同批。
 
 ## 历史声明
 
