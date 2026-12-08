@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-08 会话szorm-legion-sentinel-4（哨兵巡检轮 4——五步巡检+他线悬置收官登记 F4；哨兵线；45min cron automation-867c47b9）
+  base: 59386f83
+  write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
+  禁改: 其余全部（planclosure 条目收官归其本人/总控）
+  轮末状态：在途（本轮提交后补收官行）
+
 - 2026-12-08 会话legion-refinery-planclosure（生产就绪计划收口标记批；提炼线受所有者指示核验）
   base: 97146d0b660b（登记核销 OK——HEAD..HEAD 零他人改动）
   write-set: CLAIMS.md; docs/superpowers/plans/2026-11-30-production-readiness-remediation.md
