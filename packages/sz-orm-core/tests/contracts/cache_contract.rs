@@ -70,13 +70,15 @@ fn test_cache_exists_contract() {
 #[test]
 fn test_cache_set_with_ttl_expires_contract() {
     let cache = MemoryCache::new();
+    // TTL 取 200ms：高负载下（并行 cargo-mutants 多实例）线程调度可能延迟数十毫秒，
+    // 50ms 会在 set→get 之间被调度饿死导致第一断言假红（2026-12-01 B3 分片 baseline EXIT=4 根因）
     cache
-        .set("k1", b"v1".to_vec(), Some(Duration::from_millis(50)))
+        .set("k1", b"v1".to_vec(), Some(Duration::from_millis(200)))
         .unwrap();
     assert!(cache.get("k1").unwrap().is_some());
 
-    // 等待 TTL 过期
-    std::thread::sleep(Duration::from_millis(100));
+    // 等待 TTL 过期（sleep 300ms > 200ms，含调度抖动裕量）
+    std::thread::sleep(Duration::from_millis(300));
     // 过期后应返回 None
     assert!(
         cache.get("k1").unwrap().is_none(),
@@ -97,10 +99,10 @@ fn test_cache_set_without_ttl_persists_contract() {
 fn test_cache_expire_sets_ttl_contract() {
     let cache = MemoryCache::new();
     cache.set("k1", b"v1".to_vec(), None).unwrap();
-    // 为已有键设置 TTL
-    cache.expire("k1", Duration::from_millis(50)).unwrap();
+    // 为已有键设置 TTL（200ms + 300ms sleep，同 test_cache_set_with_ttl_expires_contract 的抗负载裕量）
+    cache.expire("k1", Duration::from_millis(200)).unwrap();
 
-    std::thread::sleep(Duration::from_millis(100));
+    std::thread::sleep(Duration::from_millis(300));
     assert!(cache.get("k1").unwrap().is_none());
 }
 

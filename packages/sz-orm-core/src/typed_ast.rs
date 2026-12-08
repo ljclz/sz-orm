@@ -3669,6 +3669,35 @@ mod tests {
         assert!(sql.contains("OFFSET") || sql.contains("LIMIT"));
     }
 
+    /// 修复批五（B3 shard2 2M）：offset/limit 页码推导边界——
+    /// ① `offset = limit` 恰好第 2 页（guard 真值路径：`Some(offset) if limit > 0`）；
+    /// ② `offset = 0` 回退第 1 页（`offset / limit = 0`）。
+    /// 突变 `if limit > 0` → `if true` 时 ①不变（仍是真路径），需 ②offset=0 臂
+    /// 反向钉死：offset=0 时 page=1，`LIMIT 10 OFFSET 0`。
+    /// 突变 `>` → `>=` 时 `limit=0` 臂进入除零——但 limit setter 已 clamp
+    /// `n.min(MAX_LIMIT)`，`limit(0)` 仍为 0，故 ③`limit(0)` 不得 panic
+    /// （除零臂被 `>=` 突变后 `0 >= 0` 为真 → `0/0` panic，测试杀灭之）。
+    #[test]
+    fn test_t6_pagination_page_derivation_boundaries() {
+        let dialect = MySqlDialect;
+
+        // ① offset=10, limit=10 → page 2 → OFFSET 10
+        let q = TypedSelectQuery::<UsersTable>::new().limit(10).offset(10);
+        let (sql, _) = q.build(&dialect);
+        assert_eq!(sql, "SELECT * FROM `users` LIMIT 10 OFFSET 10");
+
+        // ② offset=0, limit=10 → page 1 → OFFSET 0
+        let q = TypedSelectQuery::<UsersTable>::new().limit(10).offset(0);
+        let (sql, _) = q.build(&dialect);
+        assert_eq!(sql, "SELECT * FROM `users` LIMIT 10 OFFSET 0");
+
+        // ③ limit=0（setter clamp 不产生非零）→ guard 假路径 → page 1 → OFFSET 0
+        //    （`>`→`>=` 突变会在此除零 panic）
+        let q = TypedSelectQuery::<UsersTable>::new().limit(0).offset(20);
+        let (sql, _) = q.build(&dialect);
+        assert_eq!(sql, "SELECT * FROM `users` LIMIT 0 OFFSET 0");
+    }
+
     #[test]
     fn test_t6_select_multiple_filters() {
         let dialect = MySqlDialect;

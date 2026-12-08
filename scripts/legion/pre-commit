@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# pre-commit（产出件，v0.1.5 批）——轻量层，不重复 gate.sh 全量
+# 安装（启用时，须经所有者确认）：cp scripts/legion/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+# 层次：gate.sh 六检查 = push 前（quick_pr.sh 自测）承担；本钩子只做两层快检：
+#   ①claim-gate precommit：暂存必须在本人活跃 write-set 内（禁 git add -A 的门禁化，AGENTS「Legion 增量」节）
+#   ②PHP lint 快检：只 lint 本次暂存的 .php 文件（快于 gate.sh 全量扫描）
+# 豁免：--no-verify 须按三件套登记（docs/legion/门禁清单.md「跨批碰撞」节），缺登记=绕门（最高级别违规）。
+set -u
+cd "$(git rev-parse --show-toplevel)"
+
+FAIL=0
+
+# ── 第 8 关 claim-gate：write-set 租约（暂存非空时生效；CLAIMS 自身豁免） ──
+if command -v python >/dev/null 2>&1; then
+  python scripts/legion/claim-gate.py precommit --cwd "$(pwd)"
+  [ $? -eq 0 ] || FAIL=1
+else
+  echo "[pre-commit][warn] python 不可用，claim-gate 跳过（显式降级登记于 docs/legion/门禁清单.md）"
+fi
+
+# ── PHP lint 快检：仅暂存的 .php ──
+if command -v php >/dev/null 2>&1; then
+  STAGED_PHP=$(git diff --cached --name-only --diff-filter=ACMR | grep '\.php$' || true)
+  if [ -n "$STAGED_PHP" ]; then
+    LINT_OUT=$(echo "$STAGED_PHP" | xargs -n1 php -l 2>&1 | grep -v '^No syntax errors' || true)
+    if [ -n "$LINT_OUT" ]; then
+      echo "$LINT_OUT"
+      echo "[pre-commit] FAIL: 暂存 PHP 语法错误（G-php-lint 快检）"
+      FAIL=1
+    fi
+  fi
+fi
+
+if [ "$FAIL" -eq 0 ]; then
+  echo "[pre-commit] PASS（claim-gate + PHP lint 快检；push 前仍须 bash scripts/gate.sh 全量）"
+fi
+exit $FAIL
