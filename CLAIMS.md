@@ -8,7 +8,7 @@
 ## 活跃声明
 
 - 2026-12-08 会话szorm-legion-supervisor-1（总控启用批 LEGION-1——CLAIMS/通信板/发现清单/总控提示词/哨兵 cron/首轮巡检+remediation 收编盘点派发；总控线；所有者 2026-12-08 总控启用指令）
-  base: e5ca75e5（前移重登记——本人 e5ca75e5 提交推进基线，claim-gate 红后重登记）
+  base: 2c9408cd（前移重登记——1-C 合并 2c9408cd 推进基线，claim-gate 红后重登记）
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; AGENTS.md
   禁改: src/**; crates/**; packages/**; cli/**; examples/**; tests/**; scripts/**; .gitignore; docs/assessment/**（发现登记不越权自修）
 - 2026-12-08 会话szorm-legion-census-1（remediation 分支收编盘点批 LEGION-1-A——fix/production-readiness-remediation 57 commits 盘点+主树脏区归属判读+合并风险评级；只读盘点线；总控派发）
@@ -25,7 +25,7 @@
   base: 77599e77
   write-set: （主树合并作业：merge commit+AGENTS.md 冲突解算；禁 push；.gitignore 与两份未跟踪源头文档按 blob 哈希核对后由合并吸收）
   禁改: push；remediation worktree
-  轮末状态：在途（句柄 1=合回 main 子代理）
+  轮末状态：收官（回执已交付总控并机械核验通过：2c9408cd merge 双亲正确，AGENTS.md 增量节+MSRV 共存，树净，core lib 2918 passed，G18 只读复检 EXIT=0——总控复核 2026-12-08）
 
 ## 历史声明
 
