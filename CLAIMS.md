@@ -11,19 +11,19 @@
   base: 00c654bb
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
-  轮末状态：在途（push6 推 2 账本 commit——网络恢复窗口）
+  轮末状态：收官（push6 [ACCEPT]，2 commit 已推达远端；剩 6704528d 由 push7 在途）
 
 - 2026-12-09 会话szorm-legion-sentinel-11（哨兵巡检轮 11——收官 commit 8aa2ef52 推送监护；哨兵线；45min cron automation-867c47b9）
   base: 8aa2ef52
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
-  轮末状态：在途（push5 收官 commit 推送中+B4-final4 并行观察）
+  轮末状态：收官（监护使命完成——8aa2ef52 已推达远端）
 
 - 2026-12-09 会话szorm-legion-pushclose-2（push 全链收官登记批——监护链 6 条目补收官+F4 代核验收官+通信板收官行；总控线；本轮 commit 后即收官）
   base: 2539fc28（前移重登记——B4 线 2539fc28 扫入本会话未提交收官编辑，基线推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
-  轮末状态：在途（本 commit 即收官动作，随提交完成）
+  轮末状态：收官（8aa2ef52 已落库并推达远端，2026-12-09 03:41 核验）
 
 - 2026-12-09 会话szorm-legion-sentinel-10（哨兵巡检轮 10——push 主链成功核验+补推 2 ledger commit；哨兵线；45min cron automation-867c47b9）
   base: f7d8f00a
