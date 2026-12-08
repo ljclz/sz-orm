@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-08 会话szorm-legion-sentinel-5（哨兵巡检轮 5——push 监护+争锁诊断登记；哨兵线=总控线代行 push 批延续；45min cron automation-867c47b9）
+  base: 6f6158c9
+  write-set: CLAIMS.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（监护 push gate.ps1——后台等待循环在挂）
+
 - 2026-12-08 会话szorm-legion-sentinel-4（哨兵巡检轮 4——五步巡检+他线悬置收官登记 F4；哨兵线；45min cron automation-867c47b9）
   base: 59386f83
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
