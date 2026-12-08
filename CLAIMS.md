@@ -1,0 +1,27 @@
+# sz-orm CLAIMS — 并行线声明与 write-set 租约
+
+> 军法：会话开工先登记本条目；提交前跑 `python scripts/legion/claim-gate.py precommit`
+> （暂存必须在本人活跃 write-set 内）；write-set 基线=`base:` 字段（登记时 HEAD），
+> 基线内他人改动=登记被拒并授权入账重登记。禁 `git add -A`。
+> kit v0.4 claim-gate 已随 B 梯反哺批 fd1f40ba 落仓（红绿 15 案 PASS，2026-12-08 本会话复跑 PASS）。
+
+## 活跃声明
+
+- 2026-12-08 会话szorm-legion-supervisor-1（总控启用批 LEGION-1——CLAIMS/通信板/发现清单/总控提示词/哨兵 cron/首轮巡检+remediation 收编盘点派发；总控线；所有者 2026-12-08 总控启用指令）
+  base: 6ff172eb
+  write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; AGENTS.md
+  禁改: src/**; crates/**; packages/**; cli/**; examples/**; tests/**; scripts/**; .gitignore; docs/assessment/**（发现登记不越权自修）
+- 2026-12-08 会话szorm-legion-census-1（remediation 分支收编盘点批 LEGION-1-A——fix/production-readiness-remediation 57 commits 盘点+主树脏区归属判读+合并风险评级；只读盘点线；总控派发）
+  base: 6ff172eb
+  write-set: （只读盘点线，零写权——回执返回总控，素材落 docs/legion/由总控线代为落盘）
+  禁改: 全仓（只读）
+  轮末状态：收官（盘点回执已交付总控，待派发=0）
+- 2026-12-08 会话szorm-legion-merge-1（remediation 收口合并批 LEGION-1-B——worktree 内补录源头文档+merge main 解 3 处文档冲突+cargo check/test 回归+G18 --fix；实施线；总控派发）
+  base: 85415779（作业区=remediation worktree，非主树）
+  write-set: （worktree 隔离作业：D:\www\test\鲜视达\rust\sz-orm-remediation 内全部改动；主树零写权，回执由总控落账）
+  禁改: 主树 D:\www\test\鲜视达\rust\sz-orm 工作区；禁 push
+  轮末状态：在途（句柄 1=merge 收口子代理）
+
+## 历史声明
+
+（无——本 CLAIMS.md 2026-12-08 由总控启用批创建，此前本仓无 Legion 租约账本。fd1f40ba 仅落了 scripts/legion 三件，AGENTS 增量节漏装，见发现清单 F1。）
