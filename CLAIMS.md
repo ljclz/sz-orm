@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-sentinel-17（哨兵巡检轮 17——他线判定即授权执行批接入+push9 监护；哨兵线；45min cron automation-867c47b9）
+  base: 36971df8
+  write-set: CLAIMS.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（push9 推送 36971df8 在途）
+
 - 2026-12-09 会话提炼线-Legion项目工程治理线（判定即授权执行批——所有者 06:1x 授权：三 worktree 回收+F5 代核验+B4 代收官+候选 14 落 kit；本批后收官）
   base: a175cefc
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; AGENTS.md
