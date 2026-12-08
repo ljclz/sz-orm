@@ -11,7 +11,7 @@
   base: f8811a02
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
-  轮末状态：在途（本轮提交巡检行后补收官行）
+  轮末状态：收官（待派发=0）
 
 - 2026-12-08 会话szorm-legion-sentinel-2（哨兵巡检轮 2——五步例行巡检零异常登记；哨兵线；45min cron automation-867c47b9）
   base: 6bd70617
