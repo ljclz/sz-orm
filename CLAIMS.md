@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-sentinel-9（哨兵巡检轮 9——三 push 并存盘点（B4 重试+僵死首推+我方）；哨兵线；45min cron automation-867c47b9）
+  base: 36dca7a8
+  write-set: CLAIMS.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（监护三 push 并存——45min 后仍并存则升级发现清单）
+
 - 2026-12-08 会话szorm-legion-sentinel-8（哨兵巡检轮 8——双 push 并存观察+监护；哨兵线；45min cron automation-867c47b9）
   base: f62c2675
   write-set: CLAIMS.md; docs/通信板.md
