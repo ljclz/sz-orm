@@ -7,6 +7,11 @@
 
 ## 活跃声明
 
+- 2026-12-08 会话legion-refinery-planclosure（生产就绪计划收口标记批；提炼线受所有者指示核验）
+  base: 97146d0b660b（登记核销 OK——HEAD..HEAD 零他人改动）
+  write-set: CLAIMS.md; docs/superpowers/plans/2026-11-30-production-readiness-remediation.md
+  轮末状态：在途（随本批提交收官）
+
 - 2026-12-08 会话szorm-legion-sentinel-3（哨兵巡检轮 3——五步例行零异常登记；哨兵线；45min cron automation-867c47b9）
   base: f8811a02
   write-set: CLAIMS.md; docs/通信板.md

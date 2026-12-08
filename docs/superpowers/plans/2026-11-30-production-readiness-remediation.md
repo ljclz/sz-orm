@@ -1,5 +1,12 @@
 # sz-orm Production Readiness Remediation Implementation Plan
 
+> **⚠️ 状态：已完成并合入 main（2026-12-08 收口标记，Legion 反哺批孤儿工件核验时补记）**
+> - 执行：worktree `sz-orm-remediation`（分支 `fix/production-readiness-remediation`），29+1 提交，按本计划 Task 1~20 逐项实施；
+> - 复测：v11.0.0 生产就绪整改复测（2026-12-01）——12773 passed / 0 failed（451 套件），详见 AGENTS「v11.0.0 生产就绪整改复测」表；
+> - 合入：LEGION-1-C 收口批 merge `2c9408cd`（fix/production-readiness-remediation@b16f0c01 并入主树，main 领先 0 提交=全量合入）；
+> - 抽验：Task 1 CTE 修复 20 提交在 main / Task 15 MSRV=1.94 已生效 / 评估报告在位；
+> - 本文件自此为**历史底册**——后续生产就绪项以任务账本新条目为准，勿在本文件续写。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 将 sz-orm 从“功能广度领先但生产正确性不足”的状态推进到可承载关键企业业务的就绪状态。
