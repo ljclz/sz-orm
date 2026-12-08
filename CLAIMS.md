@@ -8,7 +8,7 @@
 ## 活跃声明
 
 - 2026-12-08 会话szorm-legion-supervisor-1（总控启用批 LEGION-1——CLAIMS/通信板/发现清单/总控提示词/哨兵 cron/首轮巡检+remediation 收编盘点派发；总控线；所有者 2026-12-08 总控启用指令）
-  base: 6ff172eb
+  base: 77599e77（前移重登记——LEGION-1 落库 commit 推进基线）
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; AGENTS.md
   禁改: src/**; crates/**; packages/**; cli/**; examples/**; tests/**; scripts/**; .gitignore; docs/assessment/**（发现登记不越权自修）
 - 2026-12-08 会话szorm-legion-census-1（remediation 分支收编盘点批 LEGION-1-A——fix/production-readiness-remediation 57 commits 盘点+主树脏区归属判读+合并风险评级；只读盘点线；总控派发）
