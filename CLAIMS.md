@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话提炼线-Legion项目工程治理线（判定即授权执行批——所有者 06:1x 授权：三 worktree 回收+F5 代核验+B4 代收官+候选 14 落 kit；本批后收官）
+  base: a175cefc
+  write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; AGENTS.md
+  禁改: 其余全部（packages/**、crate 源码零触碰）
+  轮末状态：收官（待派发=0——三树回收+F5 verified 完成；worktree list 余 1=主树）
+
 - 2026-12-09 会话szorm-legion-sentinel-14（哨兵巡检轮 14——例行零异常+F4 verified 登记；哨兵线；45min cron automation-867c47b9）
   base: 16b391aa
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
