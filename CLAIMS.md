@@ -11,43 +11,43 @@
   base: f7d8f00a
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
-  轮末状态：在途（补推 push4 在途+B4 重试观察）
+  轮末状态：收官（push 全链落库 未推送=0——origin/main=5ecd2923==本地，双 push 竞态自然收敛实证）
 
 - 2026-12-09 会话szorm-legion-sentinel-9（哨兵巡检轮 9——三 push 并存盘点（B4 重试+僵死首推+我方）；哨兵线；45min cron automation-867c47b9）
-  base: 36dca7a8
+  base: df5938bb（前移重登记——监护使命已随 push 全链收敛完成，补收官行；F3/L11 同族补正）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
-  轮末状态：在途（监护三 push 并存——45min 后仍并存则升级发现清单）
+  轮末状态：收官（三 push 并存已收敛——push 主链+补推+b4 重试全部落库/退出，未推送=0，2026-12-09 01:56 哨兵轮 10 核验）
 
 - 2026-12-08 会话szorm-legion-sentinel-8（哨兵巡检轮 8——双 push 并存观察+监护；哨兵线；45min cron automation-867c47b9）
   base: f62c2675
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
-  轮末状态：在途（监护双 push——我方 2313001+B4 线 2313086，均 gate 第 4 关）
+  轮末状态：收官（监护使命完成——push 全链落库未推送=0，2026-12-09 01:56 核验）
 
 - 2026-12-08 会话szorm-legion-pushclose-1（G12 知识图谱刷新收尾批——LEGION-1-C 合并后 Security.md 节点补录（gate 第 11 关 ADR-0001 拒 push 根因）；总控线代行 push 批延续）
   base: 84c05b09
   write-set: CLAIMS.md; docs/knowledge-map.json; docs/通信板.md
   禁改: packages/**（result_map.rs=B4 线领地，其 WIP 挡 push 属正常门禁语义，等其提交后重推）
-  轮末状态：在途（图谱刷新 commit 后重推 push——B4 WIP 仍在，预期同位再拦，届时转挂起等 B4）
+  轮末状态：收官（图谱修复 f62c2675 已落库并随主链推送成功）
 
 - 2026-12-08 会话szorm-legion-sentinel-7（哨兵巡检轮 7——push 监护例行轮（gate 第 10 关）；哨兵线；45min cron automation-867c47b9）
   base: 1d886d5d
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
-  轮末状态：在途（监护 push——gate 第 10 关 feature 全组合编译中）
+  轮末状态：收官（监护使命完成——push 主链 [ACCEPT] 落库）
 
 - 2026-12-08 会话szorm-legion-sentinel-6（哨兵巡检轮 6——push 监护+B4 脏区登记 F5；哨兵线；45min cron automation-867c47b9）
   base: 2558ef90
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部（B4 result_map.rs 属该线领地，只登记不触碰）
-  轮末状态：在途（监护 push gate.ps1——第 4 关 test 运行中）
+  轮末状态：收官（监护使命完成——push 主链 [ACCEPT] 落库）
 
 - 2026-12-08 会话szorm-legion-sentinel-5（哨兵巡检轮 5——push 监护+争锁诊断登记；哨兵线=总控线代行 push 批延续；45min cron automation-867c47b9）
   base: 6f6158c9
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
-  轮末状态：在途（监护 push gate.ps1——后台等待循环在挂）
+  轮末状态：收官（监护使命完成——push 主链 [ACCEPT] 落库）
 
 - 2026-12-08 会话szorm-legion-sentinel-4（哨兵巡检轮 4——五步巡检+他线悬置收官登记 F4；哨兵线；45min cron automation-867c47b9）
   base: 59386f83
@@ -58,7 +58,8 @@
 - 2026-12-08 会话legion-refinery-planclosure（生产就绪计划收口标记批；提炼线受所有者指示核验）
   base: 97146d0b660b（登记核销 OK——HEAD..HEAD 零他人改动）
   write-set: CLAIMS.md; docs/superpowers/plans/2026-11-30-production-readiness-remediation.md
-  轮末状态：在途（随本批提交收官）
+  权威收官记录（总控代核验 2026-12-09，F4 处置）：提交 59386f83 已核验落库（12 insertions 双文件在位，轮 4 机械核验）——本条目收官由总控按 F4 登记的代核验路径补写，该线本人后续可勘误。
+  轮末状态：收官（总控代核验收官，F4 处置）
 
 - 2026-12-08 会话szorm-legion-sentinel-3（哨兵巡检轮 3——五步例行零异常登记；哨兵线；45min cron automation-867c47b9）
   base: f8811a02
