@@ -11,7 +11,7 @@
   base: 59386f83
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部（planclosure 条目收官归其本人/总控）
-  轮末状态：在途（本轮提交后补收官行）
+  轮末状态：收官（待派发=0——F4 已登记移交，不属本哨兵派发面）
 
 - 2026-12-08 会话legion-refinery-planclosure（生产就绪计划收口标记批；提炼线受所有者指示核验）
   base: 97146d0b660b（登记核销 OK——HEAD..HEAD 零他人改动）
