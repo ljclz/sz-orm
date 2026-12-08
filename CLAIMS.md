@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-08 会话szorm-legion-pushclose-1（G12 知识图谱刷新收尾批——LEGION-1-C 合并后 Security.md 节点补录（gate 第 11 关 ADR-0001 拒 push 根因）；总控线代行 push 批延续）
+  base: 84c05b09
+  write-set: CLAIMS.md; docs/knowledge-map.json; docs/通信板.md
+  禁改: packages/**（result_map.rs=B4 线领地，其 WIP 挡 push 属正常门禁语义，等其提交后重推）
+  轮末状态：在途（图谱刷新 commit 后重推 push——B4 WIP 仍在，预期同位再拦，届时转挂起等 B4）
+
 - 2026-12-08 会话szorm-legion-sentinel-7（哨兵巡检轮 7——push 监护例行轮（gate 第 10 关）；哨兵线；45min cron automation-867c47b9）
   base: 1d886d5d
   write-set: CLAIMS.md; docs/通信板.md

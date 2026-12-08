@@ -1,8 +1,8 @@
 {
  "schema": "sz-orm.knowledge-map/1.0",
  "generated_for_version": "11.0.0",
- "node_count": 185,
- "edge_count": 213,
+ "node_count": 186,
+ "edge_count": 214,
  "node_types": [
   "adr",
   "crate",
@@ -1053,6 +1053,12 @@
    "type": "doc",
    "label": "竞品对比",
    "path": "docs/sz-orm与同类产品对比分析.md"
+  },
+  {
+   "id": "doc:docs/Security.md",
+   "type": "doc",
+   "label": "安全策略",
+   "path": "docs/Security.md"
   },
   {
    "id": "doc:docs/API-STABILITY.md",
@@ -2132,6 +2138,11 @@
   },
   {
    "source": "doc:docs/sz-orm与同类产品对比分析.md",
+   "target": "project:sz-orm",
+   "type": "documents"
+  },
+  {
+   "source": "doc:docs/Security.md",
    "target": "project:sz-orm",
    "type": "documents"
   },
