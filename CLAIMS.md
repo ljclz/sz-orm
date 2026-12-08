@@ -8,7 +8,7 @@
 ## 活跃声明
 
 - 2026-12-08 会话szorm-legion-supervisor-1（总控启用批 LEGION-1——CLAIMS/通信板/发现清单/总控提示词/哨兵 cron/首轮巡检+remediation 收编盘点派发；总控线；所有者 2026-12-08 总控启用指令）
-  base: 77599e77（前移重登记——LEGION-1 落库 commit 推进基线）
+  base: e5ca75e5（前移重登记——本人 e5ca75e5 提交推进基线，claim-gate 红后重登记）
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; AGENTS.md
   禁改: src/**; crates/**; packages/**; cli/**; examples/**; tests/**; scripts/**; .gitignore; docs/assessment/**（发现登记不越权自修）
 - 2026-12-08 会话szorm-legion-census-1（remediation 分支收编盘点批 LEGION-1-A——fix/production-readiness-remediation 57 commits 盘点+主树脏区归属判读+合并风险评级；只读盘点线；总控派发）
@@ -20,7 +20,12 @@
   base: 85415779（作业区=remediation worktree，非主树）
   write-set: （worktree 隔离作业：D:\www\test\鲜视达\rust\sz-orm-remediation 内全部改动；主树零写权，回执由总控落账）
   禁改: 主树 D:\www\test\鲜视达\rust\sz-orm 工作区；禁 push
-  轮末状态：在途（句柄 1=merge 收口子代理）
+  轮末状态：收官（回执已交付总控并机械核验通过：129df880/85e73f78/b16f0c01 三 commit 真实，merge 双亲正确，树净，README 双语 21767 在位，core lib 2918 passed——总控复核 2026-12-08）
+- 2026-12-08 会话szorm-legion-merge2-1（remediation 合回 main 批 LEGION-1-C——主树 merge fix/production-readiness-remediation@b16f0c01+AGENTS.md 双边保留解冲突+cargo check/test 回归+check-metrics-real 只读复检；实施线；总控派发）
+  base: 77599e77
+  write-set: （主树合并作业：merge commit+AGENTS.md 冲突解算；禁 push；.gitignore 与两份未跟踪源头文档按 blob 哈希核对后由合并吸收）
+  禁改: push；remediation worktree
+  轮末状态：在途（句柄 1=合回 main 子代理）
 
 ## 历史声明
 
