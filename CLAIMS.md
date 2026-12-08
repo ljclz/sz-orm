@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-sentinel-12（哨兵巡检轮 12——网络恢复窗口 push6；哨兵线；45min cron automation-867c47b9）
+  base: 00c654bb
+  write-set: CLAIMS.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（push6 推 2 账本 commit——网络恢复窗口）
+
 - 2026-12-09 会话szorm-legion-sentinel-11（哨兵巡检轮 11——收官 commit 8aa2ef52 推送监护；哨兵线；45min cron automation-867c47b9）
   base: 8aa2ef52
   write-set: CLAIMS.md; docs/通信板.md
