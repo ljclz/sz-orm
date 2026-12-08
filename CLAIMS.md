@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-pushclose-2（push 全链收官登记批——监护链 6 条目补收官+F4 代核验收官+通信板收官行；总控线；本轮 commit 后即收官）
+  base: 2539fc28（前移重登记——B4 线 2539fc28 扫入本会话未提交收官编辑，基线推进）
+  write-set: CLAIMS.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（本 commit 即收官动作，随提交完成）
+
 - 2026-12-09 会话szorm-legion-sentinel-10（哨兵巡检轮 10——push 主链成功核验+补推 2 ledger commit；哨兵线；45min cron automation-867c47b9）
   base: f7d8f00a
   write-set: CLAIMS.md; docs/通信板.md
