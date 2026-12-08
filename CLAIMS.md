@@ -11,7 +11,7 @@
   base: 95d8592c
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部（AGENTS.md/docs/legion 其余文件/任何代码域）
-  轮末状态：在途（本轮提交巡检账本——F2 关闭+通信板巡检行；提交后补收官行）
+  轮末状态：收官（F2 已关闭；无独立可派项，待派发=0——挂起项全属所有者领地）
 
 - 2026-12-08 会话szorm-legion-supervisor-1（总控启用批 LEGION-1——CLAIMS/通信板/发现清单/总控提示词/哨兵 cron/首轮巡检+remediation 收编盘点派发；总控线；所有者 2026-12-08 总控启用指令）
   base: 2c9408cd（前移重登记——1-C 合并 2c9408cd 推进基线，claim-gate 红后重登记）
