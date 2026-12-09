@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-10 会话szorm-legion-sentinel-44（哨兵巡检轮 44——E6 进程死首分片成果代登记（条款 8/9：mutants_run.log 完整终态 41 变异体 87.8% 达标）+报告落盘；哨兵线；45min cron automation-867c47b9）
+  base: 774a8ed7（前移重登记）
+  write-set: CLAIMS.md; docs/legion/任务账本.md; docs/assessment/2026-12-09-e6-mutation-a-tier.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（本轮提交后补收官行）
+
 - 2026-12-09 会话szorm-legion-sentinel-38（哨兵巡检轮 38——AGENTS 水位线注入脏区归属他线不触碰+E6 监护续；哨兵线；45min cron automation-867c47b9）
   base: 99ca244a
   write-set: CLAIMS.md; docs/通信板.md
