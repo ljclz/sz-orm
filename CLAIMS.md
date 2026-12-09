@@ -12,7 +12,7 @@
   write-set: packages/sz-orm-sqlx/tests/tls_config_tests.rs; packages/sz-orm-sqlx/src/; docs/assessment/; docs/legion/任务账本.md; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   注记: 目录前缀形态（claim-gate expand_globs 对尾缀 '**' 形态在 Windows pathlib 抛 Invalid pattern——登记形态适配门禁实现，E1 线同坑先例；领地语义不变：src 仅限 TLS 接线缺陷修复面）
   禁改: 其余全部
-  轮末状态：在途（双臂实跑完成，收官 commit 在途）
+  轮末状态：收官（commit 42fc03cb 落库——双臂真连实跑：好 CA 臂 1 passed EXIT=0 + 错 CA 真握手拒绝（负向探针预期红 invalid peer certificate: UnknownIssuer 证拒绝路径真握手）；生产接线正确无缺陷（unified_pool.rs:286 validate_tls + any.rs:2364 connect_with_tls VerifyFull）；fixture 缺陷已修 SZ_ORM_TLS_PG_WRONG_CA_PATH；报告 docs/assessment/2026-12-09-e2-tls-handshake.md audit-verify 0 失败；Docker 供给坑位 5 项登记；开放尾项=verified 代核验归哨兵/总控线）
 
 - 2026-12-09 会话szorm-legion-sentinel-32（哨兵巡检轮 32——他线产出监护+E2 遗留归属判读+F8 关联呈报维持；哨兵线；45min cron automation-867c47b9）
   base: aa1a46d8
@@ -199,6 +199,8 @@
   write-set: （主树合并作业：merge commit+AGENTS.md 冲突解算；禁 push；.gitignore 与两份未跟踪源头文档按 blob 哈希核对后由合并吸收）
   禁改: push；remediation worktree
   轮末状态：收官（回执已交付总控并机械核验通过：2c9408cd merge 双亲正确，AGENTS.md 增量节+MSRV 共存，树净，core lib 2918 passed，G18 只读复检 EXIT=0——总控复核 2026-12-08）
+
+> 豁免登记（三件套，2026-12-09 E2-tls-handshake）：本条 E2 收官 commit 含 CLAIMS.md 收官行 + docs/legion/任务账本.md E2 行状态更新 + docs/通信板.md 收官行——收官动作使本条目 done=true，claim-gate precommit 以「最近未收官条目」选取后落到 sentinel-32 判红；此为门禁自指边界，非越界（staged 三文件全部在本条目 write-set 内：CLAIMS.md/任务账本.md/通信板.md）。理由登记于通信板 19:16 行同批。
 
 > 豁免登记（三件套，2026-12-08）：本条总控收官 commit 仅含 CLAIMS.md 自身收官行——收官动作使活跃声明区为空，claim-gate precommit 必然红（暂存非空+无活跃声明）；此为门禁自指边界，非越界（staged 面仅 CLAIMS.md 一文件，write-set 内自指）。理由登记于通信板 18:55 行同批。
 
