@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-sentinel-37（哨兵巡检轮 37——E6 子代理死亡但后台变异跑存活实证（21:07 活跃进程+log 21:41 在写），改监护模式不重派；哨兵线；45min cron automation-867c47b9）
+  base: 3b36410c
+  write-set: CLAIMS.md; docs/通信板.md
+  禁改: 其余全部（mutants 中间产物归 E6 跑写，不触碰）
+  轮末状态：在途（监护 E6 后台跑——中间态 41 变异体 5 missed/36 caught，进度轮询）
+
 - 2026-12-09 会话szorm-legion-sentinel-36（哨兵巡检轮 36——F9/F10 verified 代核验登记+推送监护；哨兵线；45min cron automation-867c47b9）
   base: 4c552521
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
