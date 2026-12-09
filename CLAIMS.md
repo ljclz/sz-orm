@@ -7,6 +7,13 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话E2-tls-handshake（任务账本 P0 条目 E2——TLS 真握手首验：WSL docker 自签 PG+双臂实跑+报告；总控代派）
+  base: 2b902239（前移重登记——sentinel-32 推进后按 gate 指引前移；E2 交付面已齐，本条目为收官 commit 开道）
+  write-set: packages/sz-orm-sqlx/tests/tls_config_tests.rs; packages/sz-orm-sqlx/src/; docs/assessment/; docs/legion/任务账本.md; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
+  注记: 目录前缀形态（claim-gate expand_globs 对尾缀 '**' 形态在 Windows pathlib 抛 Invalid pattern——登记形态适配门禁实现，E1 线同坑先例；领地语义不变：src 仅限 TLS 接线缺陷修复面）
+  禁改: 其余全部
+  轮末状态：在途（双臂实跑完成，收官 commit 在途）
+
 - 2026-12-09 会话szorm-legion-sentinel-32（哨兵巡检轮 32——他线产出监护+E2 遗留归属判读+F8 关联呈报维持；哨兵线；45min cron automation-867c47b9）
   base: aa1a46d8
   write-set: CLAIMS.md; docs/通信板.md

@@ -125,14 +125,19 @@ async fn no_tls_config_keeps_existing_connect_path() {
 //   环境变量名 SZ_ORM_TLS_PG_URL，值为带 sslmode=verify-full 的 PostgreSQL 连接 URL
 //   （凭据不入库，由 CI secret 注入——G9 凭据扫描门禁要求此处不得出现连接串字面量）
 // 预期：ca_cert_path 指向正确 CA → 连接成功；指向错误 CA → 连接失败。
+// 错误 CA 臂优先取 SZ_ORM_TLS_PG_WRONG_CA_PATH（真实存在但签发者不同的 CA——
+// 走真 TLS 握手拒绝路径，E2 2026-12-09 实测 invalid peer certificate: UnknownIssuer）；
+// 未设置时退回不存在的路径（走 pre-connect ConfigError 失败关闭路径）。
 #[tokio::test]
 #[ignore = "requires a TLS-enabled PostgreSQL instance: set SZ_ORM_TLS_PG_URL"]
 async fn pg_tls_wrong_ca_must_fail_and_valid_ca_must_connect() {
     let url = std::env::var("SZ_ORM_TLS_PG_URL").expect("set SZ_ORM_TLS_PG_URL");
+    let wrong_ca = std::env::var("SZ_ORM_TLS_PG_WRONG_CA_PATH")
+        .unwrap_or_else(|_| "Z:/nonexistent/wrong-ca.pem".to_string());
     let mut bad = PoolConfigBuilder::new().build().unwrap();
     bad.tls = Some(TlsConfig {
         enabled: true,
-        ca_cert_path: Some("Z:/nonexistent/wrong-ca.pem".to_string()),
+        ca_cert_path: Some(wrong_ca),
         ..Default::default()
     });
     assert!(
