@@ -12,7 +12,7 @@
   write-set: .github/workflows/; packages/sz-orm-core/tests/; packages/sz-orm-sqlx/tests/; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   注记: write-set 目录前缀形态（claim-gate expand_globs 对尾缀 '**' 形态在 Windows pathlib 抛 Invalid pattern——登记形态适配门禁实现，领地语义不变：workflows+两 tests 目录全量，E2 领地 tls_config_tests.rs 不碰）
   禁改: 其余全部（src 修复面最小化+发现清单登记）
-  轮末状态：在途（句柄 1——本地两套件真库全绿已交付；dispatch run 48279565686 startup_failure 根因=services 引用 job 内 build 镜像 szrsql:ci，修复已改毕待推送裁决，见通信板）
+  轮末状态：收官（commit 4d262e3b 落库待总控代推——本地真库全绿：transaction_drop_real_driver_tests --ignored 1 passed + schema_sync_introspection --ignored 2 passed；dispatch run 48279565686 startup_failure 根因定位 integration.yml:60-66 services 引用 job 内 build 镜像 szrsql:ci，修复=szrsql 移 job 内 build+run+探活（已 commit）；开放尾项=推送后下轮 dispatch 全绿日志（总控线监护））
 
 - 2026-12-09 会话szorm-legion-sentinel-31（哨兵巡检轮 31——重号仲裁条目：他线 17:52 先占 E1/E2/E3（E1-realdb-ci/E2-tls-handshake/E3-bench-budget 句柄+ab18288f 落库在先），本线 17:21 派的 E1/E2 撞号撤回（子代理回执不落盘，双线独立 target 无写冲突），E6 本线保留（他线未派，领地不相交）
   base: e79c7fe8（前移重登记）
