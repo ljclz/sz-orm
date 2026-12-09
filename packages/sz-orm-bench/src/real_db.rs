@@ -970,6 +970,46 @@ pub struct SeaOrmWorkload {
     conn: sea_orm::DatabaseConnection,
 }
 
+/// 按方言构造 sea-orm `Statement`（F10 修复，2026-12-09）。
+///
+/// sea-orm 的 `Statement::from_sql_and_values` 不做占位符转译——SQL 原样下发
+/// 给底层 sqlx 驱动，因此 PostgreSQL（`$1/$2` 序列）无法接受 `?` 占位符。
+/// 本辅助对 Postgres 后端将 `?` 依序重写为 `$N`（单引号字符串字面量内的
+/// `?` 不改写），SQLite/MySQL 保持 `?` 不变。参数值仍经 `Value` 绑定，
+/// 全程参数化，不引入 SQL 拼接。
+fn sea_orm_statement<I>(
+    backend: sea_orm::DatabaseBackend,
+    sql: &str,
+    values: I,
+) -> sea_orm::Statement
+where
+    I: IntoIterator<Item = sea_orm::Value>,
+{
+    let sql: std::borrow::Cow<'_, str> = if backend == sea_orm::DatabaseBackend::Postgres {
+        let mut out = String::with_capacity(sql.len());
+        let mut in_string = false;
+        let mut param = 0usize;
+        for ch in sql.chars() {
+            match ch {
+                '\'' => {
+                    in_string = !in_string;
+                    out.push(ch);
+                }
+                '?' if !in_string => {
+                    param += 1;
+                    out.push('$');
+                    out.push_str(&param.to_string());
+                }
+                _ => out.push(ch),
+            }
+        }
+        std::borrow::Cow::Owned(out)
+    } else {
+        std::borrow::Cow::Borrowed(sql)
+    };
+    sea_orm::Statement::from_sql_and_values(backend, sql.as_ref(), values)
+}
+
 impl SeaOrmWorkload {
     /// 创建 sea-orm 工作负载执行器
     pub async fn new(connection: &str) -> Result<Self, BenchError> {
@@ -999,7 +1039,7 @@ impl SeaOrmWorkload {
 
         match workload {
             WorkloadType::SingleRowQuery => {
-                let stmt = sea_orm::Statement::from_sql_and_values(
+                let stmt = sea_orm_statement(
                     self.conn.get_database_backend(),
                     "SELECT id, name, email, created_at FROM bench_users WHERE id = ?",
                     [1_i32.into()],
@@ -1016,7 +1056,7 @@ impl SeaOrmWorkload {
                 }
             }
             WorkloadType::BatchQuery => {
-                let stmt = sea_orm::Statement::from_sql_and_values(
+                let stmt = sea_orm_statement(
                     self.conn.get_database_backend(),
                     "SELECT id, name, email, created_at FROM bench_users WHERE id >= ? AND id < ?",
                     [1_i32.into(), 101_i32.into()],
@@ -1034,7 +1074,7 @@ impl SeaOrmWorkload {
                 }
             }
             WorkloadType::ComplexJoin => {
-                let stmt = sea_orm::Statement::from_sql_and_values(
+                let stmt = sea_orm_statement(
                     self.conn.get_database_backend(),
                     "SELECT a.id, b.name FROM bench_users a \
                      JOIN bench_users b ON a.id = b.id WHERE a.id = ?",
@@ -1058,7 +1098,7 @@ impl SeaOrmWorkload {
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
                 for i in 1..=10_i32 {
-                    let stmt = sea_orm::Statement::from_sql_and_values(
+                    let stmt = sea_orm_statement(
                         txn.get_database_backend(),
                         "SELECT id, name, email, created_at FROM bench_users WHERE id = ?",
                         [i.into()],
@@ -1073,7 +1113,7 @@ impl SeaOrmWorkload {
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
             }
             WorkloadType::PoolConcurrency => {
-                let stmt = sea_orm::Statement::from_sql_and_values(
+                let stmt = sea_orm_statement(
                     self.conn.get_database_backend(),
                     "SELECT id, name, email, created_at FROM bench_users WHERE id = ?",
                     [1_i32.into()],
@@ -1085,7 +1125,7 @@ impl SeaOrmWorkload {
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
             }
             WorkloadType::SimdCompare => {
-                let stmt = sea_orm::Statement::from_sql_and_values(
+                let stmt = sea_orm_statement(
                     self.conn.get_database_backend(),
                     "SELECT id FROM bench_users WHERE id >= ? AND id < ? ORDER BY id",
                     [1_i32.into(), 51_i32.into()],
@@ -1097,7 +1137,7 @@ impl SeaOrmWorkload {
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
             }
             WorkloadType::ConcurrentReadWrite => {
-                let r_stmt = sea_orm::Statement::from_sql_and_values(
+                let r_stmt = sea_orm_statement(
                     self.conn.get_database_backend(),
                     "SELECT id FROM bench_users WHERE id = ?",
                     [1_i32.into()],
@@ -1107,7 +1147,7 @@ impl SeaOrmWorkload {
                     .query_all_raw(r_stmt)
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
-                let w_stmt = sea_orm::Statement::from_sql_and_values(
+                let w_stmt = sea_orm_statement(
                     self.conn.get_database_backend(),
                     "UPDATE bench_users SET name = ? WHERE id = ?",
                     ["bench_user_1".into(), 1_i32.into()],
@@ -1119,7 +1159,7 @@ impl SeaOrmWorkload {
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
             }
             WorkloadType::PoolStress => {
-                let stmt = sea_orm::Statement::from_sql_and_values(
+                let stmt = sea_orm_statement(
                     self.conn.get_database_backend(),
                     "SELECT COUNT(*) FROM bench_users",
                     [],
@@ -1136,7 +1176,7 @@ impl SeaOrmWorkload {
                     .begin()
                     .await
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
-                let stmt = sea_orm::Statement::from_sql_and_values(
+                let stmt = sea_orm_statement(
                     txn.get_database_backend(),
                     "SELECT id FROM bench_users WHERE id = ?",
                     [1_i32.into()],
@@ -1150,7 +1190,7 @@ impl SeaOrmWorkload {
                     .map_err(|e| BenchError::QueryFailed(e.to_string()))?;
             }
             WorkloadType::LargeResultSet => {
-                let stmt = sea_orm::Statement::from_sql_and_values(
+                let stmt = sea_orm_statement(
                     self.conn.get_database_backend(),
                     "SELECT id FROM bench_users ORDER BY id",
                     [],
