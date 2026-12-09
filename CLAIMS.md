@@ -7,26 +7,32 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-sentinel-31（哨兵巡检轮 31=总控开派轮——账本 E1/E2/E6 三线派发+E4 呈报+E3 排程；总控线；45min cron automation-867c47b9）
+  base: ab18288f（前移重登记）
+  write-set: CLAIMS.md; docs/legion/任务账本.md; docs/通信板.md
+  禁改: 其余全部（E1/E2/E6 回执实施由子代理在各自 write-set 内落盘）
+  轮末状态：在途（句柄 3=E1 真实库 CI/E2 TLS 握手/E6 变异 A 口径）
+
 - 2026-12-09 会话szorm-legion-sentinel-31（哨兵巡检轮 31——按账本开第 1 批 E1+E2+E3 三线并行+E4 呈报挂账；哨兵线总控代行）
-  base: e68a7406
+  base: ab18288f（前移重登记）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部（三子代理条目归各线）
   轮末状态：在途（句柄 3=E1/E2/E3 监护中）
 
 - 2026-12-09 会话E1-realdb-ci（任务账本 P0 条目 E1——真实库 CI job 实跑闭环：transaction_drop_real_driver+schema_sync_introspection 首跑+CI 触发；总控代派）
-  base: e68a7406
+  base: ab18288f（前移重登记）
   write-set: .github/workflows/**; packages/sz-orm-core/tests/**; packages/sz-orm-sqlx/tests/**（tls_config_tests.rs 除外）; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部（src 修复面最小化+发现清单登记）
   轮末状态：在途（E1 实施中）
 
 - 2026-12-09 会话E2-tls-handshake（任务账本 P0 条目 E2——TLS 真握手首验：WSL docker 自签 PG+双臂实跑+报告；总控代派）
-  base: e68a7406
+  base: ab18288f（前移重登记）
   write-set: packages/sz-orm-sqlx/tests/tls_config_tests.rs; packages/sz-orm-sqlx/src/**（仅 TLS 接线缺陷修复）; docs/assessment/**; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：在途（E2 实施中）
 
 - 2026-12-09 会话E3-bench-budget（任务账本 P0 条目 E3——三后端性能预算首次采数：SQLite/MySQL/PG real-bench+报告；总控代派）
-  base: e68a7406
+  base: ab18288f（前移重登记）
   write-set: packages/sz-orm-bench/**; docs/assessment/**; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：在途（E3 实施中）
@@ -35,7 +41,7 @@
   base: 620f3fb8
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部（账本派发义务自下轮起履行）
-  轮末状态：在途（push11 推 3 账本立账 commit）
+  轮末状态：收官（push11 成功——gitee main 推进至 620f3fb8/e68a7406，未推送=0）
 
 - 2026-12-09 会话szorm-legion-sentinel-19（哨兵巡检轮 19——例行巡检+F6 欠账补记+role-memory-哨兵.md 自建；哨兵线；本轮 commit 后收官）
   base: cf692f4e
