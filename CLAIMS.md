@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-sentinel-33（哨兵巡检轮 33——E2/E3 verified 实证+F9/F10 缺陷移交派发；哨兵线；45min cron automation-867c47b9）
+  base: a5af1443
+  write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
+  禁改: 其余全部（F9/F10 修复归认领线，哨兵只登记移交）
+  轮末状态：在途（本轮登记后待派发 F9/F10 修复批）
+
 - 2026-12-09 会话szorm-legion-supervisor-轮31派发线（总控代核验收官批——E2/E3 done→verified+E1 本地交付面勘误入账本；账本维护权行使）
   base: 3a5c64a9（前移重登记——E2 收官 commit 推进后按 gate 指引；与哨兵轮32条目不相交面=任务账本文件）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md
