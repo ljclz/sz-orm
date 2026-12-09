@@ -37,7 +37,7 @@
   base: ab18288f（前移重登记）
   write-set: packages/sz-orm-bench/**; docs/assessment/**; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部
-  轮末状态：在途（E3 实施中）
+  轮末状态：收官（待派发=0——SQLite/MySQL 全量出数+预算测试 PASS；PG run1 出数+budget 臂首过（18:14 共享 PG server 崩溃前有效数据，崩溃后复跑 not-run 留档：autovacuum 异常 0xC0000142→postmaster 子进程全灭→shared memory 487 拒新连接，pgstart.log 实证）；报告 docs/assessment/2026-12-09-real-bench-budget.md 落盘 audit-verify 11 过 0 失败；F9/F10 两代码缺陷登记发现清单（sz-orm-sqlx PG 事务 statement 缓存失效 + bench SeaOrm PG 占位符）；bench JSON×4 落 bench-results/）
 
 - 2026-12-09 会话szorm-legion-sentinel-30（哨兵巡检轮 30——企业级账本接入+push11 监护；哨兵线；45min cron automation-867c47b9）
   base: 620f3fb8
