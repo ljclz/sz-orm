@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-sentinel-35（哨兵巡检轮 35——F9 回执核验+E6 静默死亡核验与重派；哨兵线；45min cron automation-867c47b9）
+  base: a64db291
+  write-set: CLAIMS.md; docs/legion/任务账本.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（句柄 1=E6 重派；F9 fixed 待下轮 verified）
+
 - 2026-12-09 会话szorm-legion-sentinel-33（哨兵巡检轮 33——E2/E3 verified 实证+F9/F10 缺陷移交派发；哨兵线；45min cron automation-867c47b9）
   base: a5af1443
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
