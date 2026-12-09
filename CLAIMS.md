@@ -7,11 +7,12 @@
 
 ## 活跃声明
 
-- 2026-12-09 会话szorm-legion-sentinel-31（哨兵巡检轮 31=总控开派轮——账本 E1/E2/E6 三线派发+E4 呈报+E3 排程；总控线；45min cron automation-867c47b9）
-  base: ab18288f（前移重登记）
-  write-set: CLAIMS.md; docs/legion/任务账本.md; docs/通信板.md
-  禁改: 其余全部（E1/E2/E6 回执实施由子代理在各自 write-set 内落盘）
-  轮末状态：在途（句柄 3=E1 真实库 CI/E2 TLS 握手/E6 变异 A 口径）
+- 2026-12-09 会话szorm-legion-sentinel-31（哨兵巡检轮 31——重号仲裁条目：他线 17:52 先占 E1/E2/E3（E1-realdb-ci/E2-tls-handshake/E3-bench-budget 句柄+ab18288f 落库在先），本线 17:21 派的 E1/E2 撞号撤回（子代理回执不落盘，双线独立 target 无写冲突），E6 本线保留（他线未派，领地不相交）
+  base: e79c7fe8（前移重登记）
+  write-set: CLAIMS.md; docs/通信板.md
+  注记: 账本维护权归先占线（其租约含任务账本）
+  禁改: 其余全部
+  轮末状态：在途（句柄 1=E6 变异长跑本线保留；E1/E2/E3 归他线句柄监护）
 
 - 2026-12-09 会话szorm-legion-sentinel-31（哨兵巡检轮 31——按账本开第 1 批 E1+E2+E3 三线并行+E4 呈报挂账；哨兵线总控代行）
   base: ab18288f（前移重登记）
