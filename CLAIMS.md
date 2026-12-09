@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-supervisor-轮31派发线（总控代核验收官批——E2/E3 done→verified+E1 本地交付面勘误入账本；账本维护权行使）
+  base: 3a5c64a9（前移重登记——E2 收官 commit 推进后按 gate 指引；与哨兵轮32条目不相交面=任务账本文件）
+  write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md
+  禁改: 其余全部
+  轮末状态：在途（句柄 2=F8 挂账待所有者+push13 gate 监护）
+
 - 2026-12-09 会话E2-tls-handshake（任务账本 P0 条目 E2——TLS 真握手首验：WSL docker 自签 PG+双臂实跑+报告；总控代派）
   base: 2b902239（前移重登记——sentinel-32 推进后按 gate 指引前移；E2 交付面已齐，本条目为收官 commit 开道）
   write-set: packages/sz-orm-sqlx/tests/tls_config_tests.rs; packages/sz-orm-sqlx/src/; docs/assessment/; docs/legion/任务账本.md; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
