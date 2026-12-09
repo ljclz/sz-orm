@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-sentinel-19（哨兵巡检轮 19——例行巡检+F6 欠账补记+role-memory-哨兵.md 自建；哨兵线；本轮 commit 后收官）
+  base: cf692f4e
+  write-set: CLAIMS.md; docs/legion/**; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：收官（待派发=0——五步零异常；F6 补记 verified；role-memory 自建落库）
+
 - 2026-12-09 会话szorm-legion-sentinel-18（哨兵巡检轮 18——push9 假红证据链闭合 F7 verified；哨兵线；45min cron automation-867c47b9）
   base: a9d1a31f
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
