@@ -2426,6 +2426,7 @@ impl ConnectionFactory for SqlxPgConnectionFactory {
                 conn: Some(conn),
                 connected: true,
                 in_transaction: false,
+                session_dirty: false,
             },
         ))))
     }
@@ -2435,6 +2436,14 @@ pub struct SqlxPgConnection {
     conn: Option<sqlx::pool::PoolConnection<sqlx::Postgres>>,
     connected: bool,
     in_transaction: bool,
+    // F9（2026-12-09）：R5 会话脏标记。缺失本字段时 Connection trait 默认
+    // `take_session_dirty() == true`，池在每次归还时对 PG 连接执行 `DISCARD ALL`——
+    // 该语句销毁服务端**全部** prepared statements，而 sqlx 连接级 statement 缓存
+    // （sqlx_s_N 命名句柄）不知情，下个租用方 Bind 命中缓存即报
+    // `prepared statement "sqlx_s_N" does not exist`（SQLSTATE 26000）。
+    // 修复：与 MySQL 适配器同型——仅真正执行过 SET/USE 会话级语句才置脏，
+    // 事务/只读语句不置脏，归还时跳过 DISCARD ALL，statement 缓存跨租用存活。
+    session_dirty: bool,
 }
 
 impl Connection for SqlxPgConnection {
@@ -2445,8 +2454,27 @@ impl Connection for SqlxPgConnection {
     /// PostgreSQL 的 `DISCARD ALL` 复位全部会话状态：`SET` 参数、
     /// `search_path`、临时表、预备语句、游标、监听频道、序列缓存。
     /// 必须在事务外执行（连接池已在复位前回滚未提交事务）。
+    ///
+    /// F9：仅在本次租用真正执行过会话级语句（`SET`/`USE`）时池才执行本复位
+    /// （脏标记见 [`Self::take_session_dirty`]）——否则 `DISCARD ALL` 会连带销毁
+    /// sqlx 连接级缓存的 prepared statements（服务端句柄全灭、客户端缓存不知情），
+    /// 下个租用方触发 `prepared statement "sqlx_s_N" does not exist`。
     fn session_reset_sql(&self) -> Option<&'static str> {
         Some("DISCARD ALL")
+    }
+
+    /// F9：R5 脏标记（take 语义）——与 MySQL 适配器同型。
+    /// 返回 false 时池跳过 DISCARD ALL（连接未执行过 SET/USE，会话仍是默认状态），
+    /// prepared statement 缓存得以跨租用存活。
+    fn take_session_dirty(&mut self) -> bool {
+        std::mem::take(&mut self.session_dirty)
+    }
+
+    /// F9：复位语句（DISCARD ALL）执行成功后由池调用；统一清零
+    /// （DISCARD ALL 非 SET/USE 形态，不会经 marks_session_dirty 置脏，
+    /// 但保留同 MySQL 一致的防御性清零）。
+    fn mark_session_clean(&mut self) {
+        self.session_dirty = false;
     }
 
     fn execute<'a>(
@@ -2470,7 +2498,13 @@ impl Connection for SqlxPgConnection {
             self.conn = Some(pool_conn);
 
             match result {
-                Ok(r) => Ok(r.rows_affected()),
+                Ok(r) => {
+                    // F9：R5 脏标记——仅执行成功的语句才可能改变会话状态
+                    if marks_session_dirty(sql) {
+                        self.session_dirty = true;
+                    }
+                    Ok(r.rows_affected())
+                }
                 Err(e) => {
                     let db_err = map_sqlx_error(e);
                     if matches!(db_err, DbError::ConnectionError(_) | DbError::IoError(_)) {
@@ -2641,7 +2675,13 @@ impl Connection for SqlxPgConnection {
             let result = q.execute(&mut *pool_conn).await;
             self.conn = Some(pool_conn);
             match result {
-                Ok(r) => Ok(r.rows_affected()),
+                Ok(r) => {
+                    // F9：R5 脏标记——参数化路径同样可能执行 SET（如 SET x = $1）
+                    if marks_session_dirty(sql) {
+                        self.session_dirty = true;
+                    }
+                    Ok(r.rows_affected())
+                }
                 Err(e) => {
                     let db_err = map_sqlx_error(e);
                     if matches!(db_err, DbError::ConnectionError(_) | DbError::IoError(_)) {
@@ -3469,6 +3509,7 @@ mod tests {
             conn: None,
             connected: false,
             in_transaction: false,
+            session_dirty: false,
         }
     }
 
@@ -3515,6 +3556,7 @@ mod tests {
             conn: None,
             connected: false,
             in_transaction: true,
+            session_dirty: false,
         };
         assert!(c.begin_transaction().await.is_err());
     }
