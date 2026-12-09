@@ -54,16 +54,13 @@ jobs:
           --health-timeout=5s
           --health-retries=10
       # SzRSQL（自研 pgwire v3.0 数据库，v1.0.0-rc.2+；上游 9 项 UP-x + DISCARD 修复均已合入）。
-      # 镜像由前置 build-szrsql 步骤在 checkout 的 szrsql 仓库用自带 Dockerfile 构建为 szrsql:ci。
+      # E1 缺陷修复（2026-12-09，run 48279565686 startup_failure 根因）：GH services
+      # 在 job 启动阶段就要求全部镜像可拉取，而 szrsql:ci 是 job 内 build 出的本地镜像
+      # ——services.szrsql 引用它 → workflow 级 startup_failure（零 job、零日志）。
+      # 修复：szrsql 移出 services，改为 job 内步骤 build + docker run 后台容器
+      #（--network host 让 127.0.0.1:6543 语义与 services 端口映射一致）。
       # --port 6543 避开 PG 5432；--auth-mode trust 仅本地测试；--connection-idle-timeout 0 防长测切断。
-      # 测试经 SZ_ORM_SZRSQL_URL（postgres://…6543/postgres）注入；未启动则集成测试自动跳过（可信度由 build 步骤把关）
-      szrsql:
-        image: szrsql:ci
-        ports:
-          - 6543:6543
-        options: >-
-          --entrypoint szrsql
-          --host 0.0.0.0 --port 6543 --auth-mode trust --connection-idle-timeout=0
+      # 测试经 SZ_ORM_SZRSQL_URL（postgres://…6543/postgres）注入。
       rabbitmq:
         image: rabbitmq:3.13
         ports:
@@ -118,8 +115,9 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-integration-all-
 
-      # 构建 SzRSQL 镜像（ci service 引用）。szrsql 是自研仓库（独立 git 仓库，主分支为 master；
-      # ADR-0001 只读遵守——构建需在 szrsql 仓库根执行；此 job 只 checkout 到工作目录子路径，不修改文件）。
+      # 构建 SzRSQL 镜像并以后台容器启动（E1 缺陷修复：services 引用本地 build 镜像
+      # 导致 startup_failure，见上方注释）。szrsql 是自研仓库（独立 git 仓库，主分支为
+      # master；ADR-0001 只读遵守——构建在 szrsql 仓库 checkout 副本内执行，不修改其文件）。
       # 失败即阻断后续 szrsql 集成测试（可信度把关）。
       - name: Checkout SzRSQL repo
         uses: actions/checkout@v4
@@ -128,12 +126,25 @@ jobs:
           ref: master
           path: szrsql
 
-      - name: Build SzRSQL Docker image (szrsql:ci)
+      - name: Build and start SzRSQL container (szrsql:ci, host port 6543)
         run: |
-          cd szrsql
-          # 用 szrsql 自带 Dockerfile 构建（多阶段 release）。缓存不可重复利用时尝试
-          # --push=false；镜像名 szrsql:ci 供上方 services.szrsql 引用。
-          docker build -t szrsql:ci .
+          docker build -t szrsql:ci ./szrsql
+          docker run -d --name szrsql-ci --network host szrsql:ci \
+            --port 6543 --auth-mode trust --connection-idle-timeout=0
+
+      - name: Wait for SzRSQL to accept connections (port 6543)
+        run: |
+          for i in $(seq 1 60); do
+            if (exec 3<>/dev/tcp/127.0.0.1/6543) 2>/dev/null; then
+              echo "SzRSQL is ready"
+              exit 0
+            fi
+            echo "waiting for SzRSQL... ($i)"
+            sleep 2
+          done
+          echo "SzRSQL did not become ready in time"
+          docker logs szrsql-ci || true
+          exit 1
 
       - name: Wait for MQTT broker (port 1883)
         run: |
@@ -168,6 +179,15 @@ jobs:
 
       - name: Run real DB jepsen-style tests (sz-orm-sqlx)
         run: cargo test --package sz-orm-sqlx --test real_db_jepsen -- --ignored --nocapture --test-threads=1
+
+      # E1（2026-12-09 Legion 派发线 E1-realdb-ci）：与 ci.yml integration-test 同口径——
+      # 环境门控真实驱动用例此前只在本机实跑（2026-12-01 复测 §6.4 not-run），
+      # 本 job 补接使 CI 通道同样产出行为级证据（Drop 前回滚已生效 / schema 内省）。
+      - name: Real-driver transaction drop rollback (MySQL)
+        run: cargo test --package sz-orm-core --test transaction_drop_real_driver_tests -- --ignored --nocapture --test-threads=1
+
+      - name: Real-DB schema introspection (MySQL + PG)
+        run: cargo test --package sz-orm-core --test schema_sync_introspection -- --ignored --nocapture --test-threads=1
 
       - name: Run SzRSQL integration tests (sz-orm-sqlx, pgwire 6543)
         run: |

@@ -7,6 +7,13 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话E1-realdb-ci（任务账本 P0 条目 E1——真实库 CI job 实跑闭环：transaction_drop_real_driver+schema_sync_introspection 首跑+CI 触发；总控代派）
+  base: 9baccc33（前移重登记——通信板 9baccc33 他线推进，gate 指引授权入账）
+  write-set: .github/workflows/; packages/sz-orm-core/tests/; packages/sz-orm-sqlx/tests/; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
+  注记: write-set 目录前缀形态（claim-gate expand_globs 对尾缀 '**' 形态在 Windows pathlib 抛 Invalid pattern——登记形态适配门禁实现，领地语义不变：workflows+两 tests 目录全量，E2 领地 tls_config_tests.rs 不碰）
+  禁改: 其余全部（src 修复面最小化+发现清单登记）
+  轮末状态：在途（句柄 1——本地两套件真库全绿已交付；dispatch run 48279565686 startup_failure 根因=services 引用 job 内 build 镜像 szrsql:ci，修复已改毕待推送裁决，见通信板）
+
 - 2026-12-09 会话szorm-legion-sentinel-31（哨兵巡检轮 31——重号仲裁条目：他线 17:52 先占 E1/E2/E3（E1-realdb-ci/E2-tls-handshake/E3-bench-budget 句柄+ab18288f 落库在先），本线 17:21 派的 E1/E2 撞号撤回（子代理回执不落盘，双线独立 target 无写冲突），E6 本线保留（他线未派，领地不相交）
   base: e79c7fe8（前移重登记）
   write-set: CLAIMS.md; docs/通信板.md
@@ -19,12 +26,6 @@
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部（三子代理条目归各线）
   轮末状态：在途（句柄 3=E1/E2/E3 监护中）
-
-- 2026-12-09 会话E1-realdb-ci（任务账本 P0 条目 E1——真实库 CI job 实跑闭环：transaction_drop_real_driver+schema_sync_introspection 首跑+CI 触发；总控代派）
-  base: ab18288f（前移重登记）
-  write-set: .github/workflows/**; packages/sz-orm-core/tests/**; packages/sz-orm-sqlx/tests/**（tls_config_tests.rs 除外）; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
-  禁改: 其余全部（src 修复面最小化+发现清单登记）
-  轮末状态：在途（E1 实施中）
 
 - 2026-12-09 会话E2-tls-handshake（任务账本 P0 条目 E2——TLS 真握手首验：WSL docker 自签 PG+双臂实跑+报告；总控代派）
   base: ab18288f（前移重登记）
