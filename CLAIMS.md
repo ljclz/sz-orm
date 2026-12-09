@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-sentinel-32（哨兵巡检轮 32——他线产出监护+E2 遗留归属判读+F8 关联呈报维持；哨兵线；45min cron automation-867c47b9）
+  base: aa1a46d8
+  write-set: CLAIMS.md; docs/通信板.md
+  禁改: 其余全部（E2 遗留=他线租约领地；任务账本归先占线维护）
+  轮末状态：在途（句柄 1=E6 长跑；监护他线 E1/E2/E3 句柄）
+
 - 2026-12-09 会话E1-realdb-ci（任务账本 P0 条目 E1——真实库 CI job 实跑闭环：transaction_drop_real_driver+schema_sync_introspection 首跑+CI 触发；总控代派）
   base: 9baccc33（前移重登记——通信板 9baccc33 他线推进，gate 指引授权入账）
   write-set: .github/workflows/; packages/sz-orm-core/tests/; packages/sz-orm-sqlx/tests/; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
