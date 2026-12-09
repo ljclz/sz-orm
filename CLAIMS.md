@@ -7,6 +7,12 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-sentinel-30（哨兵巡检轮 30——企业级账本接入+push11 监护；哨兵线；45min cron automation-867c47b9）
+  base: 620f3fb8
+  write-set: CLAIMS.md; docs/通信板.md
+  禁改: 其余全部（账本派发义务自下轮起履行）
+  轮末状态：在途（push11 推 3 账本立账 commit）
+
 - 2026-12-09 会话szorm-legion-sentinel-19（哨兵巡检轮 19——例行巡检+F6 欠账补记+role-memory-哨兵.md 自建；哨兵线；本轮 commit 后收官）
   base: cf692f4e
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md
