@@ -7,6 +7,30 @@
 
 ## 活跃声明
 
+- 2026-12-09 会话szorm-legion-sentinel-31（哨兵巡检轮 31——按账本开第 1 批 E1+E2+E3 三线并行+E4 呈报挂账；哨兵线总控代行）
+  base: e68a7406
+  write-set: CLAIMS.md; docs/通信板.md
+  禁改: 其余全部（三子代理条目归各线）
+  轮末状态：在途（句柄 3=E1/E2/E3 监护中）
+
+- 2026-12-09 会话E1-realdb-ci（任务账本 P0 条目 E1——真实库 CI job 实跑闭环：transaction_drop_real_driver+schema_sync_introspection 首跑+CI 触发；总控代派）
+  base: e68a7406
+  write-set: .github/workflows/**; packages/sz-orm-core/tests/**; packages/sz-orm-sqlx/tests/**（tls_config_tests.rs 除外）; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
+  禁改: 其余全部（src 修复面最小化+发现清单登记）
+  轮末状态：在途（E1 实施中）
+
+- 2026-12-09 会话E2-tls-handshake（任务账本 P0 条目 E2——TLS 真握手首验：WSL docker 自签 PG+双臂实跑+报告；总控代派）
+  base: e68a7406
+  write-set: packages/sz-orm-sqlx/tests/tls_config_tests.rs; packages/sz-orm-sqlx/src/**（仅 TLS 接线缺陷修复）; docs/assessment/**; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（E2 实施中）
+
+- 2026-12-09 会话E3-bench-budget（任务账本 P0 条目 E3——三后端性能预算首次采数：SQLite/MySQL/PG real-bench+报告；总控代派）
+  base: e68a7406
+  write-set: packages/sz-orm-bench/**; docs/assessment/**; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（E3 实施中）
+
 - 2026-12-09 会话szorm-legion-sentinel-30（哨兵巡检轮 30——企业级账本接入+push11 监护；哨兵线；45min cron automation-867c47b9）
   base: 620f3fb8
   write-set: CLAIMS.md; docs/通信板.md
