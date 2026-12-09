@@ -11,7 +11,7 @@
   base: a9d1a31f
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部
-  轮末状态：在途（本轮提交后补收官行）
+  轮末状态：收官（待派发=0）
 
 - 2026-12-09 会话szorm-legion-sentinel-17（哨兵巡检轮 17——他线判定即授权执行批接入+push9 监护；哨兵线；45min cron automation-867c47b9）
   base: 36971df8
