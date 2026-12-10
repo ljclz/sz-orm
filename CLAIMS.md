@@ -7,6 +7,19 @@
 
 ## 活跃声明
 
+- 2026-12-10 会话szorm-legion-e6-shard2（E6 续分片实施线 shard2——G20 A 口径小文件臂 7 文件变异测试：dialect/retry/column/error/circuit_breaker/l1_cache/result_map；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2；报告中途落盘防进程死）
+  base: fb63e2ad
+  write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
+  禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
+  轮末状态：在途（句柄 0，跑变异中）
+  【哨兵轮46 核验 2026-12-10 08:1x】判死：mutants-shard2-out/mutants.out 07:31 冻结于 copy_tree 阶段（caught/missed 全空），无 cargo-mutants 进程，D:/cargo-target-e6s2 0 文件——租约 stale、报告空壳不计产出；租约由重派线 e6-shard2b 承接。
+
+- 2026-12-10 会话szorm-legion-e6-shard2b（E6 续分片重派线 shard2b——承接 shard2 stale 租约面（哨兵轮46 判死重派，条款 8/9 判定即授权）：G20 A 口径小文件臂 7 文件变异测试，命令形态对齐首分片成功口径（--in-place --jobs 2 --file 逐文件串行+完成即 append 报告）；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2b（旧 e6s2 目录 0 文件废弃）；三参：max_turns=30/idle_timeout=25min/budget=软警告）
+  base: fb63e2ad
+  write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
+  禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
+  轮末状态：在途（句柄 1，重派监护中）
+
 - 2026-12-10 会话szorm-legion-sentinel-45（哨兵巡检轮 45——五步巡检+cron 存活性实锤（szorm-legion-patrol Running）+E6 续分片子代理派发（小文件臂）+bench-results 4 份 E3/F9/F10 证据 JSON 收编落库；哨兵线；45min cron automation-867c47b9）
   base: cfa5fdc3
   write-set: CLAIMS.md; docs/通信板.md; bench-results/*.json
