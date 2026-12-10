@@ -9,7 +9,7 @@
 - 2026-12-12 会话Legion提炼线反哺落地（P1-1回灌批——claim-gate升F-10/F-13修复版950fe02）
   write-set: scripts/legion/claim-gate.py; CLAIMS.md
   base: c5bd9e0c（前移连环）
-  轮末状态: 在途
+  轮末状态: 收官（交付 commit 已入库；E29 巡检划账批补登）
 - 2026-12-12 会话Legion提链线反哺落地产（E25竣工批——AGENTS编制态补登+4钩子脚本+.zcode/config入库）
   base: a12c5526（2026-12-10 哨兵轮63 前移——a12c5526 他人推进基线）
   write-set: AGENTS.md; scripts/legion/**; .zcode/**; CLAIMS.md; docs/legion/总控提示词.md; docs/legion/role-memory-总控.md; README.md; README.zh.md; docs/legion/任务账本.md
