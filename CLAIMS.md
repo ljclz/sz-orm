@@ -18,7 +18,7 @@
   轮末状态: 在途
 
 - 2026-12-10 会话szorm-legion-e6-shard2（E6 续分片实施线 shard2——G20 A 口径小文件臂 7 文件变异测试：dialect/retry/column/error/circuit_breaker/l1_cache/result_map；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2；报告中途落盘防进程死）
-  base: 001aff24（2026-12-12 E28 回执批随账本维护前移）
+  base: 55cebd0e（2026-12-12 随账本维护前移）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 0，跑变异中）
@@ -32,14 +32,14 @@
   【哨兵轮60 核验 2026-12-10 18:4x】判死：D:/cargo-target-e6s2b 不存在（0 产物）、无 cargo-mutants 进程、报告 mtime 冻结 07:30、板无 e6s2b 产出行——租约 stale 不计产出；由重派线 e6-shard2c 承接（判定即授权，条款 8/9）。
 
 - 2026-12-10 会话szorm-legion-e6-shard2c（E6 续分片三派线 shard2c——承接 shard2/2b 双 stale 租约面：G20 A 口径小文件臂 7 文件变异测试，逐文件串行+完成即 append 报告；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2c；三参：max_turns=30/idle_timeout=25min/budget=软警告）
-  base: 001aff24（2026-12-12 E28 回执批随账本维护前移）
+  base: 55cebd0e（2026-12-12 随账本维护前移）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 1，监护中）
   【哨兵轮63 核验 2026-12-10 22:31】判死：报告 mtime 冻结 21:28（error.rs 部分结果后未续）、无 cargo 进程（21:41+22:27 双探零）、target 21:53 后零写入、句柄完成通知未到——三死租约；产出留档（retry 18/18=100% + error.rs viable 面 31/31），由四派线 e6-shard2d 承接剩余臂。
 
 - 2026-12-10 会话szorm-legion-e6-shard2d（E6 续分片四派线 shard2d——承接 shard2/2b/2c 三 stale 租约剩余臂：dialect/column/circuit_breaker/l1_cache/result_map 5 文件+error.rs 剩余 47 变异体；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2d；逐文件串行+完成即 append；三参：max_turns=30/idle_timeout=25min/budget=软警告）
-  base: 001aff24（2026-12-12 E28 回执批前移——自身 001aff24 推进基线）
+  base: 55cebd0e（2026-12-12 自身 E28 批推进基线）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：收官（待派发=0；部分产出）
