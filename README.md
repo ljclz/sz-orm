@@ -1,7 +1,7 @@
 ﻿# SZ-ORM — Xianshida ORM
 
 > **Rust asynchronous ORM workspace (production ready)**, ThinkORM-style API compatible
-> v11.0.0 · 73 workspace members · 21769+ tests (post-merge re-test pending) · 29 dialects (22 by default, 7 feature-gated) · sz-orm-core published on crates.io
+> v11.0.0 · 73 workspace members · 21769+ tests (post-merge re-test pending) · 29 dialects (22 by default, 7 feature-gated) · sz-orm-core published on crates.io (latest published: 10.13.5; v11.0.0 publish pending E1~E4 closure, see docs/legion/任务账本.md E5)
 
 [![Rust](https://img.shields.io/badge/rust-1.94.0+-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

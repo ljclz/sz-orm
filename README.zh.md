@@ -1,7 +1,7 @@
 ﻿# SZ-ORM — 鲜视达 ORM
 
 > **Rust 异步 ORM 工作空间（生产就绪）**，兼容 ThinkORM 风格 API
-> v11.0.0 · 73 工作空间成员 · 21769+ 测试（合并后待回归复核）· 29 种方言 · 已发布 crates.io
+> v11.0.0 · 73 工作空间成员 · 21769+ 测试（合并后待回归复核）· 29 种方言 · 已发布 crates.io（crates.io 最新实发 10.13.5；v11.0.0 发布待 E1~E4 收口，见 docs/legion/任务账本.md E5）
 
 [![Rust](https://img.shields.io/badge/rust-1.94.0+-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
