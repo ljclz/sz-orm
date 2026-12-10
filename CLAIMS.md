@@ -6,6 +6,10 @@
 > kit v0.4 claim-gate 已随 B 梯反哺批 fd1f40ba 落仓（红绿 15 案 PASS，2026-12-08 本会话复跑 PASS）。
 
 ## 活跃声明
+- 2026-12-12 会话Legion提链线反哺落地产（E25竣工批——AGENTS编制态补登+4钩子脚本+.zcode/config入库）
+  base: 5445874a
+  write-set: AGENTS.md; scripts/legion/**; .zcode/**; CLAIMS.md
+  轮末状态: 在途
 
 - 2026-12-10 会话szorm-legion-e6-shard2（E6 续分片实施线 shard2——G20 A 口径小文件臂 7 文件变异测试：dialect/retry/column/error/circuit_breaker/l1_cache/result_map；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2；报告中途落盘防进程死）
   base: fb63e2ad

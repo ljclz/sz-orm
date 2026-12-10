@@ -1,5 +1,8 @@
 # sz-orm 项目 AI 工作指南
 
+> **Legion 水位线：v1.12（2026-12-12 反哺注入批对齐；增量=#58 三速差治理——登记限流/SLA 24h/候选≥2 排程线/哨兵自证环/禁「等下一批」拖延表述）
+> **编制态：作战期（2026-12-12 反哺对齐批廿九补登——本仓活跃 E6 变异测试等多批并行，属作战期）**
+
 - 版本：11.0.0（workspace.package.version 集中管理）
 - 语言：Rust 2021 Edition（rust-version = "1.94"）
 - 工作空间：73（70 lib 包 + cli + examples + quickstart-sqlite）；v5.1.0 新增 sz-orm-studio / sz-orm-lsp；v4.3.0 新增 sz-orm-explain / sz-orm-flamegraph / sz-orm-adaptive / sz-orm-fusion / sz-orm-n1-lint；v4.4.0 新增 sz-orm-advisor / sz-orm-diagnosis；v4.5.0 新增 sz-orm-parallel / sz-orm-stream；v4.6.0 不新增包，7 个 feature gate 扩展既有包；v4.7.0 不新增包，7 个 feature gate 扩展既有包；v7.3.0 不新增包，10 个 feature gate 扩展既有包，3 个默认启用 perf-accel/ha-events/health-subitems，7 个按需启用 auto-failover/limit-queue-timeout/tracing-db-attrs/ai-config/ann-accel/eco-config/warp-adapt）
@@ -231,3 +234,5 @@ cargo build --features sz-orm-macros/db-verify
 | 红色复测 | 逐任务非实施者复核：P0 组 PASS；P1 组初评 P1×3 → 已收口后复评 **P0=0/P1=0/P2=2/P3=5** | spawn_agent 独立复核 | 同上 §4 |
 
 原阻断两项已处置：G28 归零（门禁改指仓库根 `SECURITY.md`，版本头补到 11.0.0）；13 条依赖公告 10 条升级修复、3 条附可达性证据登记（cookie 未编译 / dalek、webpki 上游阻塞）。真实库/Redis/NATS/bench/TLS 真握手等未运行场景已在报告 §6.4 登记，不计入通过。
+
+> **会话级熔断三参（v1.10 #49）**：每条线派发批提示词头部必须带 max_turns（默认 30）+ idle_timeout（判最后产出时间非开始时间）+ budget（软警告→总控裁）；未带三参的派发=派发格式违规。触发处置=杀线→EXHAUSED→发现清单登记→红线升级/非红线晨批。
