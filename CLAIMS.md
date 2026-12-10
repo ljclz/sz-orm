@@ -7,12 +7,12 @@
 
 ## 活跃声明
 - 2026-12-12 会话Legion提链线反哺落地产（E25竣工批——AGENTS编制态补登+4钩子脚本+.zcode/config入库）
-  base: 5445874a
+  base: d2ce8e19（2026-12-10 哨兵轮60 前移——d2ce8e19 已由本线落库）
   write-set: AGENTS.md; scripts/legion/**; .zcode/**; CLAIMS.md
   轮末状态: 在途
 
 - 2026-12-10 会话szorm-legion-e6-shard2（E6 续分片实施线 shard2——G20 A 口径小文件臂 7 文件变异测试：dialect/retry/column/error/circuit_breaker/l1_cache/result_map；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2；报告中途落盘防进程死）
-  base: fb63e2ad
+  base: d2ce8e19（2026-12-10 哨兵轮60 前移——租约已判死仅留档，base 随账本维护前移）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 0，跑变异中）
@@ -23,6 +23,13 @@
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 1，重派监护中）
+  【哨兵轮60 核验 2026-12-10 18:4x】判死：D:/cargo-target-e6s2b 不存在（0 产物）、无 cargo-mutants 进程、报告 mtime 冻结 07:30、板无 e6s2b 产出行——租约 stale 不计产出；由重派线 e6-shard2c 承接（判定即授权，条款 8/9）。
+
+- 2026-12-10 会话szorm-legion-e6-shard2c（E6 续分片三派线 shard2c——承接 shard2/2b 双 stale 租约面：G20 A 口径小文件臂 7 文件变异测试，逐文件串行+完成即 append 报告；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2c；三参：max_turns=30/idle_timeout=25min/budget=软警告）
+  base: d2ce8e19（2026-12-10 哨兵轮60 前移重登记——通信板他人推进基线）
+  write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
+  禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
+  轮末状态：在途（句柄 1，监护中）
 
 - 2026-12-10 会话szorm-legion-sentinel-45（哨兵巡检轮 45——五步巡检+cron 存活性实锤（szorm-legion-patrol Running）+E6 续分片子代理派发（小文件臂）+bench-results 4 份 E3/F9/F10 证据 JSON 收编落库；哨兵线；45min cron automation-867c47b9）
   base: cfa5fdc3
