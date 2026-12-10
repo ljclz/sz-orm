@@ -60,7 +60,11 @@ def parse_claims(claims_path: str) -> list:
         head = _ENTRY_HEAD.search(b)
         if not head:
             continue
-        ws = re.search(r"^\s+write-set:\s*(.+?)(?=\n\s+\w+:|\n- |\Z)", b, re.M | re.S)
+        # F-30（2026-12-12 回灌批实测修，huidianyun 实锚）：write-set 值=首行+2 空格缩进
+        # 续行。原 re.S 跨行匹配会把块内无缩进注释行（如「复核裁决：…」）吞进
+        # write-set 值，split(';') 后中文段被当 glob 模式 → 新版 fail-closed 误拒
+        # 合法提交（huidianyun frontwire 复核裁决行实锚）。缩进续行仍支持多行 write-set。
+        ws = re.search(r"^\s+write-set:\s*([^\n]+?(?:\n  [^\n]+)*?)(?=\n\s+\w+:|\n- |\n(?!\s)|\Z)", b, re.M)
         base = re.search(r"^\s+base:\s*([0-9a-f]{7,40})", b, re.M)
         done = re.search(r"轮末状态[:：]\s*收官", b) or "✅" in b[:60]
         paths = []
@@ -93,25 +97,67 @@ def match_path(path: str, patterns: list) -> bool:
     return False
 
 
+def _path_hidden(p) -> bool:
+    """F-13（v0.7 增量，句柄20 2026-12-09）：路径任一组件以 . 开头=隐藏树成员。
+    pathlib.glob/rglob 不剪点目录（.tmp/.mimosa 27 万条目放大挂起根因），全展开
+    产物统一过滤——隐藏树永不进入核销范围。"""
+    return any(part.startswith(".") for part in p.parts)
+
+
 def expand_globs(patterns: list, cwd: str) -> list:
     """把 glob/目录模式展开为实际文件清单（基线核销用）。"""
     out = []
+    seen = set()  # F-13 修法①（v0.7 增量，句柄20 2026-12-09）：跨模式 Set 去重
     for pat in patterns:
         pat = pat.strip().strip('"').replace("\\", "/")
         if any(ch in pat for ch in "*?["):
             root = Path(cwd)
+            # F-10 修法（v0.7 回归修复，句柄20 2026-12-09）：Path.glob 对
+            # `foo/**（中文注记）` 形态抛 ValueError（'**' can only be an entire
+            # path component）——v0.7 回喂时丢失本修复致崩溃栈裸奔复活。现补回：
+            # stderr 指认模式后按 fail-closed 上抛，main 顶层兜底 → 一行摘要+exit 2。
+            try:
+                matches = list(root.glob(pat))
+            except ValueError as e:
+                print(f"CLAIM-GATE FAIL: write-set 模式无法展开（fail-closed 拒绝）"
+                      f"——模式={pat!r}，原因={e}", file=sys.stderr)
+                raise
             # F-2026-12-07 修法①配套（所有者裁决 2026-12-08，惠店云 v0.1.16 回喂）：
             # Path.glob('a/**') 不递归（只返回目录本身），基线核销对 '**' 形态整体空转——
             # 递归形态补 rglob 语义；glob 命中目录时纳入其下全部文件（核销按文件粒度）。
-            hits = []
-            for p in root.glob(pat):
+            # F-13 修法②（v0.7 增量，句柄20 2026-12-09）：目录展开改手动栈递归——
+            # ①名字以 . 开头的目录不进入（.tmp/.mimosa 隐藏树 27 万条目放大挂起根因）；
+            # ②配 seen 去重（原 glob 命中目录+逐目录 rglob 叠加，22K 实体文件放大 12.6 倍）。
+            for p in matches:
+                if _path_hidden(p):
+                    continue  # glob 直接命中的隐藏路径也剪枝（pathlib 不剪点目录）
                 if p.is_file():
-                    hits.append(p.as_posix())
+                    key = p.as_posix()
+                    if key not in seen:
+                        seen.add(key)
+                        out.append(key)
                 elif p.is_dir():
-                    hits.extend(q.as_posix() for q in p.rglob("*") if q.is_file())
-            out.extend(hits)
+                    stack = [p]
+                    while stack:
+                        try:
+                            children = list(stack.pop().iterdir())
+                        except OSError:
+                            continue
+                        for q in children:
+                            if q.is_dir():
+                                if q.name.startswith("."):
+                                    continue  # 隐藏目录整棵剪枝
+                                stack.append(q)
+                            elif q.is_file():
+                                key = q.as_posix()
+                                if key not in seen:
+                                    seen.add(key)
+                                    out.append(key)
         else:
-            out.append(pat)
+            key = pat
+            if key not in seen:
+                seen.add(key)
+                out.append(key)
     return out
 
 
@@ -230,6 +276,21 @@ def cmd_precommit(args) -> int:
               "或按三件套豁免（登记理由后 --no-verify）", file=sys.stderr)
         return 1
     claims_file = args.claims.replace("\\", "/")
+    # F-10 配套预检（v0.7 回归修复，句柄20 2026-12-09）：活跃租约 glob 模式可展开性
+    # 轻量预检（只 glob 不递归不 git log）。K1 把 CLAIMS.md 自指豁免改为 covered=(f,None)
+    # 后，仅暂存 CLAIMS.md 时基线核销不再触达 expand_globs，坏模式（如
+    # `foo/**（中文注记）`）会静默漏网 exit 0——红10 复现。在此 fail-closed 拒绝。
+    # 只验形态不验基线 → 不重引 K1 已治的跨租约连坐。
+    for e in active:
+        for pat in e["write_set"]:
+            if not any(ch in pat for ch in "*?["):
+                continue
+            try:
+                list(Path(args.cwd).glob(pat.lstrip("!").strip().strip('"').replace("\\", "/")))
+            except ValueError as ex:
+                print(f"CLAIM-GATE FAIL: 活跃租约 write-set 模式无法展开（fail-closed 拒绝）"
+                      f"——会话{e['session']}，模式={pat!r}，原因={ex}", file=sys.stderr)
+                return 2
     # K1：逐文件找覆盖它的活跃租约（登录自指豁免：CLAIMS 自身不判越界）
     outside, covered = [], []  # covered=[(file, entry)]
     for f in staged:
@@ -297,4 +358,13 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # F-10 修法（v0.7 回归修复，句柄20 2026-12-09）：顶层异常兜底——门禁内部任何
+    # 未捕获异常一律 fail-closed：stderr 一行摘要（无崩溃栈裸奔）+ exit 2，绝不 exit 0。
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except BaseException as e:  # noqa: BLE001——门禁语义：内部异常=拒绝而非放行
+        print(f"CLAIM-GATE FAIL: 门禁内部异常（fail-closed 拒绝）——{type(e).__name__}: {e}",
+              file=sys.stderr)
+        sys.exit(2)

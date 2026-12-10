@@ -6,6 +6,10 @@
 > kit v0.4 claim-gate 已随 B 梯反哺批 fd1f40ba 落仓（红绿 15 案 PASS，2026-12-08 本会话复跑 PASS）。
 
 ## 活跃声明
+- 2026-12-12 会话Legion提炼线反哺落地（P1-1回灌批——claim-gate升F-10/F-13修复版950fe02）
+  write-set: scripts/legion/claim-gate.py; CLAIMS.md
+  base: c5bd9e0c（前移连环）
+  轮末状态: 在途
 - 2026-12-12 会话Legion提链线反哺落地产（E25竣工批——AGENTS编制态补登+4钩子脚本+.zcode/config入库）
   base: e05efdea（2026-12-12 轮末标题刷新批前移——账本维护线自身 commit 推进）
   write-set: AGENTS.md; scripts/legion/**; .zcode/**; CLAIMS.md; docs/legion/总控提示词.md; docs/legion/role-memory-总控.md
@@ -115,7 +119,8 @@
 
 - 2026-12-09 会话E2-tls-handshake（任务账本 P0 条目 E2——TLS 真握手首验：WSL docker 自签 PG+双臂实跑+报告；总控代派）
   base: ab18288f（前移重登记）
-  write-set: packages/sz-orm-sqlx/tests/tls_config_tests.rs; packages/sz-orm-sqlx/src/**（仅 TLS 接线缺陷修复）; docs/assessment/**; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
+  write-set: packages/sz-orm-sqlx/tests/tls_config_tests.rs; packages/sz-orm-sqlx/src/**; docs/assessment/**; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
+  界注: packages/sz-orm-sqlx/src/** 仅限 TLS 接线缺陷修复面（原注记内嵌 write-set 括号触发新版 fail-closed Invalid pattern——E27 回灌批修数据：注记移出模式行）
   禁改: 其余全部
   轮末状态：在途（E2 实施中）
 
