@@ -17,7 +17,7 @@
   轮末状态: 在途
 
 - 2026-12-10 会话szorm-legion-e6-shard2（E6 续分片实施线 shard2——G20 A 口径小文件臂 7 文件变异测试：dialect/retry/column/error/circuit_breaker/l1_cache/result_map；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2；报告中途落盘防进程死）
-  base: cde42340（2026-12-11 00:28 shard2d 承接时代为前移——stale 租约基线过期阻断其承接线提交，非本人改动）
+  base: 74147e27（2026-12-11 00:35 stale 租约随账本维护前移）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 0，跑变异中）
@@ -31,17 +31,18 @@
   【哨兵轮60 核验 2026-12-10 18:4x】判死：D:/cargo-target-e6s2b 不存在（0 产物）、无 cargo-mutants 进程、报告 mtime 冻结 07:30、板无 e6s2b 产出行——租约 stale 不计产出；由重派线 e6-shard2c 承接（判定即授权，条款 8/9）。
 
 - 2026-12-10 会话szorm-legion-e6-shard2c（E6 续分片三派线 shard2c——承接 shard2/2b 双 stale 租约面：G20 A 口径小文件臂 7 文件变异测试，逐文件串行+完成即 append 报告；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2c；三参：max_turns=30/idle_timeout=25min/budget=软警告）
-  base: cde42340（2026-12-11 00:28 shard2d 承接时代为前移——stale 租约基线过期阻断其承接线提交，非本人改动；其残留进程产出已由 shard2d 收割登记）
+  base: 74147e27（2026-12-11 00:35 stale 租约随账本维护前移；残留进程产出已由 shard2d 收割登记）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 1，监护中）
   【哨兵轮63 核验 2026-12-10 22:31】判死：报告 mtime 冻结 21:28（error.rs 部分结果后未续）、无 cargo 进程（21:41+22:27 双探零）、target 21:53 后零写入、句柄完成通知未到——三死租约；产出留档（retry 18/18=100% + error.rs viable 面 31/31），由四派线 e6-shard2d 承接剩余臂。
 
 - 2026-12-10 会话szorm-legion-e6-shard2d（E6 续分片四派线 shard2d——承接 shard2/2b/2c 三 stale 租约剩余臂：dialect/column/circuit_breaker/l1_cache/result_map 5 文件+error.rs 剩余 47 变异体；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2d；逐文件串行+完成即 append；三参：max_turns=30/idle_timeout=25min/budget=软警告）
-  base: cde42340（2026-12-11 00:28 claim-gate 判过期后前移——哨兵轮63 板提交）
+  base: 74147e27（2026-12-11 00:35 总控核验批前移——shard2d 收官提交推进基线）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：收官（待派发=0；部分产出）
+  【总控核验 2026-12-11 00:34】独立核验通过：74147e27 落库实证+残留 grep 零命中+packages 零脏区+commit 内含报告/CLAIMS/板三件——shard2d 部分收官认可；判死误报教训（轮63 双探窗口内进程复活至 22:42）登记：后续判死须三探间隔≥30min。
   【轮末产出摘要 2026-12-11 00:28】①残留收割：shard2c cargo-mutants 进程实际存活至 22:42（哨兵轮63 判死误报，判死窗口内进程复活），推进 column.rs 至 11/15（caught 2/missed 9/未测 4）②column.rs 重跑（target e6s2d）：C 盘满 os112 清理 12GB tmp 后 copy 过、基线 failed 一轮（copy 树缺 sz-orm-adaptive 半树残档）重拷后转绿、再跑至 8/15 被宿主终止——8 个已测全 missed，与残留运行 2 caught 口径矛盾未裁决，column.rs 终值留复核批 ③环境登记三件：copy 模式落 C 盘 Temp 须 --temp-dir 指 D / 单变异体 ~5.5min（error.rs 90 体 ≈8h+ 须夜批）/ 哨兵判死须 tasklist 三探防复活误报 ④未起跑：dialect/circuit_breaker/l1_cache/result_map/error.rs 余面 47——留后续分片/夜批 ⑤残留 grep=0 命中 + retry.rs 行尾残档 checkout 恢复 + packages/ 零脏区；报告已更新（分片表 column.rs 部分结果行+环境事实节+missed 定性）
 
 - 2026-12-10 会话szorm-legion-sentinel-45（哨兵巡检轮 45——五步巡检+cron 存活性实锤（szorm-legion-patrol Running）+E6 续分片子代理派发（小文件臂）+bench-results 4 份 E3/F9/F10 证据 JSON 收编落库；哨兵线；45min cron automation-867c47b9）
