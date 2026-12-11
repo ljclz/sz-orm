@@ -4086,7 +4086,11 @@ mod row_decode_tests {
     async fn sqlite_coltype_group_arms_text_channel_contract() {
         // DateTime/Time/Json/Uuid 四型（Date 已有 row4）：TEXT 通道透传原样字符串
         for (sql, col_type, expected) in [
-            ("SELECT '2026-12-11 08:30:00' AS v", ColType::DateTime, "2026-12-11 08:30:00"),
+            (
+                "SELECT '2026-12-11 08:30:00' AS v",
+                ColType::DateTime,
+                "2026-12-11 08:30:00",
+            ),
             ("SELECT '08:30:00' AS v", ColType::Time, "08:30:00"),
             ("SELECT '{\"a\":1}' AS v", ColType::Json, "{\"a\":1}"),
             (
@@ -4124,7 +4128,6 @@ mod row_decode_tests {
             );
         }
     }
-
 }
 
 #[cfg(test)]

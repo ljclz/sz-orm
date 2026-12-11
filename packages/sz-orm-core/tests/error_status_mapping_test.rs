@@ -29,26 +29,17 @@ fn grpc_status_code_full_contract() {
     assert_eq!(DbError::Validation("fail".into()).grpc_status_code(), 3);
     assert_eq!(DbError::ConfigError("cfg".into()).grpc_status_code(), 3);
     // 4 DEADLINE_EXCEEDED（含 QueryTimeout 臂）
-    assert_eq!(
-        DbError::ConnectionTimeout("t".into()).grpc_status_code(),
-        4
-    );
+    assert_eq!(DbError::ConnectionTimeout("t".into()).grpc_status_code(), 4);
     assert_eq!(
         DbError::QueryTimeout(std::time::Duration::from_secs(5)).grpc_status_code(),
         4
     );
-    assert_eq!(
-        DbError::PoolError(PoolError::Timeout).grpc_status_code(),
-        4
-    );
+    assert_eq!(DbError::PoolError(PoolError::Timeout).grpc_status_code(), 4);
     // 5 NOT_FOUND
     assert_eq!(DbError::NotFound("user".into()).grpc_status_code(), 5);
     // 6 ALREADY_EXISTS / UNIQUE
     assert_eq!(DbError::AlreadyExists("x".into()).grpc_status_code(), 6);
-    assert_eq!(
-        DbError::UniqueViolation("u".into()).grpc_status_code(),
-        6
-    );
+    assert_eq!(DbError::UniqueViolation("u".into()).grpc_status_code(), 6);
     // 7 PERMISSION_DENIED
     assert_eq!(DbError::TenantError("t".into()).grpc_status_code(), 7);
     // 8 RESOURCE_EXHAUSTED
@@ -98,17 +89,8 @@ fn http_status_full_contract_spot_checks() {
     assert_eq!(DbError::NotFound("n".into()).http_status(), 404);
     assert_eq!(DbError::AlreadyExists("a".into()).http_status(), 409);
     assert_eq!(DbError::Unsupported("u".into()).http_status(), 501);
-    assert_eq!(
-        DbError::ConnectionError("c".into()).http_status(),
-        502
-    );
-    assert_eq!(
-        DbError::PoolError(PoolError::Exhausted).http_status(),
-        503
-    );
-    assert_eq!(
-        DbError::ConnectionTimeout("t".into()).http_status(),
-        504
-    );
+    assert_eq!(DbError::ConnectionError("c".into()).http_status(), 502);
+    assert_eq!(DbError::PoolError(PoolError::Exhausted).http_status(), 503);
+    assert_eq!(DbError::ConnectionTimeout("t".into()).http_status(), 504);
     assert_eq!(DbError::QueryError("q".into()).http_status(), 500);
 }
