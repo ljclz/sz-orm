@@ -1,4 +1,9 @@
-# sz-orm CLAIMS — 并行线声明与 write-set 租约
+# sz-
+- 2026-12-13 会话Legion总线E38反哺注入批（claim-gate v0.8 同步——E37根修[已收口区切出+write-set全角冒号吞行修]+release子命令；kit md5 8a016d37；E38 A梯硬同步载体）:
+  base: 40a75754acf1
+  write-set: CLAIMS.md; scripts/legion/claim-gate.py
+  轮末状态：在途（本批 commit 后即划账）
+orm CLAIMS — 并行线声明与 write-set 租约
 
 > 军法：会话开工先登记本条目；提交前跑 `python scripts/legion/claim-gate.py precommit`
 > （暂存必须在本人活跃 write-set 内）；write-set 基线=`base:` 字段（登记时 HEAD），
