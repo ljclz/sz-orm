@@ -438,4 +438,113 @@ mod tests {
         unified.prewarm().await;
         assert_eq!(unified.backend(), AnyBackend::Sqlite);
     }
+    // E6 修复批七（2026-12-11）：validate_tls 三态离线单测（杀 4 条 missed）。
+    // P0-F03 失败关闭契约：CA 必配且文件存在；客户端证书/私钥必须成对且存在。
+    // 突变映射（D:\mutb6\out\sz-orm-sqlx missed）：
+    //   :302 delete match arm (Some,Some) → 落 _ => 报「必须成对配置」错 → 好 CA+好证书对被拒 → 杀
+    //   :314 delete match arm (None,None) → 落 _ => 同报错 → 仅 CA（单向 TLS 合法形态）被拒 → 杀
+    //   :303 delete !（cert.exists 判定取反）→ 存在的证书被判不存在 → 杀
+    //   :308 delete !（key.exists 判定取反）→ 同理 → 杀
+    #[test]
+    fn validate_tls_ca_only_ok() {
+        let ca = std::env::temp_dir().join("szorm_tls_ca_only.pem");
+        std::fs::write(&ca, b"ca-only").unwrap();
+        let tls = TlsConfig {
+            enabled: true,
+            ca_cert_path: Some(ca.to_string_lossy().into_owned()),
+            client_cert_path: None,
+            client_key_path: None,
+            ..Default::default()
+        };
+        // (None, None)：单向 TLS 合法——删除 :314 臂后落 _ => 报「必须成对」→ 红
+        assert!(validate_tls("PostgreSQL", &tls).is_ok());
+        let _ = std::fs::remove_file(&ca);
+    }
+
+    #[test]
+    fn validate_tls_mutual_ok_and_missing_files_rejected() {
+        let ca = std::env::temp_dir().join("szorm_tls_mutual_ca.pem");
+        let cert = std::env::temp_dir().join("szorm_tls_client_cert.pem");
+        let key = std::env::temp_dir().join("szorm_tls_client_key.pem");
+        std::fs::write(&ca, b"ca").unwrap();
+        std::fs::write(&cert, b"cert").unwrap();
+        std::fs::write(&key, b"key").unwrap();
+
+        // (Some, Some) 且两文件存在：双向 TLS 合法——删除 :302 臂后落 _ =>
+        // 报「必须成对配置」→ 红；:303/:308 delete !（存在性取反）→ 同红
+        let tls = TlsConfig {
+            enabled: true,
+            ca_cert_path: Some(ca.to_string_lossy().into_owned()),
+            client_cert_path: Some(cert.to_string_lossy().into_owned()),
+            client_key_path: Some(key.to_string_lossy().into_owned()),
+            ..Default::default()
+        };
+        assert!(validate_tls("MySQL", &tls).is_ok(), "全存在必须通过");
+
+        // key 缺失（cert 在）：报 key 路径错
+        std::fs::remove_file(&key).unwrap();
+        let err = validate_tls("MySQL", &tls).unwrap_err().to_string();
+        assert!(
+            err.contains("client_key_path not found"),
+            "key 缺失应报 client_key_path not found，实际: {err}"
+        );
+
+        // cert+key 均缺失：cert 先报（顺序契约）
+        std::fs::remove_file(&cert).unwrap();
+        let err = validate_tls("MySQL", &tls).unwrap_err().to_string();
+        assert!(
+            err.contains("client_cert_path not found"),
+            "cert 缺失应报 client_cert_path not found，实际: {err}"
+        );
+
+        // 恢复后再度全绿（取反突变 :303/:308 在第一个 assert 处已红）
+        std::fs::write(&cert, b"cert").unwrap();
+        std::fs::write(&key, b"key").unwrap();
+        let tls2 = TlsConfig {
+            enabled: true,
+            ca_cert_path: Some(ca.to_string_lossy().into_owned()),
+            client_cert_path: Some(cert.to_string_lossy().into_owned()),
+            client_key_path: Some(key.to_string_lossy().into_owned()),
+            ..Default::default()
+        };
+        assert!(validate_tls("MySQL", &tls2).is_ok());
+        let _ = std::fs::remove_file(&ca);
+        let _ = std::fs::remove_file(&cert);
+        let _ = std::fs::remove_file(&key);
+    }
+
+    #[test]
+    fn validate_tls_no_ca_rejected_and_unpaired_rejected() {
+        // 无 CA：失败关闭拒绝「隐形 TLS」
+        let tls = TlsConfig {
+            enabled: true,
+            ca_cert_path: None,
+            client_cert_path: None,
+            client_key_path: None,
+            ..Default::default()
+        };
+        let err = validate_tls("PostgreSQL", &tls).unwrap_err().to_string();
+        assert!(
+            err.contains("ca_cert_path is not configured"),
+            "缺 CA 应报 ca_cert_path is not configured，实际: {err}"
+        );
+
+        // 只配证书不配私钥（不成对）：必须拒绝
+        let ca = std::env::temp_dir().join("szorm_tls_unpaired_ca.pem");
+        std::fs::write(&ca, b"ca").unwrap();
+        let tls = TlsConfig {
+            enabled: true,
+            ca_cert_path: Some(ca.to_string_lossy().into_owned()),
+            client_cert_path: Some("szorm_nonexistent_cert.pem".into()),
+            client_key_path: None,
+            ..Default::default()
+        };
+        let err = validate_tls("MySQL", &tls).unwrap_err().to_string();
+        assert!(
+            err.contains("must be configured together"),
+            "证书/私钥不成对应报 must be configured together，实际: {err}"
+        );
+        let _ = std::fs::remove_file(&ca);
+    }
+
 }

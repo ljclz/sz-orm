@@ -602,3 +602,66 @@ async fn test_oracle_aggregate_query() {
 
     conn_obj.close().await.ok();
 }
+
+// ===================== E6 修复批七（2026-12-11）：run_single 行为级杀灭 =====================
+//
+// 变异体：real_db.rs:353 replace SzOrmWorkload::run_single -> Result<(), BenchError>
+// with Ok(())（整个执行体被替换为恒 Ok）。既有 test_run_workload_real_sqlite
+// 只断言延迟向量长度/分位数序——run_single 变 Ok(()) 后延迟仍被采样、Err 信号
+// 消失但该负载（SingleRowQuery 等）本身无副作用可观察，故此前 missed。
+// 杀灭路径：ConcurrentReadWrite 负载含真实 UPDATE 副作用（name 改写），执行后
+// 经同一 Pool 复查数据——被替换则 UPDATE 未发生、复查得旧值 → 红。
+#[tokio::test]
+async fn szorm_workload_run_single_concurrent_read_write_has_real_side_effect() {
+    use sz_orm_bench::{DatasetInitializer, SzOrmWorkload};
+
+    let (conn, db_path) = sqlite_test_connection();
+    DatasetInitializer::init(DbBackend::Sqlite, &conn, 10)
+        .await
+        .expect("dataset init");
+
+    let wl = SzOrmWorkload::new_sqlite(&conn, 2)
+        .await
+        .expect("SzOrmWorkload::new_sqlite");
+    wl.execute(WorkloadType::ConcurrentReadWrite, 1)
+        .await
+        .expect("run_single(ConcurrentReadWrite) 必须真实执行 UPDATE");
+
+    // 复查副作用：id=1 的 name 应被改写为 'bench_user_1'（SQLite 建表初始 name 同值，
+    // 故先改写基线为可区分值再跑负载）
+    // 建独立连接复查（复用 sqlx 直连同一文件）
+    let check = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect(&conn)
+        .await
+        .expect("check pool");
+    // 先把 id=1 基线改成哨兵值，再重跑一次负载，最后断言被负载写回
+    sqlx::query("UPDATE bench_users SET name = 'sentinel_before' WHERE id = 1")
+        .execute(&check)
+        .await
+        .expect("sentinel update");
+    drop(check);
+
+    let wl2 = SzOrmWorkload::new_sqlite(&conn, 2)
+        .await
+        .expect("SzOrmWorkload::new_sqlite #2");
+    wl2.execute(WorkloadType::ConcurrentReadWrite, 1)
+        .await
+        .expect("run_single 第二轮");
+
+    let check2 = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect(&conn)
+        .await
+        .expect("check pool 2");
+    let row: (String,) = sqlx::query_as("SELECT name FROM bench_users WHERE id = 1")
+        .fetch_one(&check2)
+        .await
+        .expect("select name");
+    assert_eq!(
+        row.0, "bench_user_1",
+        "run_single(ConcurrentReadWrite) 必须真实执行 UPDATE（replace with Ok(()) 突变在此红）"
+    );
+    drop(check2);
+    cleanup_sqlite(&db_path);
+}

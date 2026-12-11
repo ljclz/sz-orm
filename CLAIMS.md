@@ -6,11 +6,18 @@
 > kit v0.4 claim-gate 已随 B 梯反哺批 fd1f40ba 落仓（红绿 15 案 PASS，2026-12-08 本会话复跑 PASS）。
 
 ## 活跃声明
-- 2026-12-12 会话p0-residual（P0 残留双缺陷修复线——所有者裁定「两个 P0 行为修复」：①MySQL/PG 解码错误静默转 NULL 横向修复（any.rs 53 处，对齐 Task 2 SQLite 错误传播语义）②脱敏短值明文泄漏（query_logger.rs:185 按 Task 8 计划原文删窄化条件）；worktree D:\www\test\鲜视达\rust\sz-orm-p0 分支 fix/p0-residual-decode-mask；三参：max_turns=30/idle_timeout=45min/budget=软警告）
-  base: e18e6eae
-  write-set: packages/sz-orm-sqlx/src/any.rs; packages/sz-orm-sqlx/tests/**; packages/sz-orm-observability/src/query_logger.rs; packages/sz-orm-observability/tests/**; CLAIMS.md
-  禁改: 其余全部（sz-orm-masking 只读参照不进 write-set；CHANGELOG/任务账本/通信板收官行在收官批单独扩界登记；不碰他线 e6-shard-full 的变异面 src/ 恢复操作）
+- 2026-12-11 会话e6-fix7（E6 修复批七执行者——发布 diff 变异 <70% 项 MISSED 变异体逐条写行为级测试杀灭：A=sz-orm-sqlx any.rs SQLite 解码臂 11 条补精确断言/B=F9 session_dirty lib 级单测/C=unified_pool.rs validate_tls 4 条离线单测/D=core-error 2M+bench 2M（取证：core-error 427+any.rs 391·2484 系 stale-build 假 missed——mutant log 零 Compiling 行、测试跑未突变旧二进制；p0-residual 线已在 worktree 改 any.rs 解码错误传播语义，本线不动 src 解码面只加测试）；清单源=D:\mutb6\out\{sz-orm-sqlx,bench,core-error}\missed.txt；TDD 流程：未突变树绿→手动突变红→恢复；三参：max_turns=30/idle_timeout=45min/budget=软警告）
+  base: 3f2cc4b4
+  write-set: packages/sz-orm-sqlx/tests/**; packages/sz-orm-core/tests/**; packages/sz-orm-bench/tests/**; packages/sz-orm-sqlx/src/any.rs; packages/sz-orm-sqlx/src/unified_pool.rs; packages/sz-orm-bench/src/real_db.rs; docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/任务账本.md; CHANGELOG.md; CLAIMS.md
+  界注: core/bench tests 目录限仅新增测试文件；三处 src 限仅追加 #[cfg(test)] 测试模块（生产代码零改动，差异行数可核：any.rs 193+/unified 114+/real_db 64+ 皆 insertions-only）
+  扩界注记（2026-12-12 授权入账）：任务明示「lib 级测试」（B/F9 状态机、C/validate_tls 私有 fn、D/sea_orm_statement 私有 fn）只能落 src 内 #[cfg(test)]——三处均为纯测试追加不触碰生产代码；any.rs 生产面属 p0-residual 线（其 worktree 分支未合入主树，主树 any.rs 本线不动生产代码零冲突）；D 步 run_single 副作用探针走公共 API 落 tests/real_db_bench.rs
+  禁改: scripts/**; 上述 src 文件的生产代码区（TDD 手动突变临时应用后必须恢复并 grep 复验）; 其余 src/**; 通信板只读; packages/sz-orm-observability 不改
   轮末状态：在途（登记开工，句柄 0）
+- 2026-12-12 会话p0-residual（P0 残留双缺陷修复线——所有者裁定「两个 P0 行为修复」：①MySQL/PG 解码错误静默转 NULL 横向修复（any.rs 53 处，对齐 Task 2 SQLite 错误传播语义）②脱敏短值明文泄漏（query_logger.rs:185 按 Task 8 计划原文删窄化条件）；worktree D:\www\test\鲜视达\rust\sz-orm-p0 分支 fix/p0-residual-decode-mask；三参：max_turns=30/idle_timeout=45min/budget=软警告）
+  base: c8694321（2026-12-12 自身 P0-B 提交推进基线）
+  write-set: packages/sz-orm-sqlx/src/any.rs; packages/sz-orm-sqlx/tests/**; packages/sz-orm-observability/src/query_logger.rs; packages/sz-orm-observability/tests/**; CLAIMS.md
+  禁改: 其余全部（sz-orm-masking 只读参照不进 write-set；CHANGELOG/任务账本/通信板收官行在收官批单独扩界登记）
+  轮末状态：在途（双修复已提交 c8694321+ccf6b92d，独立红队复核 PASS P3×1=BIT→Bytes 行为变化登记；等所有者裁定合并方式）
 - 2026-12-12 会话e6-shard-full（E6 续批执行者——A 口径发布 diff 变异完整分片：承接 bloom.rs 首分片 87.8% verified 与 shard2d 留面（column 复核+error 余面 47+dialect/circuit_breaker/l1_cache/result_map），再排 plan_cache/pool/query 等大文件分片；独立 ASCII 运行目录 D:\mutb6（已入 hourly-clean protected）；cargo-mutants --jobs 2；三参：max_turns=30/idle_timeout=45min/budget=软警告）
   base: e18e6eae
   write-set: CLAIMS.md; docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/任务账本.md; CHANGELOG.md; docs/通信板.md(收官行)

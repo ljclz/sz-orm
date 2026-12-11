@@ -1544,3 +1544,59 @@ pub async fn run_workload_real_multi_framework(
     }
     Ok(results)
 }
+
+// ===================== E6 修复批七（2026-12-11）：sea_orm_statement 重写器精确契约 =====================
+//
+// 变异体（D:\mutb6\out\bench missed）：real_db.rs:999:27 replace += with -=。
+// `param += 1` 生成 PG 顺序占位符 `$1, $2, ...`；`-= 1` 首参得 `$-1`、后续错位，
+// 下发给 PG 即语法错。既有真库测试只跑 SQLite（backend == Postgres 分支不进入），
+// 故 missed。本模块离线断言重写器逐字节契约（私有 fn 同 crate 直调）。
+#[cfg(all(test, feature = "real-bench"))]
+mod sea_orm_statement_rewrite_tests {
+    use super::sea_orm_statement;
+
+    #[test]
+    fn postgres_placeholders_rewritten_in_order() {
+        // += 精确契约：? 依序 → $1, $2, $3（-= 突变得 $-1/$0/$-1 → 红）
+        let stmt = sea_orm_statement(
+            sea_orm::DatabaseBackend::Postgres,
+            "SELECT * FROM t WHERE a = ? AND b = ? AND c = ?",
+            [],
+        );
+        assert_eq!(
+            stmt.sql, "SELECT * FROM t WHERE a = $1 AND b = $2 AND c = $3",
+            "PG 占位符必须依序重写为 $N，实际: {}",
+            stmt.sql
+        );
+    }
+
+    #[test]
+    fn postgres_placeholder_in_string_literal_not_rewritten() {
+        // 单引号字面量内的 ? 不改写（994/998 系列突变守卫回归锚）
+        let stmt = sea_orm_statement(
+            sea_orm::DatabaseBackend::Postgres,
+            "SELECT 'a?b' AS q, ? FROM t",
+            [],
+        );
+        assert_eq!(
+            stmt.sql, "SELECT 'a?b' AS q, $1 FROM t",
+            "字面量内 ? 必须原样保留，实际: {}",
+            stmt.sql
+        );
+    }
+
+    #[test]
+    fn non_postgres_backend_keeps_question_marks() {
+        // SQLite/MySQL 保持 ? 不变（995:33 delete ! 突变守卫：取反后 SQLite 也被改写）
+        let stmt = sea_orm_statement(
+            sea_orm::DatabaseBackend::Sqlite,
+            "SELECT * FROM t WHERE a = ? AND b = ?",
+            [],
+        );
+        assert_eq!(
+            stmt.sql, "SELECT * FROM t WHERE a = ? AND b = ?",
+            "SQLite 后端占位符必须原样保留，实际: {}",
+            stmt.sql
+        );
+    }
+}

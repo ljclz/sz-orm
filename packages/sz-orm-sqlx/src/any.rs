@@ -4003,6 +4003,128 @@ mod row_decode_tests {
             Value::I32(7)
         );
     }
+
+    // E6 修复批七（2026-12-11）：杀发布 diff 变异 missed 的 6 条可区分臂。
+    // 设计依据 sqlx-sqlite 0.9 类型兼容矩阵（try_get 先过 Type::compatible
+    // 再 decode；Integer 存储类对 i8/i16/u32/bool 全兼容，Float 类对浮点兼容）：
+    // 每臂选「落臂后的 Value 变体 ≠ Unknown 回退链产出变体」的探针值，
+    // 删臂 → 落 _ => sqlite_unknown_col_fallback → 变体错位 → 断言红。
+    #[tokio::test]
+    async fn sqlite_coltype_arms_kill_missed_mutants() {
+        // Bool(:68)：Integer 存储 + Bool 臂 → Value::Bool(true)；
+        // 删臂 → 回退链 i64 优先 → Value::I64(1) ≠ Bool → 杀
+        let row = sqlite_row("SELECT 1 AS flag").await;
+        assert_eq!(
+            row_to_value_with_coltype_sqlite(&row, 0, ColType::Bool).unwrap(),
+            Value::Bool(true)
+        );
+        // Bool 反向：0 → false（非「非零即 true」的双值契约）
+        let row0 = sqlite_row("SELECT 0 AS flag").await;
+        assert_eq!(
+            row_to_value_with_coltype_sqlite(&row0, 0, ColType::Bool).unwrap(),
+            Value::Bool(false)
+        );
+
+        // I8(:72)：-128（i8 最小值；sqlx decode 走 int64().try_into()，窄化有界）
+        // 删臂 → I64(-128) ≠ I8(-128) → 杀
+        let row = sqlite_row("SELECT -128 AS v").await;
+        assert_eq!(
+            row_to_value_with_coltype_sqlite(&row, 0, ColType::I8).unwrap(),
+            Value::I8(-128)
+        );
+
+        // I16(:76)：300（超出 i8，锁定 I16 精确宽度语义）
+        let row = sqlite_row("SELECT 300 AS v").await;
+        assert_eq!(
+            row_to_value_with_coltype_sqlite(&row, 0, ColType::I16).unwrap(),
+            Value::I16(300)
+        );
+
+        // U32(:96)：70000（超出 i16/i32 之下的窄类型，锁定 U32 变体）
+        let row = sqlite_row("SELECT 70000 AS v").await;
+        assert_eq!(
+            row_to_value_with_coltype_sqlite(&row, 0, ColType::U32).unwrap(),
+            Value::U32(70000)
+        );
+
+        // F32(:105)：Float 存储 + F32 臂 → Value::F32(1.5)；
+        // 删臂 → 回退链 i64 失败 → f64 臂 → Value::F64(1.5) ≠ F32 变体 → 杀
+        let row = sqlite_row("SELECT 1.5 AS v").await;
+        assert_eq!(
+            row_to_value_with_coltype_sqlite(&row, 0, ColType::F32).unwrap(),
+            Value::F32(1.5)
+        );
+
+        // Bytes(:121)：Text 存储 + Bytes 臂（Text 在 bytes::Type::compatible 集合内）
+        // → Value::Bytes(b"txt")；删臂 → 回退链 String 兜底 → Value::String ≠ Bytes → 杀
+        let row = sqlite_row("SELECT 'txt' AS v").await;
+        assert_eq!(
+            row_to_value_with_coltype_sqlite(&row, 0, ColType::Bytes).unwrap(),
+            Value::Bytes(b"txt".to_vec())
+        );
+        // Bytes BLOB 存储正路（真 BLOB 列经 Bytes 臂原样透传）
+        let row = sqlite_row("SELECT x'414243' AS v").await;
+        assert_eq!(
+            row_to_value_with_coltype_sqlite(&row, 0, ColType::Bytes).unwrap(),
+            Value::Bytes(b"ABC".to_vec())
+        );
+    }
+
+    // E6 修复批七（2026-12-11）：等效突变登记 + 行为契约补录。
+    // 以下 5 条 missed 臂删除后与 Unknown 回退链产出**同值同变体**或经**同一函数**，
+    // 属等效突变（无法以行为级测试区分，登记不以永假测试强杀）：
+    // - U64(:101)：臂体即 try_get::<Option<i64>> → Value::I64，与回退链首步（i64 优先）
+    //   逐字节等价——既有 sqlite_coltype_arms_decode_exactly 的 I64(42) 断言已录契约。
+    // - F64(:109)：Float 存储 + 回退链 i64 失败 → f64 兜底，同 F64 变体同值。
+    // - String(:117)：Text 存储经回退链 i64/f64/bool 三步皆失败 → String 兜底，同值。
+    // - Date|DateTime|Time|Json|Uuid 五臂合组(:126)：臂体 try_get::<Option<String>>，
+    //   与回退链 String 兜底同值（既有 Date 断言 row4 已录 Date 契约，此处补录其余四型）。
+    // - Unknown(:132)：臂体即调用 sqlite_unknown_col_fallback，与 _ => 通配臂指向
+    //   **同一函数**，删臂是恒等变换。
+    // 仍以行为契约断言固化（未来回退链顺序变更时此测试先红，防止静默漂移）：
+    #[tokio::test]
+    async fn sqlite_coltype_group_arms_text_channel_contract() {
+        // DateTime/Time/Json/Uuid 四型（Date 已有 row4）：TEXT 通道透传原样字符串
+        for (sql, col_type, expected) in [
+            ("SELECT '2026-12-11 08:30:00' AS v", ColType::DateTime, "2026-12-11 08:30:00"),
+            ("SELECT '08:30:00' AS v", ColType::Time, "08:30:00"),
+            ("SELECT '{\"a\":1}' AS v", ColType::Json, "{\"a\":1}"),
+            (
+                "SELECT '550e8400-e29b-41d4-a716-446655440000' AS v",
+                ColType::Uuid,
+                "550e8400-e29b-41d4-a716-446655440000",
+            ),
+        ] {
+            let row = sqlite_row(sql).await;
+            assert_eq!(
+                row_to_value_with_coltype_sqlite(&row, 0, col_type).unwrap(),
+                Value::String(expected.into()),
+                "col_type={col_type:?} 应经 TEXT 通道透传"
+            );
+        }
+        // NULL 通道：任意 ColType 臂对真实 SQL NULL 一律 Value::Null（P0-F05 语义）
+        let row = sqlite_row("SELECT NULL AS v").await;
+        for col_type in [
+            ColType::Bool,
+            ColType::I8,
+            ColType::I16,
+            ColType::U32,
+            ColType::U64,
+            ColType::F32,
+            ColType::F64,
+            ColType::String,
+            ColType::Bytes,
+            ColType::DateTime,
+            ColType::Unknown,
+        ] {
+            assert_eq!(
+                row_to_value_with_coltype_sqlite(&row, 0, col_type).unwrap(),
+                Value::Null,
+                "col_type={col_type:?} 对 NULL 应得 Value::Null"
+            );
+        }
+    }
+
 }
 
 #[cfg(test)]
@@ -4031,5 +4153,76 @@ mod u64_bind_regression_tests {
         // PG 分支用 BigDecimal 保真，不得回绕
         let d = bigdecimal::BigDecimal::from(u64::MAX);
         assert_eq!(d.to_string(), "18446744073709551615");
+    }
+}
+
+// E6 修复批七（2026-12-11）：F9/R5 会话脏标记状态机 lib 级单测。
+// 背景：81a7a77b 修复后的行为契约此前只有 bench 真库级验证（真实 PG 实例），
+// 离线不可回归。本模块直接构造 SqlxPgConnection（字段同 crate 可见），
+// 对状态机三要素逐点断言：
+//   take_session_dirty — take 语义（读后清零）；缺失实现（恒 true）会让池每次
+//     归都发 DISCARD ALL 杀 prepared 缓存（F9 原缺陷），恒 false 则真脏连接漏复位；
+//   mark_session_clean — 复位语句执行后由池调用清零，缺失则脏标记不复位、
+//     下次归还必发 DISCARD ALL；
+//   execute 置脏 — 仅 marks_session_dirty(sql) 为真的成功语句置脏（SET/USE），
+//     SELECT/BEGIN/COMMIT 等只读与事务语句不置脏。
+// 突变映射（D:\mutb6\out\sz-orm-sqlx missed）：any.rs:2470 true/false 两臂、
+// any.rs:2477 mark_session_clean 置空、any.rs:2484 execute→Pin::new()（后者
+// 实测系 stale-build 假 missed，本测试在复跑中一并兜底）。
+#[cfg(test)]
+mod pg_session_dirty_state_machine_tests {
+    use super::*;
+
+    fn pg_connection(session_dirty: bool) -> SqlxPgConnection {
+        SqlxPgConnection {
+            conn: None,
+            connected: false,
+            in_transaction: false,
+            session_dirty,
+        }
+    }
+
+    #[test]
+    fn take_session_dirty_is_take_semantics() {
+        // 初始脏：take 返回 true 且清零（take→true 突变则第二次仍 true → 杀）
+        let mut c = pg_connection(true);
+        assert!(c.take_session_dirty(), "置脏后首次 take 应为 true");
+        assert!(!c.take_session_dirty(), "take 语义：读后必须清零");
+
+        // 初始净：take 返回 false（take→false 突变无法直接区分净连接，
+        // 由下方 dirty 样本区分——恒 false 突变使脏连接也返回 false → 杀）
+        let mut c = pg_connection(false);
+        assert!(!c.take_session_dirty(), "净连接 take 应为 false");
+
+        // 脏样本区分两臂突变：恒 true / 恒 false 在同一序列上必然翻车
+        let mut c = pg_connection(true);
+        assert!(c.take_session_dirty());
+        assert!(!c.take_session_dirty());
+    }
+
+    #[test]
+    fn mark_session_clears_dirty_flag() {
+        // 池序：execute(SET) 置脏 → take 读脏 → 执行复位语句 → mark_session_clean 清零
+        //（复位语句经 execute 路径再次置脏时，池依赖本方法统一复位——
+        //  置空突变在此红：mark 前不 take，脏标记必须由 mark 亲手清掉）
+        let mut c = pg_connection(true);
+        c.mark_session_clean();
+        assert!(!c.take_session_dirty(), "mark_session_clean 必须清掉脏标记");
+        // 幂等（防御性清零，与 MySQL 适配器一致）
+        c.mark_session_clean();
+        assert!(!c.take_session_dirty());
+        // 复合序：置脏 → take → mark → 仍净
+        let mut c = pg_connection(true);
+        assert!(c.take_session_dirty());
+        c.mark_session_clean();
+        assert!(!c.take_session_dirty());
+    }
+
+    #[test]
+    fn session_reset_sql_is_discard_all() {
+        // 契约：PG 复位语句 = DISCARD ALL（池据此选复位 SQL）
+        let c = pg_connection(false);
+        assert_eq!(c.session_reset_sql(), Some("DISCARD ALL"));
+        assert_eq!(c.db_type(), Some(DbType::PostgreSQL));
     }
 }

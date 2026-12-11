@@ -23,6 +23,17 @@
 
 ## [Unreleased]
 
+### Tests（E6 修复批七，2026-12-11）
+
+- **发布 diff 变异 MISSED 杀灭（E6 修复批七，报告 `docs/assessment/2026-12-11-e6-mutation-a-tier-full.md`）**——`D:\mutb6\out` 三臂 missed 清单 31 条逐条处置，14 条行为级杀灭（TDD：未突变绿→手动突变红→恢复 grep 零残留）：
+  - sz-orm-sqlx 解码臂 6 条（`any.rs` Bool/I8/I16/U32/F32/Bytes——`row_decode_tests::sqlite_coltype_arms_kill_missed_mutants`，探针值按 sqlx-sqlite 0.9 类型兼容矩阵设计，删臂落 Unknown 回退链变体错位即红）+ 5 条等效突变登记（U64/F64/String/五臂合组(:126)/Unknown——回退链同值或同函数，附 TEXT 通道+NULL 通道契约固化防漂移）
+  - F9 会话脏标记状态机 lib 级单测（`pg_session_dirty_state_machine_tests`，take 语义/mark 清零/DISCARD ALL 契约；此前 81a7a77b 修复后只有 bench 真库级验证）
+  - validate_tls 4 条（unified_pool.rs tests：CA-only/双向/缺 CA 拒/不成对拒/文件缺失顺序契约，杀 ：302/:314 两臂删除 + :303/:308 存在性取反）
+  - bench 2 条（`sea_orm_statement` PG 占位符 `$N` 依序重写离线精确断言——杀 `param += 1 → -=`；`SzOrmWorkload::run_single` ConcurrentReadWrite 副作用探针——杀整体→`Ok(())` 替换）
+  - core error 2 条（新测试文件 `error_status_mapping_test.rs`：http_status QueryTimeout→504 臂 + grpc_status_code 全档位契约）
+  - **假 missed 取证**：core-error:427 + any.rs:391/2484 三条初测 missed 系 stale-build（mutant log 零 `Compiling` 行，测试跑未突变旧二进制）；metrics_conn 4 条 + 同源 2 条定性编译错误类（真实编译口径下 unviable）
+  - 回归：sz-orm-sqlx 338 passed / 0 failed（--tests 全量）；core error 66+3 passed；bench lib 18+3 passed；生产代码零改动（三处 src 仅追加 `#[cfg(test)]`）
+
 ### Security
 
 - **生产就绪整改批次（Task 1~20，2026-11-30 ~ 2026-12-01，分支 `fix/production-readiness-remediation`，基线 `99b4ea30`，29 提交）**——依据 `docs/assessment/2026-11-30-production-readiness-assessment.md` 的 P0/P1/P2 清单逐项整改，复评结论见 `docs/assessment/2026-12-01-production-readiness-retest.md`：
