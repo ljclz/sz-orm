@@ -19,7 +19,7 @@
   禁改: 其余全部（sz-orm-masking 只读参照不进 write-set；CHANGELOG/任务账本/通信板收官行在收官批单独扩界登记）
   轮末状态：在途（双修复已提交 c8694321+ccf6b92d，独立红队复核 PASS P3×1=BIT→Bytes 行为变化登记；等所有者裁定合并方式）
 - 2026-12-12 会话e6-shard-full（E6 续批执行者——A 口径发布 diff 变异完整分片：承接 bloom.rs 首分片 87.8% verified 与 shard2d 留面（column 复核+error 余面 47+dialect/circuit_breaker/l1_cache/result_map），再排 plan_cache/pool/query 等大文件分片；独立 ASCII 运行目录 D:\mutb6（已入 hourly-clean protected）；cargo-mutants --jobs 2；三参：max_turns=30/idle_timeout=45min/budget=软警告）
-  base: e18e6eae
+  base: fd1a4aad（2026-12-11 哨兵轮97 随账本维护前移——E6 修复批七+收官推进基线）
   write-set: CLAIMS.md; docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/任务账本.md; CHANGELOG.md; docs/通信板.md(收官行)
   禁改: 其余全部（scripts/** 只读——hourly-clean/purge-stale-targets protected 列表 mutb6 追加系宿主级运维操作非仓内文件；禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（登记开工）
@@ -35,7 +35,7 @@
   轮末状态: 在途
 
 - 2026-12-10 会话szorm-legion-e6-shard2（E6 续分片实施线 shard2——G20 A 口径小文件臂 7 文件变异测试：dialect/retry/column/error/circuit_breaker/l1_cache/result_map；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2；报告中途落盘防进程死）
-  base: e18e6eae（2026-12-11 哨兵轮93 随账本维护前移）
+  base: fd1a4aad（前移——E6 修复批七推进基线；原文：2026-12-11 哨兵轮93 随账本维护前移）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 0，跑变异中）
@@ -49,7 +49,7 @@
   【哨兵轮60 核验 2026-12-10 18:4x】判死：D:/cargo-target-e6s2b 不存在（0 产物）、无 cargo-mutants 进程、报告 mtime 冻结 07:30、板无 e6s2b 产出行——租约 stale 不计产出；由重派线 e6-shard2c 承接（判定即授权，条款 8/9）。
 
 - 2026-12-10 会话szorm-legion-e6-shard2c（E6 续分片三派线 shard2c——承接 shard2/2b 双 stale 租约面：G20 A 口径小文件臂 7 文件变异测试，逐文件串行+完成即 append 报告；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2c；三参：max_turns=30/idle_timeout=25min/budget=软警告）
-  base: e18e6eae（2026-12-11 哨兵轮93 随账本维护前移）
+  base: fd1a4aad（前移——E6 修复批七推进基线；原文：2026-12-11 哨兵轮93 随账本维护前移）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 1，监护中）
