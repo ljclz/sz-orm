@@ -15,7 +15,7 @@ orm CLAIMS — 并行线声明与 write-set 租约
 - 2026-12-12 会话E38-claimgate-v08（E38 反馈注入执行线——claim-gate 升 v0.8（母仓 kit 3af1f54，md5 8a016d37）：E37 根修（已收口区切出+全角冒号吞行修）+release 划账子命令；投递行在 Legion 批卅九）
   base: 40a75754
   write-set: scripts/legion/claim-gate.py; scripts/legion/test-claim-gate.py; CLAIMS.md; docs/通信板.md
-  轮末状态：在途（红绿 23 OK 0 FAIL）- 2026-12-11 会话e6-fix7（E6 修复批七执行者——发布 diff 变异 <70% 项 MISSED 变异体逐条写行为级测试杀灭：A=sz-orm-sqlx any.rs SQLite 解码臂 11 条补精确断言/B=F9 session_dirty lib 级单测/C=unified_pool.rs validate_tls 4 条离线单测/D=core-error 2M+bench 2M（取证：core-error 427+any.rs 391·2484 系 stale-build 假 missed——mutant log 零 Compiling 行、测试跑未突变旧二进制；p0-residual 线已在 worktree 改 any.rs 解码错误传播语义，本线不动 src 解码面只加测试）；清单源=D:\mutb6\out\{sz-orm-sqlx,bench,core-error}\missed.txt；TDD 流程：未突变树绿→手动突变红→恢复；三参：max_turns=30/idle_timeout=45min/budget=软警告）
+  轮末状态：收官（E38 注入三步验收完成（v0.8 落地/租约登记/红绿 23 案 PASS），划账随下批 commit 入库）
   base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: packages/sz-orm-sqlx/tests/**; packages/sz-orm-core/tests/**; packages/sz-orm-bench/tests/**; packages/sz-orm-sqlx/src/any.rs; packages/sz-orm-sqlx/src/unified_pool.rs; packages/sz-orm-bench/src/real_db.rs; docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/任务账本.md; CHANGELOG.md; CLAIMS.md
   界注: core/bench tests 目录限仅新增测试文件；三处 src 限仅追加 #[cfg(test)] 测试模块（生产代码零改动，差异行数可核：any.rs 193+/unified 114+/real_db 64+ 皆 insertions-only）
@@ -47,21 +47,21 @@ orm CLAIMS — 并行线声明与 write-set 租约
   base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
-  轮末状态：在途（句柄 0，跑变异中）
+  轮末状态：收官（E6 续分片租约面已由 e6-shard-full/修复批七全量承接（bloom 87.8% verified+BC 臂完成+修复批七 14 杀），本 stale 租约划账）
   【哨兵轮46 核验 2026-12-10 08:1x】判死：mutants-shard2-out/mutants.out 07:31 冻结于 copy_tree 阶段（caught/missed 全空），无 cargo-mutants 进程，D:/cargo-target-e6s2 0 文件——租约 stale、报告空壳不计产出；租约由重派线 e6-shard2b 承接。
 
 - 2026-12-10 会话szorm-legion-e6-shard2b（E6 续分片重派线 shard2b——承接 shard2 stale 租约面（哨兵轮46 判死重派，条款 8/9 判定即授权）：G20 A 口径小文件臂 7 文件变异测试，命令形态对齐首分片成功口径（--in-place --jobs 2 --file 逐文件串行+完成即 append 报告）；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2b（旧 e6s2 目录 0 文件废弃）；三参：max_turns=30/idle_timeout=25min/budget=软警告）
   base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
-  轮末状态：在途（句柄 1，重派监护中）
+  轮末状态：收官（同上，双死租约划账）
   【哨兵轮60 核验 2026-12-10 18:4x】判死：D:/cargo-target-e6s2b 不存在（0 产物）、无 cargo-mutants 进程、报告 mtime 冻结 07:30、板无 e6s2b 产出行——租约 stale 不计产出；由重派线 e6-shard2c 承接（判定即授权，条款 8/9）。
 
 - 2026-12-10 会话szorm-legion-e6-shard2c（E6 续分片三派线 shard2c——承接 shard2/2b 双 stale 租约面：G20 A 口径小文件臂 7 文件变异测试，逐文件串行+完成即 append 报告；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2c；三参：max_turns=30/idle_timeout=25min/budget=软警告）
   base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
-  轮末状态：在途（句柄 1，监护中）
+  轮末状态：收官（判死三连租约划账（产出已收割））
   【哨兵轮63 核验 2026-12-10 22:31】判死：报告 mtime 冻结 21:28（error.rs 部分结果后未续）、无 cargo 进程（21:41+22:27 双探零）、target 21:53 后零写入、句柄完成通知未到——三死租约；产出留档（retry 18/18=100% + error.rs viable 面 31/31），由四派线 e6-shard2d 承接剩余臂。
 
 - 2026-12-10 会话szorm-legion-e6-shard2d（E6 续分片四派线 shard2d——承接 shard2/2b/2c 三 stale 租约剩余臂：dialect/column/circuit_breaker/l1_cache/result_map 5 文件+error.rs 剩余 47 变异体；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2d；逐文件串行+完成即 append；三参：max_turns=30/idle_timeout=25min/budget=软警告）
