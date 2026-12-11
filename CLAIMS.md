@@ -12,6 +12,11 @@ orm CLAIMS — 并行线声明与 write-set 租约
 
 ## 活跃声明
 
+- 2026-12-12 会话E8-9-10-11-fix（P1 组四项修复线——E8 事务 Drop join 上限+spawn 失败/、E9 QueryTimeout 可重试标记收紧/、E10 超时测试快速失败化/、E11 shutdown_with_timeout 剩余存活复核；领地=core 事务/错误分类/池域，禁碰 any.rs+query_logger.rs(p0-residual 在途)+报告账本板(e6-shard-full 在途)；验收=带超时 join 测试+分类测试+文档；三参：max_turns=30/idle_timeout=45min/budget=软警告）
+  base: 1ecfe085
+  write-set: packages/sz-orm-core/src/transaction.rs; packages/sz-orm-core/src/error.rs; packages/sz-orm-core/src/pool.rs; packages/sz-orm-core/src/**; packages/sz-orm-core/tests/**; CLAIMS.md; docs/通信板.md
+  禁改: packages/sz-orm-sqlx/**; packages/sz-orm-observability/**; docs/assessment/**; docs/legion/任务账本.md; CHANGELOG.md
+  轮末状态：在途（句柄 1）
 - 2026-12-12 会话E38-claimgate-v08（E38 反馈注入执行线——claim-gate 升 v0.8（母仓 kit 3af1f54，md5 8a016d37）：E37 根修（已收口区切出+全角冒号吞行修）+release 划账子命令；投递行在 Legion 批卅九）
   base: 40a75754
   write-set: scripts/legion/claim-gate.py; scripts/legion/test-claim-gate.py; CLAIMS.md; docs/通信板.md
