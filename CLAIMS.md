@@ -11,57 +11,61 @@ orm CLAIMS — 并行线声明与 write-set 租约
 > kit v0.4 claim-gate 已随 B 梯反哺批 fd1f40ba 落仓（红绿 15 案 PASS，2026-12-08 本会话复跑 PASS）。
 
 ## 活跃声明
-- 2026-12-11 会话e6-fix7（E6 修复批七执行者——发布 diff 变异 <70% 项 MISSED 变异体逐条写行为级测试杀灭：A=sz-orm-sqlx any.rs SQLite 解码臂 11 条补精确断言/B=F9 session_dirty lib 级单测/C=unified_pool.rs validate_tls 4 条离线单测/D=core-error 2M+bench 2M（取证：core-error 427+any.rs 391·2484 系 stale-build 假 missed——mutant log 零 Compiling 行、测试跑未突变旧二进制；p0-residual 线已在 worktree 改 any.rs 解码错误传播语义，本线不动 src 解码面只加测试）；清单源=D:\mutb6\out\{sz-orm-sqlx,bench,core-error}\missed.txt；TDD 流程：未突变树绿→手动突变红→恢复；三参：max_turns=30/idle_timeout=45min/budget=软警告）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+
+- 2026-12-12 会话E38-claimgate-v08（E38 反馈注入执行线——claim-gate 升 v0.8（母仓 kit 3af1f54，md5 8a016d37）：E37 根修（已收口区切出+全角冒号吞行修）+release 划账子命令；投递行在 Legion 批卅九）
+  base: 40a75754
+  write-set: scripts/legion/claim-gate.py; scripts/legion/test-claim-gate.py; CLAIMS.md; docs/通信板.md
+  轮末状态：在途（红绿 23 OK 0 FAIL）- 2026-12-11 会话e6-fix7（E6 修复批七执行者——发布 diff 变异 <70% 项 MISSED 变异体逐条写行为级测试杀灭：A=sz-orm-sqlx any.rs SQLite 解码臂 11 条补精确断言/B=F9 session_dirty lib 级单测/C=unified_pool.rs validate_tls 4 条离线单测/D=core-error 2M+bench 2M（取证：core-error 427+any.rs 391·2484 系 stale-build 假 missed——mutant log 零 Compiling 行、测试跑未突变旧二进制；p0-residual 线已在 worktree 改 any.rs 解码错误传播语义，本线不动 src 解码面只加测试）；清单源=D:\mutb6\out\{sz-orm-sqlx,bench,core-error}\missed.txt；TDD 流程：未突变树绿→手动突变红→恢复；三参：max_turns=30/idle_timeout=45min/budget=软警告）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: packages/sz-orm-sqlx/tests/**; packages/sz-orm-core/tests/**; packages/sz-orm-bench/tests/**; packages/sz-orm-sqlx/src/any.rs; packages/sz-orm-sqlx/src/unified_pool.rs; packages/sz-orm-bench/src/real_db.rs; docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/任务账本.md; CHANGELOG.md; CLAIMS.md
   界注: core/bench tests 目录限仅新增测试文件；三处 src 限仅追加 #[cfg(test)] 测试模块（生产代码零改动，差异行数可核：any.rs 193+/unified 114+/real_db 64+ 皆 insertions-only）
   扩界注记（2026-12-12 授权入账）：任务明示「lib 级测试」（B/F9 状态机、C/validate_tls 私有 fn、D/sea_orm_statement 私有 fn）只能落 src 内 #[cfg(test)]——三处均为纯测试追加不触碰生产代码；any.rs 生产面属 p0-residual 线（其 worktree 分支未合入主树，主树 any.rs 本线不动生产代码零冲突）；D 步 run_single 副作用探针走公共 API 落 tests/real_db_bench.rs
   禁改: scripts/**; 上述 src 文件的生产代码区（TDD 手动突变临时应用后必须恢复并 grep 复验）; 其余 src/**; 通信板只读; packages/sz-orm-observability 不改
   轮末状态：收官（待派发=0——commit 3554f978 落库：14 条行为级杀灭+5 等效登记+8 条假 missed/编译错误类取证；报告+账本+CHANGELOG 三件齐；回归 338/66+3/18+3 全绿；TDD 14 条手动突变红验证零残留）
 - 2026-12-12 会话p0-residual（P0 残留双缺陷修复线——所有者裁定「两个 P0 行为修复」：①MySQL/PG 解码错误静默转 NULL 横向修复（any.rs 53 处，对齐 Task 2 SQLite 错误传播语义）②脱敏短值明文泄漏（query_logger.rs:185 按 Task 8 计划原文删窄化条件）；worktree D:\www\test\鲜视达\rust\sz-orm-p0 分支 fix/p0-residual-decode-mask；三参：max_turns=30/idle_timeout=45min/budget=软警告）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: packages/sz-orm-sqlx/src/any.rs; packages/sz-orm-sqlx/tests/**; packages/sz-orm-observability/src/query_logger.rs; packages/sz-orm-observability/tests/**; CLAIMS.md
   禁改: 其余全部（sz-orm-masking 只读参照不进 write-set；CHANGELOG/任务账本/通信板收官行在收官批单独扩界登记）
   轮末状态：在途（双修复已提交 c8694321+ccf6b92d，独立红队复核 PASS P3×1=BIT→Bytes 行为变化登记；等所有者裁定合并方式）
 - 2026-12-12 会话e6-shard-full（E6 续批执行者——A 口径发布 diff 变异完整分片：承接 bloom.rs 首分片 87.8% verified 与 shard2d 留面（column 复核+error 余面 47+dialect/circuit_breaker/l1_cache/result_map），再排 plan_cache/pool/query 等大文件分片；独立 ASCII 运行目录 D:\mutb6（已入 hourly-clean protected）；cargo-mutants --jobs 2；三参：max_turns=30/idle_timeout=45min/budget=软警告）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/任务账本.md; CHANGELOG.md; docs/通信板.md(收官行); packages/sz-orm-core/tests/error_status_mapping_test.rs
   禁改: 其余全部（scripts/** 只读——hourly-clean/purge-stale-targets protected 列表 mutb6 追加系宿主级运维操作非仓内文件；禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（登记开工）
 - 2026-12-12 会话Legion提炼线反哺落地（P1-1回灌批——claim-gate升F-10/F-13修复版950fe02）
   write-set: scripts/legion/claim-gate.py; CLAIMS.md
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   轮末状态: 收官（交付 commit 已入库；E29 巡检划账批补登）
 - 2026-12-12 会话Legion提链线反哺落地产（E25竣工批——AGENTS编制态补登+4钩子脚本+.zcode/config入库）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: AGENTS.md; scripts/legion/**; .zcode/**; CLAIMS.md; docs/legion/总控提示词.md; docs/legion/role-memory-总控.md; README.md; README.zh.md; docs/legion/任务账本.md
   扩界注记（2026-12-12 授权入账）：E28 文档真实性审计回执处置批——所有者指令「下一批落徽标注注+E5 挂账」，README 双语徽标行+任务账本 E5 注记，write-set 当轮扩界生效
   扩界注记（2026-12-12 掉零备份）：轮末标题刷新投递批——所有者裁定「各仓自己装」，总控/哨兵线代装两件（条款6补+role-memory-总控卡），write-set 当轮扩界生效
   轮末状态: 在途
 
 - 2026-12-10 会话szorm-legion-e6-shard2（E6 续分片实施线 shard2——G20 A 口径小文件臂 7 文件变异测试：dialect/retry/column/error/circuit_breaker/l1_cache/result_map；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2；报告中途落盘防进程死）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 0，跑变异中）
   【哨兵轮46 核验 2026-12-10 08:1x】判死：mutants-shard2-out/mutants.out 07:31 冻结于 copy_tree 阶段（caught/missed 全空），无 cargo-mutants 进程，D:/cargo-target-e6s2 0 文件——租约 stale、报告空壳不计产出；租约由重派线 e6-shard2b 承接。
 
 - 2026-12-10 会话szorm-legion-e6-shard2b（E6 续分片重派线 shard2b——承接 shard2 stale 租约面（哨兵轮46 判死重派，条款 8/9 判定即授权）：G20 A 口径小文件臂 7 文件变异测试，命令形态对齐首分片成功口径（--in-place --jobs 2 --file 逐文件串行+完成即 append 报告）；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2b（旧 e6s2 目录 0 文件废弃）；三参：max_turns=30/idle_timeout=25min/budget=软警告）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 1，重派监护中）
   【哨兵轮60 核验 2026-12-10 18:4x】判死：D:/cargo-target-e6s2b 不存在（0 产物）、无 cargo-mutants 进程、报告 mtime 冻结 07:30、板无 e6s2b 产出行——租约 stale 不计产出；由重派线 e6-shard2c 承接（判定即授权，条款 8/9）。
 
 - 2026-12-10 会话szorm-legion-e6-shard2c（E6 续分片三派线 shard2c——承接 shard2/2b 双 stale 租约面：G20 A 口径小文件臂 7 文件变异测试，逐文件串行+完成即 append 报告；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2c；三参：max_turns=30/idle_timeout=25min/budget=软警告）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 1，监护中）
   【哨兵轮63 核验 2026-12-10 22:31】判死：报告 mtime 冻结 21:28（error.rs 部分结果后未续）、无 cargo 进程（21:41+22:27 双探零）、target 21:53 后零写入、句柄完成通知未到——三死租约；产出留档（retry 18/18=100% + error.rs viable 面 31/31），由四派线 e6-shard2d 承接剩余臂。
 
 - 2026-12-10 会话szorm-legion-e6-shard2d（E6 续分片四派线 shard2d——承接 shard2/2b/2c 三 stale 租约剩余臂：dialect/column/circuit_breaker/l1_cache/result_map 5 文件+error.rs 剩余 47 变异体；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2d；逐文件串行+完成即 append；三参：max_turns=30/idle_timeout=25min/budget=软警告）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：收官（待派发=0；部分产出）
@@ -69,197 +73,197 @@ orm CLAIMS — 并行线声明与 write-set 租约
   【轮末产出摘要 2026-12-11 00:28】①残留收割：shard2c cargo-mutants 进程实际存活至 22:42（哨兵轮63 判死误报，判死窗口内进程复活），推进 column.rs 至 11/15（caught 2/missed 9/未测 4）②column.rs 重跑（target e6s2d）：C 盘满 os112 清理 12GB tmp 后 copy 过、基线 failed 一轮（copy 树缺 sz-orm-adaptive 半树残档）重拷后转绿、再跑至 8/15 被宿主终止——8 个已测全 missed，与残留运行 2 caught 口径矛盾未裁决，column.rs 终值留复核批 ③环境登记三件：copy 模式落 C 盘 Temp 须 --temp-dir 指 D / 单变异体 ~5.5min（error.rs 90 体 ≈8h+ 须夜批）/ 哨兵判死须 tasklist 三探防复活误报 ④未起跑：dialect/circuit_breaker/l1_cache/result_map/error.rs 余面 47——留后续分片/夜批 ⑤残留 grep=0 命中 + retry.rs 行尾残档 checkout 恢复 + packages/ 零脏区；报告已更新（分片表 column.rs 部分结果行+环境事实节+missed 定性）
 
 - 2026-12-10 会话szorm-legion-sentinel-45（哨兵巡检轮 45——五步巡检+cron 存活性实锤（szorm-legion-patrol Running）+E6 续分片子代理派发（小文件臂）+bench-results 4 份 E3/F9/F10 证据 JSON 收编落库；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md; bench-results/*.json
   禁改: 其余全部（E6 分片实施归其子代理句柄，哨兵只派发监护）
   轮末状态：在途（句柄 1=E6-续分片 监护）
 
 - 2026-12-10 会话szorm-legion-sentinel-44（哨兵巡检轮 44——E6 进程死首分片成果代登记（条款 8/9：mutants_run.log 完整终态 41 变异体 87.8% 达标）+报告落盘；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/任务账本.md; docs/assessment/2026-12-09-e6-mutation-a-tier.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（cfa5fdc3 落库——首分片 87.8% 达标登记+账本 E6 done→verified）
 
 - 2026-12-09 会话szorm-legion-sentinel-38（哨兵巡检轮 38——AGENTS 水位线注入脏区归属他线不触碰+E6 监护续；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部（AGENTS.md 水位线注入=他线/所有者动作）
   轮末状态：在途（监护 E6 后台跑——5M/36C 中间态持续）
 
 - 2026-12-09 会话szorm-legion-sentinel-37（哨兵巡检轮 37——E6 子代理死亡但后台变异跑存活实证（21:07 活跃进程+log 21:41 在写），改监护模式不重派；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部（mutants 中间产物归 E6 跑写，不触碰）
   轮末状态：在途（监护 E6 后台跑——中间态 41 变异体 5 missed/36 caught，进度轮询）
 
 - 2026-12-09 会话szorm-legion-sentinel-36（哨兵巡检轮 36——F9/F10 verified 代核验登记+推送监护；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：在途（F9/F10 verified 登记后推送监护）
 
 - 2026-12-09 会话szorm-legion-sentinel-35（哨兵巡检轮 35——F9 回执核验+E6 静默死亡核验与重派；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/任务账本.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：在途（句柄 1=E6 重派；F9 fixed 待下轮 verified）
 
 - 2026-12-09 会话szorm-legion-sentinel-33（哨兵巡检轮 33——E2/E3 verified 实证+F9/F10 缺陷移交派发；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部（F9/F10 修复归认领线，哨兵只登记移交）
   轮末状态：在途（本轮登记后待派发 F9/F10 修复批）
 
 - 2026-12-09 会话szorm-legion-supervisor-轮31派发线（总控代核验收官批——E2/E3 done→verified+E1 本地交付面勘误入账本；账本维护权行使）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md
   禁改: 其余全部
   轮末状态：在途（句柄 2=F8 挂账待所有者+push13 gate 监护）
 
 - 2026-12-09 会话E2-tls-handshake（任务账本 P0 条目 E2——TLS 真握手首验：WSL docker 自签 PG+双臂实跑+报告；总控代派）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: packages/sz-orm-sqlx/tests/tls_config_tests.rs; packages/sz-orm-sqlx/src/; docs/assessment/; docs/legion/任务账本.md; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   注记: 目录前缀形态（claim-gate expand_globs 对尾缀 '**' 形态在 Windows pathlib 抛 Invalid pattern——登记形态适配门禁实现，E1 线同坑先例；领地语义不变：src 仅限 TLS 接线缺陷修复面）
   禁改: 其余全部
   轮末状态：收官（commit 42fc03cb 落库——双臂真连实跑：好 CA 臂 1 passed EXIT=0 + 错 CA 真握手拒绝（负向探针预期红 invalid peer certificate: UnknownIssuer 证拒绝路径真握手）；生产接线正确无缺陷（unified_pool.rs:286 validate_tls + any.rs:2364 connect_with_tls VerifyFull）；fixture 缺陷已修 SZ_ORM_TLS_PG_WRONG_CA_PATH；报告 docs/assessment/2026-12-09-e2-tls-handshake.md audit-verify 0 失败；Docker 供给坑位 5 项登记；开放尾项=verified 代核验归哨兵/总控线）
 
 - 2026-12-09 会话szorm-legion-sentinel-32（哨兵巡检轮 32——他线产出监护+E2 遗留归属判读+F8 关联呈报维持；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部（E2 遗留=他线租约领地；任务账本归先占线维护）
   轮末状态：在途（句柄 1=E6 长跑；监护他线 E1/E2/E3 句柄）
 
 - 2026-12-09 会话E1-realdb-ci（任务账本 P0 条目 E1——真实库 CI job 实跑闭环：transaction_drop_real_driver+schema_sync_introspection 首跑+CI 触发；总控代派）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: .github/workflows/; packages/sz-orm-core/tests/; packages/sz-orm-sqlx/tests/; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   注记: write-set 目录前缀形态（claim-gate expand_globs 对尾缀 '**' 形态在 Windows pathlib 抛 Invalid pattern——登记形态适配门禁实现，领地语义不变：workflows+两 tests 目录全量，E2 领地 tls_config_tests.rs 不碰）
   禁改: 其余全部（src 修复面最小化+发现清单登记）
   轮末状态：收官（commit 4d262e3b 落库待总控代推——本地真库全绿：transaction_drop_real_driver_tests --ignored 1 passed + schema_sync_introspection --ignored 2 passed；dispatch run 48279565686 startup_failure 根因定位 integration.yml:60-66 services 引用 job 内 build 镜像 szrsql:ci，修复=szrsql 移 job 内 build+run+探活（已 commit）；开放尾项=推送后下轮 dispatch 全绿日志（总控线监护））
 
 - 2026-12-09 会话szorm-legion-sentinel-31（哨兵巡检轮 31——重号仲裁条目：他线 17:52 先占 E1/E2/E3（E1-realdb-ci/E2-tls-handshake/E3-bench-budget 句柄+ab18288f 落库在先），本线 17:21 派的 E1/E2 撞号撤回（子代理回执不落盘，双线独立 target 无写冲突），E6 本线保留（他线未派，领地不相交）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   注记: 账本维护权归先占线（其租约含任务账本）
   禁改: 其余全部
   轮末状态：在途（句柄 1=E6 变异长跑本线保留；E1/E2/E3 归他线句柄监护）
 
 - 2026-12-09 会话szorm-legion-sentinel-31（哨兵巡检轮 31——按账本开第 1 批 E1+E2+E3 三线并行+E4 呈报挂账；哨兵线总控代行）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部（三子代理条目归各线）
   轮末状态：在途（句柄 3=E1/E2/E3 监护中）
 
 - 2026-12-09 会话E2-tls-handshake（任务账本 P0 条目 E2——TLS 真握手首验：WSL docker 自签 PG+双臂实跑+报告；总控代派）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: packages/sz-orm-sqlx/tests/tls_config_tests.rs; packages/sz-orm-sqlx/src/**; docs/assessment/**; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   界注: packages/sz-orm-sqlx/src/** 仅限 TLS 接线缺陷修复面（原注记内嵌 write-set 括号触发新版 fail-closed Invalid pattern——E27 回灌批修数据：注记移出模式行）
   禁改: 其余全部
   轮末状态：在途（E2 实施中）
 
 - 2026-12-09 会话E3-bench-budget（任务账本 P0 条目 E3——三后端性能预算首次采数：SQLite/MySQL/PG real-bench+报告；总控代派）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: packages/sz-orm-bench/**; docs/assessment/**; CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（待派发=0——SQLite/MySQL 全量出数+预算测试 PASS；PG run1 出数+budget 臂首过（18:14 共享 PG server 崩溃前有效数据，崩溃后复跑 not-run 留档：autovacuum 异常 0xC0000142→postmaster 子进程全灭→shared memory 487 拒新连接，pgstart.log 实证）；报告 docs/assessment/2026-12-09-real-bench-budget.md 落盘 audit-verify 11 过 0 失败；F9/F10 两代码缺陷登记发现清单（sz-orm-sqlx PG 事务 statement 缓存失效 + bench SeaOrm PG 占位符）；bench JSON×4 落 bench-results/）
 
 - 2026-12-09 会话szorm-legion-sentinel-30（哨兵巡检轮 30——企业级账本接入+push11 监护；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部（账本派发义务自下轮起履行）
   轮末状态：收官（push11 成功——gitee main 推进至 620f3fb8/e68a7406，未推送=0）
 
 - 2026-12-09 会话szorm-legion-sentinel-19（哨兵巡检轮 19——例行巡检+F6 欠账补记+role-memory-哨兵.md 自建；哨兵线；本轮 commit 后收官）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（待派发=0——五步零异常；F6 补记 verified；role-memory 自建落库）
 
 - 2026-12-09 会话szorm-legion-sentinel-18（哨兵巡检轮 18——push9 假红证据链闭合 F7 verified；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（待派发=0）
 
 - 2026-12-09 会话szorm-legion-sentinel-17（哨兵巡检轮 17——他线判定即授权执行批接入+push9 监护；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（push9 实际成功——gitee main=0a9cbcd3==本地，ls-remote 实证；'reference already exists' 系 Gitee tag 竞态非致命）
 
 - 2026-12-09 会话提炼线-Legion项目工程治理线（判定即授权执行批——所有者 06:1x 授权：三 worktree 回收+F5 代核验+B4 代收官+候选 14 落 kit；本批后收官）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; AGENTS.md
   禁改: 其余全部（packages/**、crate 源码零触碰）
   轮末状态：收官（待派发=0——三树回收+F5 verified 完成；worktree list 余 1=主树）
 
 - 2026-12-09 会话szorm-legion-sentinel-14（哨兵巡检轮 14——例行零异常+F4 verified 登记；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（待派发=0——F5 等其线，其余所有者领地）
 
 - 2026-12-09 会话szorm-legion-sentinel-12（哨兵巡检轮 12——网络恢复窗口 push6；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（push6 [ACCEPT]，2 commit 已推达远端；剩 6704528d 由 push7 在途）
 
 - 2026-12-09 会话szorm-legion-sentinel-11（哨兵巡检轮 11——收官 commit 8aa2ef52 推送监护；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（监护使命完成——8aa2ef52 已推达远端）
 
 - 2026-12-09 会话szorm-legion-pushclose-2（push 全链收官登记批——监护链 6 条目补收官+F4 代核验收官+通信板收官行；总控线；本轮 commit 后即收官）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（8aa2ef52 已落库并推达远端，2026-12-09 03:41 核验）
 
 - 2026-12-09 会话szorm-legion-sentinel-10（哨兵巡检轮 10——push 主链成功核验+补推 2 ledger commit；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（push 全链落库 未推送=0——origin/main=5ecd2923==本地，双 push 竞态自然收敛实证）
 
 - 2026-12-09 会话szorm-legion-sentinel-9（哨兵巡检轮 9——三 push 并存盘点（B4 重试+僵死首推+我方）；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（三 push 并存已收敛——push 主链+补推+b4 重试全部落库/退出，未推送=0，2026-12-09 01:56 哨兵轮 10 核验）
 
 - 2026-12-08 会话szorm-legion-sentinel-8（哨兵巡检轮 8——双 push 并存观察+监护；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（监护使命完成——push 全链落库未推送=0，2026-12-09 01:56 核验）
 
 - 2026-12-08 会话szorm-legion-pushclose-1（G12 知识图谱刷新收尾批——LEGION-1-C 合并后 Security.md 节点补录（gate 第 11 关 ADR-0001 拒 push 根因）；总控线代行 push 批延续）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/knowledge-map.json; docs/通信板.md
   禁改: packages/**（result_map.rs=B4 线领地，其 WIP 挡 push 属正常门禁语义，等其提交后重推）
   轮末状态：收官（图谱修复 f62c2675 已落库并随主链推送成功）
 
 - 2026-12-08 会话szorm-legion-sentinel-7（哨兵巡检轮 7——push 监护例行轮（gate 第 10 关）；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（监护使命完成——push 主链 [ACCEPT] 落库）
 
 - 2026-12-08 会话szorm-legion-sentinel-6（哨兵巡检轮 6——push 监护+B4 脏区登记 F5；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部（B4 result_map.rs 属该线领地，只登记不触碰）
   轮末状态：收官（监护使命完成——push 主链 [ACCEPT] 落库）
 
 - 2026-12-08 会话szorm-legion-sentinel-5（哨兵巡检轮 5——push 监护+争锁诊断登记；哨兵线=总控线代行 push 批延续；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（监护使命完成——push 主链 [ACCEPT] 落库）
 
 - 2026-12-08 会话szorm-legion-sentinel-4（哨兵巡检轮 4——五步巡检+他线悬置收官登记 F4；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部（planclosure 条目收官归其本人/总控）
   轮末状态：收官（待派发=0——F4 已登记移交，不属本哨兵派发面）
@@ -271,41 +275,41 @@ orm CLAIMS — 并行线声明与 write-set 租约
   轮末状态：收官（总控代核验收官，F4 处置）
 
 - 2026-12-08 会话szorm-legion-sentinel-3（哨兵巡检轮 3——五步例行零异常登记；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（待派发=0）
 
 - 2026-12-08 会话szorm-legion-sentinel-2（哨兵巡检轮 2——五步例行巡检零异常登记；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部
   轮末状态：收官（待派发=0——零可派项，挂起项全属所有者领地）
 
 - 2026-12-08 会话szorm-legion-sentinel-1（哨兵巡检轮 1——五步巡检+F2 关闭登记+通信板巡检行；哨兵线；45min cron automation-867c47b9）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/发现清单.md; docs/通信板.md
   禁改: 其余全部（AGENTS.md/docs/legion 其余文件/任何代码域）
   轮末状态：收官（F2 已关闭；无独立可派项，待派发=0——挂起项全属所有者领地）
 
 - 2026-12-08 会话szorm-legion-supervisor-1（总控启用批 LEGION-1——CLAIMS/通信板/发现清单/总控提示词/哨兵 cron/首轮巡检+remediation 收编盘点派发；总控线；所有者 2026-12-08 总控启用指令）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; AGENTS.md
   禁改: src/**; crates/**; packages/**; cli/**; examples/**; tests/**; scripts/**; .gitignore; docs/assessment/**（发现登记不越权自修）
   权威收官记录（总控 2026-12-08）：启用三件齐（提示词定稿/cron automation-867c47b9/首轮巡检）+remediation 收编链 A/B/C 三批闭环（F1/F3 verified，merge 2c9408cd 核验）。
   轮末状态：收官（待派发=0——挂起项旁路：worktree 回收/stray 日志删除/push 待所有者，唤醒方=所有者指令或哨兵升级）
 - 2026-12-08 会话szorm-legion-census-1（remediation 分支收编盘点批 LEGION-1-A——fix/production-readiness-remediation 57 commits 盘点+主树脏区归属判读+合并风险评级；只读盘点线；总控派发）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: （只读盘点线，零写权——回执返回总控，素材落 docs/legion/由总控线代为落盘）
   禁改: 全仓（只读）
   轮末状态：收官（盘点回执已交付总控，待派发=0）
 - 2026-12-08 会话szorm-legion-merge-1（remediation 收口合并批 LEGION-1-B——worktree 内补录源头文档+merge main 解 3 处文档冲突+cargo check/test 回归+G18 --fix；实施线；总控派发）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: （worktree 隔离作业：D:\www\test\鲜视达\rust\sz-orm-remediation 内全部改动；主树零写权，回执由总控落账）
   禁改: 主树 D:\www\test\鲜视达\rust\sz-orm 工作区；禁 push
   轮末状态：收官（回执已交付总控并机械核验通过：129df880/85e73f78/b16f0c01 三 commit 真实，merge 双亲正确，树净，README 双语 21767 在位，core lib 2918 passed——总控复核 2026-12-08）
 - 2026-12-08 会话szorm-legion-merge2-1（remediation 合回 main 批 LEGION-1-C——主树 merge fix/production-readiness-remediation@b16f0c01+AGENTS.md 双边保留解冲突+cargo check/test 回归+check-metrics-real 只读复检；实施线；总控派发）
-  base: 8594947a（2026-12-11 哨兵轮97 全量账本维护前移）
+  base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）
   write-set: （主树合并作业：merge commit+AGENTS.md 冲突解算；禁 push；.gitignore 与两份未跟踪源头文档按 blob 哈希核对后由合并吸收）
   禁改: push；remediation worktree
   轮末状态：收官（回执已交付总控并机械核验通过：2c9408cd merge 双亲正确，AGENTS.md 增量节+MSRV 共存，树净，core lib 2918 passed，G18 只读复检 EXIT=0——总控复核 2026-12-08）

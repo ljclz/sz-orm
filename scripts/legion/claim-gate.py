@@ -52,8 +52,10 @@ def _git(*args: str, cwd: str = None) -> str:
 def parse_claims(claims_path: str) -> list:
     """解析 CLAIMS.md → [{session, base, write_set[], done, raw}]（活跃区，新条目在前）。"""
     text = Path(claims_path).read_text(encoding="utf-8", errors="replace")
-    if "## 历史声明" in text:
-        text = text.split("## 历史声明")[0]  # 只取活跃区
+    # E37 根修（2026-12-12 P1 批）：切区锚点扩为「历史声明|已收口」——
+    # 本仓 CLAIMS 区头为「## 已收口」，旧逻辑只切「## 历史声明」→ 已收口区条目
+    # 全被当活跃解析（无收官状态行的旧条目误判活跃，逼日常提交走 --no-verify 豁免）。
+    text = re.split(r"^## (?:历史声明|已收口)", text, flags=re.M)[0]  # 只取活跃区
     entries = []
     blocks = re.split(r"\n(?=-\s+\d{4}-\d{2}-\d{2})", text)
     for b in blocks:
@@ -64,7 +66,10 @@ def parse_claims(claims_path: str) -> list:
         # 续行。原 re.S 跨行匹配会把块内无缩进注释行（如「复核裁决：…」）吞进
         # write-set 值，split(';') 后中文段被当 glob 模式 → 新版 fail-closed 误拒
         # 合法提交（huidianyun frontwire 复核裁决行实锚）。缩进续行仍支持多行 write-set。
-        ws = re.search(r"^\s+write-set:\s*([^\n]+?(?:\n  [^\n]+)*?)(?=\n\s+\w+:|\n- |\n(?!\s)|\Z)", b, re.M)
+        # E37 同批第二修（write-set 吞行根因）：lookahead「\w+:」只认半角冒号——
+        # 「轮末状态：在途」用全角冒号 → 字段行不被识别为值终止 → 引擎吞行至块尾（\Z 兜底），
+        # split 后轮末状态行混入 write-set 或整体匹配失败（ws=[]）。冒号类扩 [：:]。
+        ws = re.search(r"^\s+write-set:\s*([^\n]+?(?:\n  [^\n]+)*?)(?=\n\s+\w+[：:]|\n- |\n(?!\s)|\Z)", b, re.M)
         base = re.search(r"^\s+base:\s*([0-9a-f]{7,40})", b, re.M)
         done = re.search(r"轮末状态[:：]\s*收官", b) or "✅" in b[:60]
         paths = []
@@ -341,6 +346,28 @@ def cmd_precommit(args) -> int:
     return 0
 
 
+def cmd_release(args) -> int:
+    """P1-1② 收官划账脚本化（E2/E17 悬空租约 5 例的机器根治，2026-12-12）：
+    把 CLAIMS 中指定批的「轮末状态：在途」改写为收官行——收官动作由门禁自己执行，
+    不再依赖收官批手改状态行（收官批自指缺陷 #66 的机器侧补丁：状态行改写不经 commit）。
+    用法: claim-gate.py release --match <批名关键词> --note "<收官说明>" [--claims CLAIMS.md]
+    """
+    p = Path(args.cwd) / args.claims
+    text = p.read_text(encoding="utf-8", errors="replace")
+    m = re.search(rf"^(- \d{{4}}-\d{{2}}-\d{{2}}[^\n]*{re.escape(args.match)}[^\n]*\n"
+                  rf"(?:  [^\n]*\n)*?  轮末状态：)在途[^\n]*$", text, re.M)
+    if not m:
+        print(f"CLAIM-GATE FAIL: release 未命中——活跃区找不到「{args.match}」的在途条目"
+              f"（已收官/不存在/状态行非在途）", file=sys.stderr)
+        return 1
+    note = args.note or "收官（release 子命令划账）"
+    new = m.group(1) + f"收官（{note}）"
+    p.write_text(text[:m.start()] + new + text[m.end():], encoding="utf-8")
+    print(f"CLAIM-GATE OK: release 完成——「{args.match}」→ 收官（{note}）；"
+          f"该状态行随本会话下批 commit 入库（#66 自指豁免同路径）")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="write-set 租约门禁（kit v0.4）")
     sub = ap.add_subparsers(dest="mode", required=True)
@@ -353,8 +380,17 @@ def main() -> int:
     p = sub.add_parser("precommit", help="提交门禁：暂存文件必须在本会话活跃 write-set 内")
     p.add_argument("--claims", default=CLAIMS_DEFAULT)
     p.add_argument("--cwd", default=os.getcwd())
+    r = sub.add_parser("release", help="P1-1② 收官划账脚本化：--match <批名关键词> --note \"<收官说明>\"——在途状态行改写为收官")
+    r.add_argument("--match", required=True)
+    r.add_argument("--note", default=None)
+    r.add_argument("--claims", default=CLAIMS_DEFAULT)
+    r.add_argument("--cwd", default=os.getcwd())
     args = ap.parse_args()
-    return cmd_claim(args) if args.mode == "claim" else cmd_precommit(args)
+    if args.mode == "claim":
+        return cmd_claim(args)
+    if args.mode == "release":
+        return cmd_release(args)
+    return cmd_precommit(args)
 
 
 if __name__ == "__main__":
