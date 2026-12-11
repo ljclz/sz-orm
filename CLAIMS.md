@@ -6,6 +6,16 @@
 > kit v0.4 claim-gate 已随 B 梯反哺批 fd1f40ba 落仓（红绿 15 案 PASS，2026-12-08 本会话复跑 PASS）。
 
 ## 活跃声明
+- 2026-12-12 会话p0-residual（P0 残留双缺陷修复线——所有者裁定「两个 P0 行为修复」：①MySQL/PG 解码错误静默转 NULL 横向修复（any.rs 53 处，对齐 Task 2 SQLite 错误传播语义）②脱敏短值明文泄漏（query_logger.rs:185 按 Task 8 计划原文删窄化条件）；worktree D:\www\test\鲜视达\rust\sz-orm-p0 分支 fix/p0-residual-decode-mask；三参：max_turns=30/idle_timeout=45min/budget=软警告）
+  base: e18e6eae
+  write-set: packages/sz-orm-sqlx/src/any.rs; packages/sz-orm-sqlx/tests/**; packages/sz-orm-observability/src/query_logger.rs; packages/sz-orm-observability/tests/**; CLAIMS.md
+  禁改: 其余全部（sz-orm-masking 只读参照不进 write-set；CHANGELOG/任务账本/通信板收官行在收官批单独扩界登记；不碰他线 e6-shard-full 的变异面 src/ 恢复操作）
+  轮末状态：在途（登记开工，句柄 0）
+- 2026-12-12 会话e6-shard-full（E6 续批执行者——A 口径发布 diff 变异完整分片：承接 bloom.rs 首分片 87.8% verified 与 shard2d 留面（column 复核+error 余面 47+dialect/circuit_breaker/l1_cache/result_map），再排 plan_cache/pool/query 等大文件分片；独立 ASCII 运行目录 D:\mutb6（已入 hourly-clean protected）；cargo-mutants --jobs 2；三参：max_turns=30/idle_timeout=45min/budget=软警告）
+  base: e18e6eae
+  write-set: CLAIMS.md; docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/任务账本.md; CHANGELOG.md; docs/通信板.md(收官行)
+  禁改: 其余全部（scripts/** 只读——hourly-clean/purge-stale-targets protected 列表 mutb6 追加系宿主级运维操作非仓内文件；禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
+  轮末状态：在途（登记开工）
 - 2026-12-12 会话Legion提炼线反哺落地（P1-1回灌批——claim-gate升F-10/F-13修复版950fe02）
   write-set: scripts/legion/claim-gate.py; CLAIMS.md
   base: c5bd9e0c（前移连环）
@@ -18,7 +28,7 @@
   轮末状态: 在途
 
 - 2026-12-10 会话szorm-legion-e6-shard2（E6 续分片实施线 shard2——G20 A 口径小文件臂 7 文件变异测试：dialect/retry/column/error/circuit_breaker/l1_cache/result_map；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2；报告中途落盘防进程死）
-  base: 55cebd0e（2026-12-12 随账本维护前移）
+  base: e18e6eae（2026-12-11 哨兵轮93 随账本维护前移）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 0，跑变异中）
@@ -32,7 +42,7 @@
   【哨兵轮60 核验 2026-12-10 18:4x】判死：D:/cargo-target-e6s2b 不存在（0 产物）、无 cargo-mutants 进程、报告 mtime 冻结 07:30、板无 e6s2b 产出行——租约 stale 不计产出；由重派线 e6-shard2c 承接（判定即授权，条款 8/9）。
 
 - 2026-12-10 会话szorm-legion-e6-shard2c（E6 续分片三派线 shard2c——承接 shard2/2b 双 stale 租约面：G20 A 口径小文件臂 7 文件变异测试，逐文件串行+完成即 append 报告；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2c；三参：max_turns=30/idle_timeout=25min/budget=软警告）
-  base: 55cebd0e（2026-12-12 随账本维护前移）
+  base: e18e6eae（2026-12-11 哨兵轮93 随账本维护前移）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md; docs/assessment/2026-12-10-e6-mutation-a-tier-shard2.md
   禁改: 其余全部（禁改 src/——变异残留恢复属允许恢复操作，恢复后 grep 复验+通信板登记）
   轮末状态：在途（句柄 1，监护中）
