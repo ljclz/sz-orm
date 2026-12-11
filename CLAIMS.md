@@ -12,7 +12,7 @@
   界注: core/bench tests 目录限仅新增测试文件；三处 src 限仅追加 #[cfg(test)] 测试模块（生产代码零改动，差异行数可核：any.rs 193+/unified 114+/real_db 64+ 皆 insertions-only）
   扩界注记（2026-12-12 授权入账）：任务明示「lib 级测试」（B/F9 状态机、C/validate_tls 私有 fn、D/sea_orm_statement 私有 fn）只能落 src 内 #[cfg(test)]——三处均为纯测试追加不触碰生产代码；any.rs 生产面属 p0-residual 线（其 worktree 分支未合入主树，主树 any.rs 本线不动生产代码零冲突）；D 步 run_single 副作用探针走公共 API 落 tests/real_db_bench.rs
   禁改: scripts/**; 上述 src 文件的生产代码区（TDD 手动突变临时应用后必须恢复并 grep 复验）; 其余 src/**; 通信板只读; packages/sz-orm-observability 不改
-  轮末状态：在途（登记开工，句柄 0）
+  轮末状态：收官（待派发=0——commit 3554f978 落库：14 条行为级杀灭+5 等效登记+8 条假 missed/编译错误类取证；报告+账本+CHANGELOG 三件齐；回归 338/66+3/18+3 全绿；TDD 14 条手动突变红验证零残留）
 - 2026-12-12 会话p0-residual（P0 残留双缺陷修复线——所有者裁定「两个 P0 行为修复」：①MySQL/PG 解码错误静默转 NULL 横向修复（any.rs 53 处，对齐 Task 2 SQLite 错误传播语义）②脱敏短值明文泄漏（query_logger.rs:185 按 Task 8 计划原文删窄化条件）；worktree D:\www\test\鲜视达\rust\sz-orm-p0 分支 fix/p0-residual-decode-mask；三参：max_turns=30/idle_timeout=45min/budget=软警告）
   base: c8694321（2026-12-12 自身 P0-B 提交推进基线）
   write-set: packages/sz-orm-sqlx/src/any.rs; packages/sz-orm-sqlx/tests/**; packages/sz-orm-observability/src/query_logger.rs; packages/sz-orm-observability/tests/**; CLAIMS.md
