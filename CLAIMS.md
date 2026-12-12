@@ -26,7 +26,7 @@ orm CLAIMS — 并行线声明与 write-set 租约
   base: 2dfd5be6（2026-12-12 前移——precommit 拒后按 claim-gate 指引重登记）
   write-set: scripts/check-glossary-consistency.py; docs/**; CLAIMS.md; docs/通信板.md
   禁改: packages/**; CHANGELOG.md
-  轮末状态：在途（句柄 1）
+  轮末状态：收官（收官：EXEMPTIONS 豁免登记制+自匹配修复+self-test 6 案，门禁 EXIT=0，commit 1398cb21+f86f3bf1，未推送）
 
 - 2026-12-12 会话E14-unwrap-guard（P2 ——unwrap 基线治理启动：防线脚本（新增为零 CI diff 判定）落 scripts/+unwrap_audit.py 基线刷新；首批 Top10 文件治理本批只做防线，治理批下批；领地=scripts/**，禁碰 packages src；验收=防线门禁落地+基线可重跑；三参同上）
   base: c7267f07
