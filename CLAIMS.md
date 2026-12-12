@@ -7,11 +7,12 @@
   write-set: CHANGELOG.md; CLAIMS.md; docs/通信板.md
   轮末状态：在途（单文件补登）
 - 2026-12-12 会话szorm-legion-supervisor-l2（总控续任批——L2 runner 装备批：poll_runner.py 移植适配（Rust workspace：worktree 隔离+gate.sh 接线+runner 专用测试域隔离）+ 计划任务 szorm-legion-l2-runner 注册（5min 省燃）+ 活体证据 #53（手动触发+LastTaskResult=0+首件回执）+ 双凭证 #52；三参 max_turns=30/idle_timeout=45min/budget=软警告）
-  base: ce2ac5cb（2026-12-12 前移——装备批 5495f1d9+收官行 ce2ac5cb 自推推进 HEAD）
+  base: a09fc223（2026-12-12 晚前移——装备批 5495f1d9/账本批 5ad450a/并行线 CHANGELOG 批 a09fc223 推进 HEAD）
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; scripts/ci/**; ci/**; AGENTS.md; scripts/gate.sh; .gitignore
   磁盘纪律（L2 专用）：①worktree 在 ci/worktree，单实例互斥锁 ci/state.lock（O57b 同源）②CARGO_TARGET_DIR=D:/cargo-target-l2（独立目录，防主 target 94G 教训）③回执面=ci/receipts/ 与 ci/state.json（gitignore 面，落盘不入库）
   扩界注记（2026-12-12 授权入账）：装备批派发批明示「门禁接线按本仓 gate.sh 既有链」——scripts/gate.sh 关卡 1 os206 假红根修（cargo fmt --all→逐包 check-fmt-all.sh，runner 首件回执实证）当轮扩界生效；.gitignore 补 ci 运行面 6 项（回执/锁/凭据/worktree 不入库）同批生效
-  轮末状态：收官（装备批 5495f1d9+账本批 5ad450a 均已推送 Gitee 34 门 ACCEPT（push2 REJECT 系磁盘满环境事故非内容缺陷，重推 push3 成功 2848s）；origin/main=5ad450a7；runner flaky 定性 F11 登记观察中；待派发=0——shard G 归 e6-shard-g 在途租约）
+  维护注记（2026-12-12 晚）：推送四连 REJECT 根因=D 盘满（runner target 膨胀 100.5G+push gate 增量构建），磁盘回收后 push9 重推在途；Legion提链线 stale 租约按活性核验代收官；role-memory 交接段补 4 条晚段教训
+  轮末状态：在途（push9 后台监听中——收官行随其 ACCEPT 后落）
 
 ## 活跃声明
 
@@ -84,7 +85,7 @@
   write-set: AGENTS.md; scripts/legion/**; .zcode/**; CLAIMS.md; docs/legion/总控提示词.md; docs/legion/role-memory-总控.md; README.md; README.zh.md; docs/legion/任务账本.md
   扩界注记（2026-12-12 授权入账）：E28 文档真实性审计回执处置批——所有者指令「下一批落徽标注注+E5 挂账」，README 双语徽标行+任务账本 E5 注记，write-set 当轮扩界生效
   扩界注记（2026-12-12 掉零备份）：轮末标题刷新投递批——所有者裁定「各仓自己装」，总控/哨兵线代装两件（条款6补+role-memory-总控卡），write-set 当轮扩界生效
-  轮末状态: 在途
+  轮末状态: 收官（stale 历史租约划账——E25 竣工产出 d2ce8e19 已落库且在 origin/main 祖先（活性核验通过，增量规则 9），其全部产出 commit 均早于 base 前移链；2026-12-12 总控续任批代划账登记）
 
 - 2026-12-10 会话szorm-legion-e6-shard2（E6 续分片实施线 shard2——G20 A 口径小文件臂 7 文件变异测试：dialect/retry/column/error/circuit_breaker/l1_cache/result_map；独立 CARGO_TARGET_DIR=D:/cargo-target-e6s2；报告中途落盘防进程死）
   base: 40d7af9f（2026-12-12 哨兵轮98 全量账本维护前移——E38 登记批 40d7af9f 推进）

@@ -37,6 +37,7 @@
 
 - 2026-12-10 哨兵/总控线：接手人必知三件事——①claim-gate 收官自指必红，三件套豁免（豁免理由在提交信息+板行+staged 仅 CLAIMS单文件）；②基线过期红=他人 commit 推进后 base 未前移，重登记即可；③通信板时间戳先 `date` 取真时钟，禁记忆锚点（多轮错写教训）。
 - 2026-12-12 总控续任批（sess_942ae8cc）：**L2 runner 已上岗**——计划任务 `szorm-legion-l2-runner`（5min 省燃，vbs 无窗链 wscript→run_hidden.vbs→szorm-runner-task.bat→poll_runner.py --once），回执面=ci/receipts/（gitignore）。接手人必知：①**gate.sh 关卡 1 已改逐包 fmt 链**（cargo fmt --all 在 70+ 包 workspace 下 os error 206 假红，装备批根修）②runner 凭据走 ci/keys.env（gitignore，未建文件=真库用例 SKIP 非缺陷）③`python` 默认 3.8 不支持 `int | None` 语法，runner 须用 `D:/BtSoft/python311/python.exe`（bat 已写死）④首件回执 e88abdeb FAIL 系 os206 fmt 假红非真缺陷（已在 gate.sh 根修后由 --fast 全链验证）。
+- 2026-12-12 续任批补充（同会话晚段）：⑤**runner 回执 FAIL≠缺陷先查三样**——失败点漂移（同 sha 两轮不同套件挂）=负载型 flaky（F11 已登记，处置=连续 2 轮同套件失败才升级）；共享 doc 缓存损坏（`trait.Send.js invalid template`）=删 `D:\cargo-target\doc` 重跑；LNK1181/E0463=磁盘满写坏增量缓存，cargo check 全 workspace 重编译即愈 ⑥**磁盘债**：`D:\cargo-target-l2` 曾涨到 100.5G（runner 每 5min 全链验证单调膨胀）——后续批须给 runner 加容量守卫（如验证轮前清 doc/旧 incremental）并纳入 hourly-clean 保护复核 ⑦pre-push 34 门在磁盘紧绷时会连续假红，重推前先确认 D 盘 >50G ⑧轮末四问作答+状态行写完**立即挂后台 watcher 等推送结果**，禁止逐行轮询门禁日志（一轮一查吞噬轮次）。
 
 ---
 （历史语境折叠区——超 200 行时旧段压成一行结论挪到这里）
