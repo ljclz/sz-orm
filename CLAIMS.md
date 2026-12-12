@@ -12,6 +12,23 @@ orm CLAIMS — 并行线声明与 write-set 租约
 
 ## 活跃声明
 
+- 2026-12-12 会话E12-python-debt（P1 组——Python 测试债清偿：sz-orm-python lib 39 测试 PYTHONHOME 环境依赖治理，验收=免环境变量可跑或 CI 接线脚本；三参 max_turns=30/idle_timeout=45min/budget=软）
+  base: c7267f07
+  write-set: packages/sz-orm-python/**; CLAIMS.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：在途（句柄 1）
+
+- 2026-12-12 会话E13-glossary-fix（P2 ——术语一致性 14 组清偿：check-glossary-consistency.py EXIT=1 归零或辟免登记；领地=scripts+docs，禁碰 packages src；验收=门禁 exit 0 或辟免登记；三参同上）
+  base: c7267f07
+  write-set: scripts/check-glossary-consistency.py; docs/**; CLAIMS.md; docs/通信板.md
+  禁改: packages/**; CHANGELOG.md
+  轮末状态：在途（句柄 1）
+
+- 2026-12-12 会话E14-unwrap-guard（P2 ——unwrap 基线治理启动：防线脚本（新增为零 CI diff 判定）落 scripts/+unwrap_audit.py 基线刷新；首批 Top10 文件治理本批只做防线，治理批下批；领地=scripts/**，禁碰 packages src；验收=防线门禁落地+基线可重跑；三参同上）
+  base: c7267f07
+  write-set: scripts/unwrap_audit.py; scripts/check-unwrap*.py; CLAIMS.md; docs/通信板.md
+  禁改: packages/**; CHANGELOG.md
+  轮末状态：在途（句柄 1）
 - 2026-12-12 会话E8-9-10-11-fix（P1 组四项修复线——E8 事务 Drop join 上限+spawn 失败/、E9 QueryTimeout 可重试标记收紧/、E10 超时测试快速失败化/、E11 shutdown_with_timeout 剩余存活复核；领地=core 事务/错误分类/池域，禁碰 any.rs+query_logger.rs(p0-residual 在途)+报告账本板(e6-shard-full 在途)；验收=带超时 join 测试+分类测试+文档；三参：max_turns=30/idle_timeout=45min/budget=软警告）
   base: 429ef6a6（2026-12-12 哨兵轮109 前移——晚批 429ef6a6 推进）
   write-set: packages/sz-orm-core/src/transaction.rs; packages/sz-orm-core/src/error.rs; packages/sz-orm-core/src/pool.rs; packages/sz-orm-core/src/**; packages/sz-orm-core/tests/**; CLAIMS.md; docs/通信板.md
