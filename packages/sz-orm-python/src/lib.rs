@@ -18,6 +18,10 @@ mod repository;
 mod transaction;
 mod types;
 
+// E12-python-debt：测试期自动探测 PYTHONHOME，免外部环境变量可跑
+#[cfg(test)]
+mod test_support;
+
 // v8.0.0 组 6：Python 异步流绑定（binding-async-stream feature gate）
 #[cfg(feature = "binding-async-stream")]
 pub mod async_stream;

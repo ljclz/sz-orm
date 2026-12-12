@@ -17,8 +17,9 @@ orm CLAIMS — 并行线声明与 write-set 租约
   write-set: packages/sz-orm-core/src/transaction.rs; CLAIMS.md; docs/通信板.md
   轮末状态：在途（单文件单修）
 - 2026-12-12 会话E12-python-debt（P1 组——Python 测试债清偿：sz-orm-python lib 39 测试 PYTHONHOME 环境依赖治理，验收=免环境变量可跑或 CI 接线脚本；三参 max_turns=30/idle_timeout=45min/budget=软）
-  base: c7267f07
-  write-set: packages/sz-orm-python/**; CLAIMS.md; docs/通信板.md
+  base: ca6bd68e（2026-12-12 前移——claim-gate 指引重登记，scripts 扩界同批）
+  write-set: packages/sz-orm-python/**; CLAIMS.md; docs/通信板.md; scripts/run-sz-orm-python-tests.sh
+  扩界注记（2026-12-12 授权入账）：派发批（账本 E12 行）明示验收含「CI 接线脚本（scripts/ 下，自动设置 PYTHONHOME 后跑测试并在缺失 python 时输出 SKIP 而非 FAIL）」——scripts/run-sz-orm-python-tests.sh 单文件当轮扩界生效
   禁改: 其余全部
   轮末状态：在途（句柄 1）
 

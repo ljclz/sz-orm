@@ -692,8 +692,8 @@ mod tests {
     use super::*;
 
     fn init_python() {
-        // extension-module 模式下不自动初始化解释器，测试需显式准备
-        pyo3::prepare_freethreaded_python();
+        // E12-python-debt：先自动探测注入 PYTHONHOME，再准备嵌入式解释器
+        crate::test_support::init_python();
     }
 
     #[test]
