@@ -1,9 +1,12 @@
-# sz-
-- 2026-12-13 会话Legion总线E38反哺注入批（claim-gate v0.8 同步——E37根修[已收口区切出+write-set全角冒号吞行修]+release子命令；kit md5 8a016d37；E38 A梯硬同步载体）:
-  base: 40a75754acf1
-  write-set: CLAIMS.md; scripts/legion/claim-gate.py
-  轮末状态：在途（本批 commit 后即划账）
-orm CLAIMS — 并行线声明与 write-set 租约
+# sz-orm CLAIMS — 并行线声明与 write-set 租约
+
+## 活跃声明
+
+- 2026-12-12 会话e6-shard-g（E6 A 口径发布 diff 变异复核轮 shard G 收口——query/transaction/schema_sync/pool 四包 --test-threads=1+--skip singleflight 组合重跑+汇总+E6 终态报告+bench 1M 处置；三参 max_turns=25/idle_timeout=45min/budget=软警告）
+  base: e88abdeb
+  write-set: docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/任务账本.md; docs/通信板.md; CLAIMS.md
+  禁改: src/**; scripts/**; 其余全部
+  轮末状态：在途（四包后台跑在途）
 
 > 军法：会话开工先登记本条目；提交前跑 `python scripts/legion/claim-gate.py precommit`
 > （暂存必须在本人活跃 write-set 内）；write-set 基线=`base:` 字段（登记时 HEAD），
