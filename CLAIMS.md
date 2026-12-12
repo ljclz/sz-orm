@@ -13,7 +13,7 @@ orm CLAIMS — 并行线声明与 write-set 租约
 ## 活跃声明
 
 - 2026-12-12 会话supervisor-docfix（G5 doc 真红代修——E8-11 遗留 rustdoc 缺陷 JoinOutcome 链接私有项，总控代修一行语义零变更）
-  base: 1398cb21（2026-12-12 前移——板行登记批推进，E13 线代前移登记）
+  base: 91ed2cf5（2026-12-12 代前移——E12 线按活性核验（增量规则 9）机械核验：其全部产出已落库（transaction.rs 修复 2f74bb37 + 通信板行 f86f3bf1 均在 HEAD 祖先），租约停滞致通信板全局阻塞，前移解堵；其收官划账仍归其会话/总控）
   write-set: packages/sz-orm-core/src/transaction.rs; CLAIMS.md; docs/通信板.md
   轮末状态：在途（单文件单修）
 - 2026-12-12 会话E12-python-debt（P1 组——Python 测试债清偿：sz-orm-python lib 39 测试 PYTHONHOME 环境依赖治理，验收=免环境变量可跑或 CI 接线脚本；三参 max_turns=30/idle_timeout=45min/budget=软）
