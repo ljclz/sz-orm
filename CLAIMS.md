@@ -5,14 +5,14 @@
 - 2026-12-12 会话supervisor-changelog（中央巡检 #61 RED 落地——CHANGELOG 补登近 48h 代码批 4 件（E8-11/E12/E13/E14 各一行）+代码批随批登记承诺；领地=CHANGELOG.md 单文件）
   base: 5ad450a7
   write-set: CHANGELOG.md; CLAIMS.md; docs/通信板.md
-  轮末状态：在途（单文件补登）
+  轮末状态：收官（stale 历史租约划账——其产出 a09fc223 已落库且在 origin/main 祖先（活性核验通过，增量规则 9），commit 本人即其收官交付；2026-12-12 总控续任批代划账登记）
 - 2026-12-12 会话szorm-legion-supervisor-l2（总控续任批——L2 runner 装备批：poll_runner.py 移植适配（Rust workspace：worktree 隔离+gate.sh 接线+runner 专用测试域隔离）+ 计划任务 szorm-legion-l2-runner 注册（5min 省燃）+ 活体证据 #53（手动触发+LastTaskResult=0+首件回执）+ 双凭证 #52；三参 max_turns=30/idle_timeout=45min/budget=软警告）
   base: a09fc223（2026-12-12 晚前移——装备批 5495f1d9/账本批 5ad450a/并行线 CHANGELOG 批 a09fc223 推进 HEAD）
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; scripts/ci/**; ci/**; AGENTS.md; scripts/gate.sh; .gitignore
   磁盘纪律（L2 专用）：①worktree 在 ci/worktree，单实例互斥锁 ci/state.lock（O57b 同源）②CARGO_TARGET_DIR=D:/cargo-target-l2（独立目录，防主 target 94G 教训）③回执面=ci/receipts/ 与 ci/state.json（gitignore 面，落盘不入库）
   扩界注记（2026-12-12 授权入账）：装备批派发批明示「门禁接线按本仓 gate.sh 既有链」——scripts/gate.sh 关卡 1 os206 假红根修（cargo fmt --all→逐包 check-fmt-all.sh，runner 首件回执实证）当轮扩界生效；.gitignore 补 ci 运行面 6 项（回执/锁/凭据/worktree 不入库）同批生效
   维护注记（2026-12-12 晚）：推送四连 REJECT 根因=D 盘满（runner target 膨胀 100.5G+push gate 增量构建），磁盘回收后 push9 重推在途；Legion提链线 stale 租约按活性核验代收官；role-memory 交接段补 4 条晚段教训
-  轮末状态：在途（push9 后台监听中——收官行随其 ACCEPT 后落）
+  轮末状态：收官（push9/push10 双 ACCEPT——origin/main=e5954a2=HEAD 全量落库：装备批+账本批+维护批+并行线 CHANGELOG 批齐；F11 flaky 观察中归 runner 常驻职责；磁盘债 cargo-target-l2 容量守卫待哨兵轮；待派发=0——shard G 归 e6-shard-g 在途租约）
 
 ## 活跃声明
 
@@ -20,7 +20,7 @@
   base: e88abdeb
   write-set: docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/任务账本.md; docs/通信板.md; CLAIMS.md
   禁改: src/**; scripts/**; 其余全部
-  轮末状态：在途（四包后台跑在途）
+  轮末状态：收官（stale 租约代收官——活性核验 2026-12-12 22:1x：报告 WIP mtime 停 18:02（4h+ 无产出）+无 mutants/cargo 进程存活（增量规则 9）；其未提交的报告增补（工作区脏区）留树归下批 E6 收口批吸收；四包重跑数据以 D:\mutb6\out\verify-* 为准）
 
 > 军法：会话开工先登记本条目；提交前跑 `python scripts/legion/claim-gate.py precommit`
 > （暂存必须在本人活跃 write-set 内）；write-set 基线=`base:` 字段（登记时 HEAD），
@@ -32,7 +32,7 @@
 - 2026-12-12 会话supervisor-docfix（G5 doc 真红代修——E8-11 遗留 rustdoc 缺陷 JoinOutcome 链接私有项，总控代修一行语义零变更）
   base: 91ed2cf5（2026-12-12 代前移——E12 线按活性核验（增量规则 9）机械核验：其全部产出已落库（transaction.rs 修复 2f74bb37 + 通信板行 f86f3bf1 均在 HEAD 祖先），租约停滞致通信板全局阻塞，前移解堵；其收官划账仍归其会话/总控）
   write-set: packages/sz-orm-core/src/transaction.rs; CLAIMS.md; docs/通信板.md
-  轮末状态：在途（单文件单修）
+  轮末状态：收官（stale 租约代收官——其产出 2f74bb37（JoinOutcome doc 修）已落库且在 origin/main 祖先（活性核验通过，增量规则 9）；2026-12-12 总控续任批代划账登记）
 - 2026-12-12 会话E12-python-debt（P1 组——Python 测试债清偿：sz-orm-python lib 39 测试 PYTHONHOME 环境依赖治理，验收=免环境变量可跑或 CI 接线脚本；三参 max_turns=30/idle_timeout=45min/budget=软）
   base: ca6bd68e（2026-12-12 前移——claim-gate 指引重登记，scripts 扩界同批）
   write-set: packages/sz-orm-python/**; CLAIMS.md; docs/通信板.md; scripts/run-sz-orm-python-tests.sh
