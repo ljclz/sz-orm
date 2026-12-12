@@ -247,7 +247,12 @@ def verify(sha: str, env: dict) -> None:
     """隔离 worktree 内跑 gate.sh 全链，回执落 ci/receipts/<sha>.md。"""
     worktree = ROOT / "ci" / "worktree"
     if worktree.exists():
-        run([GIT, "worktree", "remove", str(worktree), "--force"])
+        rc_rm, _ = run([GIT, "worktree", "remove", str(worktree), "--force"])
+        if rc_rm != 0 and worktree.exists():
+            # 孤儿目录自愈（2026-12-13 实证：宿主重启杀在 remove 中的轮次，残留
+            # 未注册目录——worktree remove 报 "not a working tree" 但目录还在，
+            # 后续 worktree add 永远 "already exists"，runner 卡死无回执）
+            run(["cmd", "/c", "rmdir", "/s", "/q", str(worktree)])
     rc, out = run([GIT, "worktree", "add", str(worktree), sha])
     if rc != 0:
         print(f"[runner] worktree add 失败: {out[:200]}")

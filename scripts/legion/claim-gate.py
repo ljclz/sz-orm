@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""claim-gate —— write-set 租约门禁（legion-zcode-kit v0.7）
+"""claim-gate —— write-set 租约门禁（legion-zcode-kit v0.8，E37 根修+release 划账；
+惠店云 v0.9=F8 性能批 2026-12-12；v0.10=F-74 `**` 独占组件修正 2026-12-12 gate2 批）
 
 把 write-set 声明从"文本"升级为"可执行租约"，堵两类机器不可见的失约：
   ①声明过期——登记后、提交前，write-set 内文件被他人改动而本会话不知情；
@@ -17,12 +18,19 @@
       → K1（v0.7，2026-12-10 kit 立项批）：判定从 active[0] 单条目改为遍历全部活跃条目——
         暂存文件被任一活跃租约覆盖即合法（治多线「各交各的」连坐误拒+收官态连坐，
         惠店云 10+ 次同根因 + [G31]）；基线核销对命中条目逐个执行。
+  划账（release --match <批名关键词> --note "<收官说明>"）
+      → P1-1② 收官划账脚本化（E2/E17 悬空租约 5 例的机器根治，2026-12-12）：
+        把 CLAIMS 中指定批的「轮末状态：在途」改写为收官行——收官动作由门禁自己执行，
+        不再依赖收官批手改状态行（收官批自指缺陷 #66 的机器侧补丁：状态行改写不经 commit）。
 
 write-set 语法：分号分隔；支持 glob（fnmatch）；支持 `!` 前缀负面清单（禁改）。
 豁免：--no-verify 须在 CLAIMS 登记理由（三件套，收银台回执 §三.3）——本脚本不拦
 no-verify，但 pre-commit 调用方应在 CLAIMS 里查三件套。
 
-零依赖，仅标准库。红绿测试见同目录 test-claim-gate.py（22 案）。
+零依赖，仅标准库。红绿测试见同目录 test-claim-gate.py（30+2 案，F8-cg1 增补）。
+
+E38 投递适配（惠店云 2026-12-11，所有者批准）：①「## 已收口」区切出锚点（本仓 CLAIMS
+历史区命名差异——E37 根修同源）；②write-set 全角冒号[：:]吞行修；③release 划账子命令。
 """
 import argparse
 import fnmatch
@@ -109,61 +117,201 @@ def _path_hidden(p) -> bool:
     return any(part.startswith(".") for part in p.parts)
 
 
+def _tracked_files(cwd: str) -> list:
+    """F8 修法②配套（v0.9，cg1 批 2026-12-12，惠店云实锤 20131 文件/28s）：一次
+    `git ls-files -z` 取 tracked 面（O(tracked)，本仓 691 条 0.1s 级），替代
+    pathlib.glob/iterdir 递归枚举——node_modules/dist 等 gitignore 域天然不在
+    tracked 面内（剪枝语义由 git 保证），且无 F-13 隐藏树/.git 逐条目放大问题。
+    负面影响：未 git add 的新文件不入枚举面——基线核销语义=「他人已提交的改动」，
+    未跟踪文件本就无 commit 可核销，语义等价（红绿案 30+2 在案）。"""
+    r = subprocess.run(["git", "-c", "core.quotepath=false", "ls-files", "-z"],
+                       capture_output=True, timeout=60, cwd=cwd)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.decode("utf-8", "replace").strip()[:200])
+    return [p.decode("utf-8", "replace") for p in r.stdout.split(b"\0") if p]
+
+
+def _fnmatch_translate(pat: str):
+    """F8 配套：把 write-set glob 模式编译为相对路径正则（供 tracked 面过滤）。
+    支持 `**` 跨段与 `*`/`?` 单段（fnmatch 语义），返回 None=无通配（纯字面路径）。
+    F-10 语义保留（fail-closed）：`**` 不构成完整路径组件（如 `foo/**（中文注记）`、
+    `a**/b`、`a**`）→ 抛 ValueError——与 pathlib.glob 同判（红11 防假绿：正则化后
+    中文注记模式会合法但零匹配 → 假绿，必须与旧实现同路径 fail-closed 拒绝）。
+    F-74 修正（v0.1.72，gate2 批）：原实现只拦「`**` 后还有字符」（j+2 != len(s)），
+    漏拦「`**` 前还有字符」（a**/b 静默宽匹配，pathlib 同形态 ValueError——rt-cg1
+    环⑤实测）。改为逐段 `seg != '**' 且段内含 '**'` 即拒——`**` 必须独占组件，
+    与 pathlib.glob 语义全形态对齐。"""
+    segs = pat.split("/")
+    for s in segs:
+        if "**" in s and s != "**":  # F-74：** 必须独占组件（前缀/后缀/中嵌粘连全拒）
+            raise ValueError(f"'**' can only be an entire path component: {pat!r}")
+    if not any(ch in pat for ch in "*?["):
+        return None
+    i, n = 0, len(pat)
+    out = []
+    while i < n:
+        c = pat[i]
+        if c == "*":
+            if i + 1 < n and pat[i + 1] == "*":
+                out.append(".*")
+                i += 2
+                if i < n and pat[i] == "/":
+                    i += 1  # `**/` 与 `**` 同义（都跨段）
+            else:
+                out.append("[^/]*")
+                i += 1
+        elif c == "?":
+            out.append("[^/]")
+            i += 1
+        elif c == "[":
+            j = pat.find("]", i + 1)
+            if j < 0:
+                out.append(re.escape(c))
+                i += 1
+            else:
+                seg = pat[i:j + 1]
+                inner = seg[1:-1]
+                if inner.startswith("!") or inner.startswith("^"):
+                    inner = "^" + inner[1:]
+                out.append("[" + inner + "]")
+                i = j + 1
+        else:
+            out.append(re.escape(c))
+            i += 1
+    return re.compile("^" + "".join(out) + "$")
+
+
 def expand_globs(patterns: list, cwd: str) -> list:
-    """把 glob/目录模式展开为实际文件清单（基线核销用）。"""
+    """把 glob/目录模式展开为实际文件清单（基线核销用）。
+
+    F8 修法②（v0.9，cg1 批 2026-12-12，惠店云 2026-12-12 总控复测 20139 文件/33.5s
+    在案——pathlib 递归展开 node_modules 全量 19789+dist 180 条目+逐文件 git log
+    102ms/件外推 ~34min 无界慢）：
+      ①枚举面改 git ls-files tracked 面（_tracked_files）——gitignore 域
+        （node_modules/dist/vendor/runtime）由 git 剪枝，O(tracked) 一次调用；
+        非仓库目录（临时仓红绿测试场景）回退 pathlib 递归（保 F-13 剪枝语义）。
+      ②核销求交改一次 git log --name-only（_changed_files）——O(commits) 而非
+        O(files)×102ms。
+    语义等价性：tracked 面 ⊆ 旧 pathlib 递归面（gitignore 域被剪——核销语义=
+    「他人已提交的改动」，gitignore 文件永不入 commit，剪枝即等价）；隐藏目录
+    （. 开头）在 tracked 面中由路径过滤保留 _path_hidden 剪枝语义。
+    """
     out = []
     seen = set()  # F-13 修法①（v0.7 增量，句柄20 2026-12-09）：跨模式 Set 去重
+    tracked = None  # 惰性：首个含通配模式时才取（纯字面模式零开销）
+    repo_ok = None  # 惰性探测：cwd 是否 git 仓（红绿测试临时仓=git 仓，走 tracked 面）
     for pat in patterns:
         pat = pat.strip().strip('"').replace("\\", "/")
-        if any(ch in pat for ch in "*?["):
-            root = Path(cwd)
-            # F-10 修法（v0.7 回归修复，句柄20 2026-12-09）：Path.glob 对
-            # `foo/**（中文注记）` 形态抛 ValueError（'**' can only be an entire
-            # path component）——v0.7 回喂时丢失本修复致崩溃栈裸奔复活。现补回：
-            # stderr 指认模式后按 fail-closed 上抛，main 顶层兜底 → 一行摘要+exit 2。
-            try:
-                matches = list(root.glob(pat))
-            except ValueError as e:
-                print(f"CLAIM-GATE FAIL: write-set 模式无法展开（fail-closed 拒绝）"
-                      f"——模式={pat!r}，原因={e}", file=sys.stderr)
-                raise
-            # F-2026-12-07 修法①配套（所有者裁决 2026-12-08，惠店云 v0.1.16 回喂）：
-            # Path.glob('a/**') 不递归（只返回目录本身），基线核销对 '**' 形态整体空转——
-            # 递归形态补 rglob 语义；glob 命中目录时纳入其下全部文件（核销按文件粒度）。
-            # F-13 修法②（v0.7 增量，句柄20 2026-12-09）：目录展开改手动栈递归——
-            # ①名字以 . 开头的目录不进入（.tmp/.mimosa 隐藏树 27 万条目放大挂起根因）；
-            # ②配 seen 去重（原 glob 命中目录+逐目录 rglob 叠加，22K 实体文件放大 12.6 倍）。
-            for p in matches:
-                if _path_hidden(p):
-                    continue  # glob 直接命中的隐藏路径也剪枝（pathlib 不剪点目录）
-                if p.is_file():
-                    key = p.as_posix()
-                    if key not in seen:
-                        seen.add(key)
-                        out.append(key)
-                elif p.is_dir():
-                    stack = [p]
-                    while stack:
-                        try:
-                            children = list(stack.pop().iterdir())
-                        except OSError:
-                            continue
-                        for q in children:
-                            if q.is_dir():
-                                if q.name.startswith("."):
-                                    continue  # 隐藏目录整棵剪枝
-                                stack.append(q)
-                            elif q.is_file():
-                                key = q.as_posix()
-                                if key not in seen:
-                                    seen.add(key)
-                                    out.append(key)
-        else:
+        if not any(ch in pat for ch in "*?["):
             key = pat
             if key not in seen:
                 seen.add(key)
                 out.append(key)
+            continue
+        if repo_ok is None:
+            probe = subprocess.run(["git", "rev-parse", "--git-dir"], capture_output=True, cwd=cwd)
+            repo_ok = probe.returncode == 0
+        if repo_ok:
+            if tracked is None:
+                try:
+                    tracked = _tracked_files(cwd)
+                except RuntimeError as e:
+                    print(f"CLAIM-GATE FAIL: git ls-files 异常（fail-closed 拒绝）——{e}",
+                          file=sys.stderr)
+                    raise
+            # F-10 语义（fail-closed）：_fnmatch_translate 对 `**` 非整组件形态
+            # （如 `foo/**（中文注记）`）抛 ValueError——打印摘要后上抛，顶层兜底
+            # exit 2（与旧 pathlib.glob 路径同判，红11/红12 防假绿）。
+            try:
+                rx = _fnmatch_translate(pat)
+            except ValueError as e:
+                print(f"CLAIM-GATE FAIL: write-set 模式无法展开（fail-closed 拒绝）"
+                      f"——模式={pat!r}，原因={e}", file=sys.stderr)
+                raise
+            for key in tracked:
+                if _path_hidden(Path(key)):
+                    continue  # F-13 隐藏树剪枝语义在 tracked 面保留
+                if rx.match(key) or (key + "/").startswith(pat.rstrip("/") + "/"):
+                    if key not in seen:
+                        seen.add(key)
+                        out.append(key)
+            continue
+        # 非 git 目录（防御路径，理论不可达）：pathlib 递归回退（F-13 剪枝语义同前）
+        root = Path(cwd)
+        try:
+            matches = list(root.glob(pat))
+        except ValueError as e:
+            print(f"CLAIM-GATE FAIL: write-set 模式无法展开（fail-closed 拒绝）"
+                  f"——模式={pat!r}，原因={e}", file=sys.stderr)
+            raise
+        for p in matches:
+            if _path_hidden(p):
+                continue
+            if p.is_file():
+                key = p.as_posix()
+                if key not in seen:
+                    seen.add(key)
+                    out.append(key)
+            elif p.is_dir():
+                stack = [p]
+                while stack:
+                    try:
+                        children = list(stack.pop().iterdir())
+                    except OSError:
+                        continue
+                    for q in children:
+                        if q.is_dir():
+                            if q.name.startswith("."):
+                                continue
+                            stack.append(q)
+                        elif q.is_file():
+                            key = q.as_posix()
+                            if key not in seen:
+                                seen.add(key)
+                                out.append(key)
     return out
+
+
+def _changed_files(base: str, head: str, cwd: str) -> set:
+    """F8 修法②（v0.9，cg1 批 2026-12-12）：一次 `git log --name-only base..head`
+    取区间内全部被改动文件（O(commits)，本仓全史 310 commit 实测 0.7s），
+    供核销与 write-set 文件集求交——替代逐文件 `git log -- pat`（102ms/件×2 万件
+    无界慢）。返回相对路径集合（/ 分隔）。"""
+    r = subprocess.run(
+        ["git", "-c", "core.quotepath=false", "log", "--name-only", "--format=", f"{base}..{head}"],
+        capture_output=True, timeout=120, cwd=cwd)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.decode("utf-8", "replace").strip()[:200])
+    return {ln.strip().replace("\\", "/") for ln in r.stdout.decode("utf-8", "replace").split("\n") if ln.strip()}
+
+
+def _stale_conflicts(patterns: list, base: str, head: str, cwd: str, skip: str = None) -> list:
+    """核销求交公共体（F8 修法②）：write-set 展开面 ∩ base..head 改动面。
+    返回 [(path, 首个冲突 commit)] 列表。skip=自指豁免路径（如 CLAIMS.md）。
+    raise RuntimeError → 调用方按各自语义处置（claim=拒 exit 2；precommit=跳过）。"""
+    changed = _changed_files(base, head, cwd)
+    if not changed:
+        # F-10 语义保留（红11 实锚 2026-12-12 cg1 批）：空区间（base==head 常态）
+        # 也必须展开 write-set——模式合法性校验（`**` 非整组件 ValueError fail-closed）
+        # 不能因区间空而跳过，否则坏模式静默假绿。空区间展开后零冲突直接返回。
+        expand_globs(patterns, cwd)
+        return []
+    conflicts = []
+    for pat in expand_globs(patterns, cwd):
+        if pat.startswith("!"):
+            continue  # 负面清单不核销
+        if skip is not None and pat.replace("\\", "/") == skip:
+            continue
+        if match_path(pat, sorted(changed)):
+            # 命中：找首个触碰该模式的 commit（仅在命中时回查，未命中零回查）
+            first = ""
+            try:
+                log = _git("log", "--format=%h %s", "--max-count=1", f"{base}..{head}", "--", pat, cwd=cwd)
+                first = log.strip().split("\n")[0] if log.strip() else ""
+            except RuntimeError:
+                first = "（区间内详情回查失败）"
+            conflicts.append((pat, first))
+    return conflicts
 
 
 def intersect(pat_a: str, pats_b: list) -> bool:
@@ -238,17 +386,14 @@ def cmd_claim(args) -> int:
         print(f"CLAIM-GATE FAIL: 无法读 HEAD——{e}", file=sys.stderr)
         return 2
     base = args.base or "HEAD"
-    conflicts = []
-    for pat in expand_globs(new_pats, args.cwd):
-        if pat.startswith("!"):
-            continue  # 负面清单不核销
-        try:
-            log = _git("log", "--format=%h %s", f"{base}..{head}", "--", pat, cwd=args.cwd)
-        except RuntimeError as e:
-            print(f"CLAIM-GATE FAIL: git log 异常——{e}", file=sys.stderr)
-            return 2
-        if log.strip():
-            conflicts.append((pat, log.strip().split("\n")[0]))
+    try:
+        # F8 修法②（v0.9，cg1 批）：核销改一次 git log --name-only 求交——
+        # O(commits) 替代逐文件 git log（20131 件×102ms 无界慢），语义等价
+        # （命中回查仅对真命中者做，未命中零回查）。
+        conflicts = _stale_conflicts(new_pats, base, head, args.cwd)
+    except RuntimeError as e:
+        print(f"CLAIM-GATE FAIL: git log 异常——{e}", file=sys.stderr)
+        return 2
     if conflicts:
         print("CLAIM-GATE FAIL: write-set 内有他人先改（基线 %s..HEAD）——先读 CLAIMS/通信板，"
               "确认无冲突后把 base 前移到最新 commit 再登记：" % base, file=sys.stderr)
@@ -326,18 +471,13 @@ def cmd_precommit(args) -> int:
         if not e["base"] or head is None:
             continue
         allowed = [p for p in e["write_set"] if not p.startswith("!")]
-        stale = []
-        for pat in expand_globs(allowed, args.cwd):
-            try:
-                log = _git("log", "--format=%h", f"{e['base']}..{head}", "--", pat, cwd=args.cwd)
-            except RuntimeError:
-                continue  # 核销失败不拦提交（登记门已拦过）
-            if not log.strip():
-                continue
-            # F-2026-12-07 修法①：CLAIMS.md 自指豁免（登记/收官动作必然触碰它）
-            if pat.replace("\\", "/") == claims_file:
-                continue
-            stale.append((pat, log.strip().split("\n")[0]))
+        try:
+            # F8 修法②（v0.9，cg1 批）：核销改一次 git log --name-only 求交
+            # （O(commits)），skip=CLAIMS.md 自指豁免（F-2026-12-07 修法①语义不变）；
+            # 核销失败不拦提交（登记门已拦过）——语义与旧逐文件循环一致。
+            stale = _stale_conflicts(allowed, e["base"], head, args.cwd, skip=claims_file)
+        except RuntimeError:
+            continue
         if stale:
             print(f"CLAIM-GATE FAIL: 会话{e['session']}声明基线过期——write-set 内 {stale[:3]} 在 "
                   f"base={e['base']} 之后有他人提交，重读 CLAIMS 后把 base 前移重登记", file=sys.stderr)
@@ -369,7 +509,7 @@ def cmd_release(args) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="write-set 租约门禁（kit v0.4）")
+    ap = argparse.ArgumentParser(description="write-set 租约门禁（kit v0.8）")
     sub = ap.add_subparsers(dest="mode", required=True)
     c = sub.add_parser("claim", help="登记核销：--base <commit> --add \"路径1;路径2\"（base 由调用方传，本模式不读 CLAIMS 文件）；--claims 启用 #34 登记即预检（与活跃租约相交检测）")
     c.add_argument("--base", default=None, help="基线 commit（缺省 HEAD，即只验此后新改动）")
