@@ -2,8 +2,13 @@
 
 ## 活跃声明
 
+- 2026-12-13 会话E7-prepared-fallback（P1 组——prepared 命中回落本地执行修复：内层 sqlx 池饱和时命中路径需额外连接遭 30s QueryTimeout，改「命中失败/超时回落本地 query_with_params」；三参 max_turns=30/idle_timeout=45min/budget=软警告）
+  base: 8c4d032a（2026-12-13 哨兵轮130 前移——晚批 8c4d032a 推进）
+  write-set: packages/sz-orm-sqlx/**; CLAIMS.md; docs/通信板.md
+  禁改: docs/assessment/**; 任务账本; CHANGELOG
+  轮末状态：在途（句柄 0——TDD 实施中）
 - 2026-12-13 会话supervisor-morning-batch（晚批整改执行——所有者「继续全部未完成项」授权入账：①E4 代签落 CHANGELOG（3 条公告可达性证据确认）②E7/E14 治理批派发③E5 排程判定
-  base: 39767c52（2026-12-13 前移——自身 E4 代签批 39767c52 推进）
+  base: 8c4d032a（2026-12-13 前移——晚批教改批 8c4d032a 推进）
   write-set: CHANGELOG.md; CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md
   轮末状态：在途（句柄派发 2）
 - 2026-12-12 会话supervisor-changelog（中央巡检 #61 RED 落地——CHANGELOG 补登近 48h 代码批 4 件（E8-11/E12/E13/E14 各一行）+代码批随批登记承诺；领地=CHANGELOG.md 单文件）
