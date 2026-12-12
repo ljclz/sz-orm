@@ -2,6 +2,10 @@
 
 ## 活跃声明
 
+- 2026-12-12 会话supervisor-changelog（中央巡检 #61 RED 落地——CHANGELOG 补登近 48h 代码批 4 件（E8-11/E12/E13/E14 各一行）+代码批随批登记承诺；领地=CHANGELOG.md 单文件）
+  base: 5ad450a7
+  write-set: CHANGELOG.md; CLAIMS.md; docs/通信板.md
+  轮末状态：在途（单文件补登）
 - 2026-12-12 会话szorm-legion-supervisor-l2（总控续任批——L2 runner 装备批：poll_runner.py 移植适配（Rust workspace：worktree 隔离+gate.sh 接线+runner 专用测试域隔离）+ 计划任务 szorm-legion-l2-runner 注册（5min 省燃）+ 活体证据 #53（手动触发+LastTaskResult=0+首件回执）+ 双凭证 #52；三参 max_turns=30/idle_timeout=45min/budget=软警告）
   base: ce2ac5cb（2026-12-12 前移——装备批 5495f1d9+收官行 ce2ac5cb 自推推进 HEAD）
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; scripts/ci/**; ci/**; AGENTS.md; scripts/gate.sh; .gitignore

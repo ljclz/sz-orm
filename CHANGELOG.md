@@ -23,6 +23,19 @@
 
 ## [Unreleased]
 
+### Changed（P1 组行为修复，2026-12-12）
+
+- **E8 事务 Drop join 上限 + spawn 失败处理（commit `c7267f07`）**——Drop 回滚辅助线程 join 带超时三态（Completed/Panicked/TimedOut，1ms 轮询+5s 上限），thread::spawn 失败改安全路径绝不 panic；6 测试（join 三态+spawn 失败注入+rollback panic 不传播）
+- **E9 QueryTimeout 可重试标记收紧（commit `c7267f07`）**——QueryTimeout 退出 is_retryable 集合（防非幂等写入重试重复执行），新增 is_retryable_if_idempotent() 显式开启；分类测试+文档
+- **E10 超时测试快速失败化（commit `c7267f07`）**——6 个超时测试加 5s 硬时限，revert 演练 5.03s 确定性红
+- **E11 shutdown_with_timeout 剩余存活守卫（commit `c7267f07`）**——补 total_count 归零+连接真实关闭+acquire 拒绝 2 条行为级测试
+
+### Fixed（Python 测试债/术语门禁/unwrap 防线，2026-12-12）
+
+- **E12 Python 测试债清偿（commit `91ed2cf5`）**——sz-orm-python lib 40 测试免 PYTHONHOME 可跑（build.rs 编译期 hint+test_support 三级策略+CI 接线脚本 SKIP 语义）
+- **E13 术语一致性门禁归零（commit `1398cb21`）**——check-glossary-consistency.py 根修 2 处机械假红（pool 子串误命中/复合词含标准词误判）+24 对两义并存豁免登记，exit 0（2486 文件）
+- **E14 unwrap 新增为零防线（commit `9de73c42`）**——scripts/check-unwrap-new.py 三模式（CI diff 判定/基线不增长/防洗白基线刷新）+unwrap-baseline.json 可重跑基线
+
 ### Tests（E6 修复批七，2026-12-11）
 
 - **发布 diff 变异 MISSED 杀灭（E6 修复批七，报告 `docs/assessment/2026-12-11-e6-mutation-a-tier-full.md`）**——`D:\mutb6\out` 三臂 missed 清单 31 条逐条处置，14 条行为级杀灭（TDD：未突变绿→手动突变红→恢复 grep 零残留）：
