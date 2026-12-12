@@ -1,6 +1,29 @@
 //! 通用错误重试器
 //!
 //! 支持指数退避 + 抖动的可配置重试策略
+//!
+//! # 可重试分类（E9，2026-12-12）
+//!
+//! [`retry_with_backoff`] 依据 [`DbError::is_retryable`] 判定是否重试：
+//! - 连接类错误（`ConnectionError` / `ConnectionTimeout` / `PoolError::Timeout`）：
+//!   自动重试——语句未到达服务端，无重复执行风险；
+//! - **查询超时（`QueryTimeout`）默认不重试**：语句可能已在服务端执行，
+//!   非幂等写入重试会重复执行。幂等操作（SELECT/UPSERT/唯一键防重写入）
+//!   的调用方应自行包裹：
+//!
+//! ```ignore
+//! // 幂等操作显式开启查询超时重试：
+//! retry_with_backoff(&policy, || async {
+//!     let r = op().await?;
+//!     match r {
+//!         Err(e) if e.is_retryable_if_idempotent() => Err(e), // 交给重试器需要自定义判定
+//!         other => Ok(other),
+//!     }
+//! });
+//! ```
+//!
+//! 更简洁的做法：在操作闭包内把超时错误重映射后返回，或直接用
+//! `RetryPolicy` + 自行判断 `is_retryable_if_idempotent`。
 
 use std::future::Future;
 use std::time::Duration;
@@ -243,5 +266,63 @@ mod tests {
         assert!(result.is_err());
         // max_retries=2 → 尝试 3 次（attempt 0,1,2）
         assert_eq!(counter.load(Ordering::SeqCst), 3);
+    }
+
+    // === E9（2026-12-12）：QueryTimeout 默认不重试（非幂等写入防重复执行） ===
+
+    #[tokio::test]
+    async fn e9_query_timeout_is_not_retried_by_retry_with_backoff() {
+        let policy = RetryPolicy {
+            max_retries: 3,
+            initial_delay: Duration::from_millis(1),
+            max_delay: Duration::from_millis(5),
+            jitter: false,
+            ..Default::default()
+        };
+        let counter = Arc::new(AtomicU32::new(0));
+        let c = counter.clone();
+        let result: Result<u32, DbError> = retry_with_backoff(&policy, || {
+            let c = c.clone();
+            async move {
+                c.fetch_add(1, Ordering::SeqCst);
+                Err(DbError::QueryTimeout(Duration::from_millis(1)))
+            }
+        })
+        .await;
+        assert!(result.is_err());
+        // 查询超时不可自动重试：仅尝试 1 次，防止非幂等写入重复执行
+        assert_eq!(
+            counter.load(Ordering::SeqCst),
+            1,
+            "QueryTimeout 默认不可重试（E9 收紧）"
+        );
+    }
+
+    #[tokio::test]
+    async fn e9_connection_timeout_still_retried_by_retry_with_backoff() {
+        let policy = RetryPolicy {
+            max_retries: 2,
+            initial_delay: Duration::from_millis(1),
+            max_delay: Duration::from_millis(5),
+            jitter: false,
+            ..Default::default()
+        };
+        let counter = Arc::new(AtomicU32::new(0));
+        let c = counter.clone();
+        let result: Result<u32, DbError> = retry_with_backoff(&policy, || {
+            let c = c.clone();
+            async move {
+                c.fetch_add(1, Ordering::SeqCst);
+                Err(DbError::ConnectionTimeout("t".to_string()))
+            }
+        })
+        .await;
+        assert!(result.is_err());
+        // 连接类超时仍自动重试（语句未到达服务端）
+        assert_eq!(
+            counter.load(Ordering::SeqCst),
+            3,
+            "连接类超时应重试 max_retries=2 → 共 3 次尝试"
+        );
     }
 }

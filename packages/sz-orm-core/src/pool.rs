@@ -3622,10 +3622,14 @@ mod tests {
     async fn query_timeout_applies_to_query_with_params() {
         let pool = timeout_test_pool(Duration::from_millis(25));
         let mut conn = pool.acquire().await.unwrap();
-        let err = conn
-            .query_with_params("SELECT slow_function()", &[])
-            .await
-            .unwrap_err();
+        // E10（2026-12-12）：外层硬时限——若超时包装被 revert（回归为直通），
+        // 调用会挂起，本测试在 5s 内确定性红，而非挂到 CI 超时
+        let result = tokio::time::timeout(Duration::from_secs(5), async {
+            conn.query_with_params("SELECT slow_function()", &[]).await
+        })
+        .await
+        .expect("E10 fast-fail: timeout wrapper must fire, not hang until CI timeout");
+        let err = result.unwrap_err();
         assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
     }
 
@@ -3633,10 +3637,12 @@ mod tests {
     async fn query_timeout_applies_to_execute() {
         let pool = timeout_test_pool(Duration::from_millis(25));
         let mut conn = pool.acquire().await.unwrap();
-        let err = conn
-            .execute("UPDATE t SET v = slow_function()")
-            .await
-            .unwrap_err();
+        let result = tokio::time::timeout(Duration::from_secs(5), async {
+            conn.execute("UPDATE t SET v = slow_function()").await
+        })
+        .await
+        .expect("E10 fast-fail: timeout wrapper must fire, not hang until CI timeout");
+        let err = result.unwrap_err();
         assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
     }
 
@@ -3644,10 +3650,13 @@ mod tests {
     async fn query_timeout_applies_to_execute_with_params() {
         let pool = timeout_test_pool(Duration::from_millis(25));
         let mut conn = pool.acquire().await.unwrap();
-        let err = conn
-            .execute_with_params("UPDATE t SET v = slow_function()", &[])
-            .await
-            .unwrap_err();
+        let result = tokio::time::timeout(Duration::from_secs(5), async {
+            conn.execute_with_params("UPDATE t SET v = slow_function()", &[])
+                .await
+        })
+        .await
+        .expect("E10 fast-fail: timeout wrapper must fire, not hang until CI timeout");
+        let err = result.unwrap_err();
         assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
     }
 
@@ -3675,10 +3684,13 @@ mod tests {
         let pool = timeout_test_pool(Duration::from_millis(25));
         let mut conn = pool.acquire().await.unwrap();
         let started = std::time::Instant::now();
-        let err = conn
-            .query_values("SELECT slow_function()")
-            .await
-            .unwrap_err();
+        // E10：外层硬时限快速失败（revert 演练时在 5s 内确定性红）
+        let result = tokio::time::timeout(Duration::from_secs(5), async {
+            conn.query_values("SELECT slow_function()").await
+        })
+        .await
+        .expect("E10 fast-fail: timeout wrapper must fire, not hang until CI timeout");
+        let err = result.unwrap_err();
         assert!(
             started.elapsed() < Duration::from_secs(5),
             "timeout must fire promptly, took {:?}",
@@ -3691,10 +3703,14 @@ mod tests {
     async fn query_timeout_applies_to_query_values_with_params() {
         let pool = timeout_test_pool(Duration::from_millis(25));
         let mut conn = pool.acquire().await.unwrap();
-        let err = conn
-            .query_values_with_params("SELECT slow_function()", &[])
-            .await
-            .unwrap_err();
+        // E10：外层硬时限快速失败（revert 演练时在 5s 内确定性红）
+        let result = tokio::time::timeout(Duration::from_secs(5), async {
+            conn.query_values_with_params("SELECT slow_function()", &[])
+                .await
+        })
+        .await
+        .expect("E10 fast-fail: timeout wrapper must fire, not hang until CI timeout");
+        let err = result.unwrap_err();
         assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
     }
 
@@ -3704,7 +3720,13 @@ mod tests {
         let mut conn = pool.acquire().await.unwrap();
         let sqls = vec!["UPDATE t SET v = slow_function()".to_string()];
         let started = std::time::Instant::now();
-        let err = conn.execute_batch(&sqls).await.unwrap_err();
+        // E10：外层硬时限快速失败（revert 演练时在 5s 内确定性红）
+        let result = tokio::time::timeout(Duration::from_secs(5), async {
+            conn.execute_batch(&sqls).await
+        })
+        .await
+        .expect("E10 fast-fail: timeout wrapper must fire, not hang until CI timeout");
+        let err = result.unwrap_err();
         assert!(
             started.elapsed() < Duration::from_secs(5),
             "timeout must fire promptly, took {:?}",
@@ -3717,10 +3739,14 @@ mod tests {
     async fn query_timeout_applies_to_execute_batch_params() {
         let pool = timeout_test_pool(Duration::from_millis(25));
         let mut conn = pool.acquire().await.unwrap();
-        let err = conn
-            .execute_batch_params("UPDATE t SET v = slow_function()", &[vec![]])
-            .await
-            .unwrap_err();
+        // E10：外层硬时限快速失败（revert 演练时在 5s 内确定性红）
+        let result = tokio::time::timeout(Duration::from_secs(5), async {
+            conn.execute_batch_params("UPDATE t SET v = slow_function()", &[vec![]])
+                .await
+        })
+        .await
+        .expect("E10 fast-fail: timeout wrapper must fire, not hang until CI timeout");
+        let err = result.unwrap_err();
         assert!(matches!(err, DbError::QueryTimeout(_)), "got {err:?}");
     }
 
@@ -5732,6 +5758,75 @@ mod tests {
 
         // 停机后归还：池已关闭，release 直接关闭连接
         pool.release(conn).await;
+    }
+
+    /// E11（2026-12-12 P1 复核）：超时放弃的在途连接归还后必须无泄漏
+    ///
+    /// 复测报告 §6.6 曾有 1 个 survived 变异（remaining==0 竞态窗）被判
+    /// 「逻辑等价」；本测试将其行为级钉死：超时分支计数 forced_close 后，
+    /// 持有者显式 release 时，池已关闭路径必须 close 连接并把 total_count
+    /// 归零——连接（物理 socket）与容量计数均不得泄漏。
+    #[tokio::test]
+    async fn e11_shutdown_forced_abandon_release_closes_and_zeroes_total() {
+        let factory = Arc::new(MockConnectionFactory) as Arc<dyn ConnectionFactory>;
+        let config = PoolConfigBuilder::new().max_size(4).build().unwrap();
+        let pool = Pool::new(config, factory).unwrap();
+        let conn = pool.acquire().await.unwrap();
+        assert_eq!(pool.total_count.load(Ordering::SeqCst), 1);
+
+        // 持有者不归还，shutdown 超时强制放弃
+        pool.shutdown_with_timeout(Duration::from_millis(50)).await;
+        assert_eq!(pool.shutdown_forced_close_count(), 1);
+        assert_eq!(pool.total_count.load(Ordering::SeqCst), 1);
+
+        // 显式归还：池已关闭 → close_connection + total_count 归零
+        let closed_before = pool.pool_metrics().connection_closed_count;
+        pool.release(conn).await;
+        assert_eq!(
+            pool.total_count.load(Ordering::SeqCst),
+            0,
+            "归还后 total_count 必须归零（容量无泄漏）"
+        );
+        assert!(
+            pool.pool_metrics().connection_closed_count > closed_before,
+            "归还路径必须真实关闭连接（物理连接无泄漏）"
+        );
+        // 关闭后 acquire 仍拒绝
+        assert!(pool.acquire().await.is_err());
+    }
+
+    /// E11：超时放弃的在途连接被持有者直接 Drop（不经显式 release）时，
+    /// Drop 自动归还路径也必须完成 close + 计数归零（无泄漏）。
+    #[tokio::test]
+    async fn e11_shutdown_forced_abandon_holder_drop_closes_and_zeroes_total() {
+        let factory = Arc::new(MockConnectionFactory) as Arc<dyn ConnectionFactory>;
+        let config = PoolConfigBuilder::new().max_size(4).build().unwrap();
+        let pool = Pool::new(config, factory).unwrap();
+        let conn = pool.acquire().await.unwrap();
+
+        pool.shutdown_with_timeout(Duration::from_millis(50)).await;
+        assert_eq!(pool.shutdown_forced_close_count(), 1);
+
+        // 持有者直接 Drop：PooledConnection::Drop 走 spawn 异步归还路径
+        let closed_before = pool.pool_metrics().connection_closed_count;
+        drop(conn);
+
+        // 等待 spawn 的 release 完成（确定性条件等待，2s 硬时限快速失败）
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                if pool.total_count.load(Ordering::SeqCst) == 0 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("E11: holder drop 后 total_count 必须归零（无泄漏），2s 内未达成");
+        assert!(
+            pool.pool_metrics().connection_closed_count > closed_before,
+            "Drop 归还路径必须真实关闭连接（物理连接无泄漏）"
+        );
+        assert_eq!(pool.shutdown_forced_close_count(), 1);
     }
 
     // ========================================================================

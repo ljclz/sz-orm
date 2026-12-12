@@ -56,6 +56,14 @@ pub enum DbError {
 
     /// Task 9（2026-11-30 生产就绪整改）：查询执行超时（PooledConnection
     /// inherent 执行入口统一受 `PoolConfig.query_timeout` 约束）
+    ///
+    /// # E9（2026-12-12）：可重试语义收紧
+    ///
+    /// 本变体**默认不可重试**（`is_retryable() == false`）：超时触发时语句
+    /// 可能已在服务端执行完毕，只是响应未及时返回——非幂等写入重试会重复
+    /// 执行。幂等操作（SELECT / UPSERT / 唯一键防重写入）的调用方应显式
+    /// 使用 `is_retryable_if_idempotent()` 放行重试。连接类超时
+    /// （`ConnectionTimeout` / `PoolError::Timeout`）不受影响，仍可重试。
     QueryTimeout(std::time::Duration),
 
     /// 连接池错误
@@ -288,8 +296,46 @@ impl DbError {
     }
 
     /// 该错误是否可重试
+    ///
+    /// # E9 分类语义（2026-12-12 P1 组行为修复）
+    ///
+    /// - **可重试**：连接类失败（`ConnectionError` / `ConnectionTimeout` /
+    ///   `PoolError::Timeout`）——语句尚未到达服务端或未开始执行，重试无重复执行风险；
+    /// - **默认不可重试**：`QueryTimeout`——查询超时时语句**可能已在服务端执行**
+    ///   （响应未在时限内返回而已），非幂等写入（INSERT/UPDATE）重试会重复执行；
+    /// - 逻辑错误（约束冲突/语法错误/未找到等）一律不可重试。
+    ///
+    /// 执行幂等操作（SELECT、UPSERT、带唯一键约束的写入）的调用方如需对
+    /// 查询超时重试，应显式使用 [`DbError::is_retryable_if_idempotent`]。
     pub fn is_retryable(&self) -> bool {
-        self.root_cause_is_retryable()
+        match self.root_cause() {
+            // 查询超时从 retryable 集合移除：重试安全性由调用方按幂等性裁决
+            DbError::QueryTimeout(_) => false,
+            other => other.root_cause_is_retryable(),
+        }
+    }
+
+    /// 幂等操作专用：在 [`is_retryable`](Self::is_retryable) 基础上，
+    /// 对查询超时（`QueryTimeout`）放行重试
+    ///
+    /// 仅当调用方确认操作幂等（重复执行结果不变）时才应使用本方法，
+    /// 例如 SELECT、`INSERT ... ON CONFLICT DO NOTHING`、以业务唯一键
+    /// 防重的 UPSERT。非幂等写入继续使用 [`is_retryable`](Self::is_retryable)。
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use sz_orm_core::DbError;
+    ///
+    /// let err = DbError::QueryTimeout(std::time::Duration::from_secs(1));
+    /// assert!(!err.is_retryable());                     // 默认不可重试
+    /// assert!(err.is_retryable_if_idempotent());        // 幂等调用方显式开启
+    /// ```
+    pub fn is_retryable_if_idempotent(&self) -> bool {
+        match self.root_cause() {
+            DbError::QueryTimeout(_) => true,
+            other => other.is_retryable(),
+        }
     }
 
     /// 生产环境安全摘要（v10.13.0 / M-7 修复 Security.md R-M03）
@@ -1268,6 +1314,53 @@ mod tests {
         assert!(err.is_retryable());
         let err2 = DbError::QueryError("q".into()).with_context("op");
         assert!(!err2.is_retryable());
+    }
+
+    // === E9（2026-12-12 P1 组行为修复）：QueryTimeout 可重试标记收紧 ===
+    //
+    // 红队 §6.5 P2：QueryTimeout 一律标记 retryable 时，非幂等写入
+    // （INSERT/UPDATE）超时重试可能重复执行（语句可能已在服务端生效，
+    // 只是响应未在超时窗内返回）。
+    // 收紧后分类语义：
+    // - 连接类超时（ConnectionTimeout / PoolError::Timeout）：可重试——
+    //   语句根本未到达服务端，重试无重复执行风险；
+    // - 查询类超时（QueryTimeout）：默认不可重试——语句可能已送达并执行，
+    //   是否重试由调用方针对幂等操作显式开启（`is_retryable_if_idempotent`）。
+
+    #[test]
+    fn e9_query_timeout_is_not_retryable_by_default() {
+        assert!(
+            !DbError::QueryTimeout(std::time::Duration::from_secs(1)).is_retryable(),
+            "查询超时默认不可重试：非幂等写入重试有重复执行风险"
+        );
+        // 上下文包装不改变分类
+        let wrapped = DbError::QueryTimeout(std::time::Duration::from_secs(1))
+            .with_context("update users set ...");
+        assert!(!wrapped.is_retryable());
+    }
+
+    #[test]
+    fn e9_connection_class_timeouts_remain_retryable() {
+        // 连接类超时：语句未到达服务端，重试安全
+        assert!(DbError::ConnectionTimeout("t".into()).is_retryable());
+        assert!(DbError::PoolError(PoolError::Timeout).is_retryable());
+    }
+
+    #[test]
+    fn e9_query_timeout_opt_in_retry_for_idempotent_operations() {
+        let err = DbError::QueryTimeout(std::time::Duration::from_secs(1));
+        // 非幂等调用方：保持默认不可重试
+        assert!(!err.is_retryable());
+        // 幂等调用方（SELECT/UPSERT/带唯一键的写入）：显式开启
+        assert!(err.is_retryable_if_idempotent());
+    }
+
+    #[test]
+    fn e9_idempotent_opt_in_does_not_widen_other_errors() {
+        // 显式开启只对超时类生效，不能把逻辑错误也放进来
+        assert!(!DbError::QueryError("syntax".into()).is_retryable_if_idempotent());
+        assert!(!DbError::UniqueViolation("dup".into()).is_retryable_if_idempotent());
+        assert!(DbError::ConnectionError("e".into()).is_retryable_if_idempotent());
     }
 
     #[test]

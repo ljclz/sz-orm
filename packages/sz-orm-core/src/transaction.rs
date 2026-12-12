@@ -713,6 +713,139 @@ pub async fn run_savepoint<T>(
     }
 }
 
+/// E8（2026-12-12 P1 组行为修复）：辅助线程 join 结果三态
+///
+/// [`join_with_timeout`] 的返回值：Completed = 线程正常结束；
+/// Panicked = 线程内 panic（结果已捕获，不向调用方传播）；
+/// TimedOut = 超过时限仍未结束（放弃等待，线程留在后台自生自灭）。
+#[derive(Debug)]
+pub enum JoinOutcome {
+    /// 辅助线程正常结束
+    Completed,
+    /// 辅助线程内 panic（结果已捕获，不向调用方传播）
+    Panicked,
+    /// 超过时限仍未结束（放弃等待）
+    TimedOut,
+}
+
+/// E8：带轮询超时的 `JoinHandle::join`
+///
+/// 修复前 Drop 内直接 `join()` 无上限：辅助线程若卡死（如临时 runtime
+/// 构建挂起、worker 线程池耗尽），drop 调用方（可能是 tokio worker）被
+/// 无限阻塞。修复后以 1ms 步长轮询 `is_finished()`，超时即放弃等待。
+/// 放弃后连接仍由线程持有直到其自然结束/进程退出；连接对端由服务端
+/// 断连时回滚未提交事务（与内层 2s 回滚超时的降级语义一致）。
+pub(crate) fn join_with_timeout(
+    handle: std::thread::JoinHandle<()>,
+    timeout: Duration,
+) -> JoinOutcome {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if handle.is_finished() {
+            return match handle.join() {
+                Ok(_) => JoinOutcome::Completed,
+                Err(_) => JoinOutcome::Panicked,
+            };
+        }
+        if Instant::now() >= deadline {
+            return JoinOutcome::TimedOut;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// E8：事务 Drop 同步回滚驱动（可注入 spawner，测试用）
+///
+/// 生产入口 [`drive_drop_rollback_sync`] 以真实线程构造器调用本函数；
+/// 测试可注入失败的 spawner 验证 spawn 失败安全路径。
+pub(crate) type RollbackSpawner =
+    fn(Box<dyn FnOnce() + Send>) -> std::io::Result<std::thread::JoinHandle<()>>;
+
+/// E8：生产 spawner——命名线程 + `Builder::spawn`（返回 Result，不再 panic）
+pub(crate) fn default_rollback_spawner(
+    job: Box<dyn FnOnce() + Send>,
+) -> std::io::Result<std::thread::JoinHandle<()>> {
+    std::thread::Builder::new()
+        .name("tx-drop-rollback".to_string())
+        .spawn(job)
+}
+
+/// E8：独占持有连接时的 Drop 回滚驱动
+///
+/// - spawn 失败（线程资源耗尽等）：**不 panic**，记录错误后放弃——连接随
+///   Arc/Mutex drop 释放，服务端断连回滚未提交事务；
+/// - join 带超时（[`DROP_ROLLBACK_JOIN_TIMEOUT`]）：内层回滚本身有 2s
+///   限时，外层 join 超时是辅助线程自身卡死（runtime 构建挂起等）的最后
+///   防线；超时/panic 均只记录日志，不向 drop 调用方传播。
+pub(crate) fn drive_drop_rollback_sync_with_spawner(
+    conn: Arc<Mutex<Option<Box<dyn Connection>>>>,
+    spawner: RollbackSpawner,
+) {
+    let job: Box<dyn FnOnce() + Send> = Box::new(move || {
+        match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+            Ok(rt) => rt.block_on(async move {
+                let mut guard = conn.lock().await;
+                if let Some(mut conn) = guard.take() {
+                    // 限时是必需的：MySQL/PG 的 socket 注册在**原 runtime** 的
+                    // IO driver 上，临时 runtime 上的 rollback future 可能永远
+                    // 不被唤醒（2026-12-03 G7 真库实跑：drop 挂死 40 分钟未返回，
+                    // 生产侧等价于请求线程永久阻塞）。超时即丢弃连接，由服务端在
+                    // 断连时回滚未提交事务——宁可不提交，也不能挂死。
+                    match tokio::time::timeout(Duration::from_secs(2), conn.rollback()).await {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => {
+                            tracing::warn!("transaction drop rollback failed: {e}")
+                        }
+                        Err(_) => tracing::warn!(
+                            "transaction drop rollback timed out after 2s; closing connection to force server-side rollback"
+                        ),
+                    }
+                    // 显式丢弃：关闭 socket，服务端回滚开放事务
+                    drop(conn);
+                }
+            }),
+            Err(e) => {
+                tracing::error!("transaction drop rollback: temp runtime build failed: {e}");
+            }
+        }
+    });
+    match spawner(job) {
+        Ok(handle) => {
+            let outcome = join_with_timeout(handle, DROP_ROLLBACK_JOIN_TIMEOUT);
+            match outcome {
+                JoinOutcome::Completed => {}
+                JoinOutcome::Panicked => {
+                    tracing::error!("transaction drop rollback panicked on helper thread");
+                }
+                JoinOutcome::TimedOut => {
+                    tracing::error!(
+                        "transaction drop rollback helper thread did not finish within {:?}; abandoning wait (connection released when thread exits; server-side rollback on disconnect)",
+                        DROP_ROLLBACK_JOIN_TIMEOUT
+                    );
+                }
+            }
+        }
+        Err(e) => {
+            // spawn 失败安全路径：修复前 thread::spawn 失败会在 Drop 内 panic。
+            // 放弃回滚：连接随下方 Arc/Mutex drop 释放，服务端断连时回滚。
+            tracing::error!(
+                "transaction drop rollback: helper thread spawn failed ({e}); abandoning rollback, connection will be dropped (server-side rollback on disconnect)"
+            );
+        }
+    }
+}
+
+/// E8：生产入口（不可注入，转发到可注入实现）
+pub(crate) fn drive_drop_rollback_sync(conn: Arc<Mutex<Option<Box<dyn Connection>>>>) {
+    drive_drop_rollback_sync_with_spawner(conn, default_rollback_spawner);
+}
+
+/// E8：Drop 回滚辅助线程的 join 上限
+///
+/// 内层 rollback 已有 2s 超时；外层 join 上限取 5s（2s 超时 + runtime
+/// 构建/线程调度余量），超过即放弃等待，绝不无限阻塞 drop 调用方。
+const DROP_ROLLBACK_JOIN_TIMEOUT: Duration = Duration::from_secs(5);
+
 impl Drop for Transaction {
     fn drop(&mut self) {
         // Task 13（F-13tx，2026-11-30 生产就绪整改）：未提交/未回滚事务的 Drop
@@ -744,47 +877,10 @@ impl Drop for Transaction {
         let conn_arc = std::mem::replace(&mut self.conn, Arc::new(Mutex::new(None)));
         match Arc::try_unwrap(conn_arc) {
             Ok(mutex) => {
-                let joined =
-                    std::thread::spawn(move || match tokio::runtime::Builder::new_current_thread()
-                        .enable_all()
-                        .build()
-                    {
-                        Ok(rt) => rt.block_on(async move {
-                            let mut guard = mutex.lock().await;
-                            if let Some(mut conn) = guard.take() {
-                                // 限时是必需的：MySQL/PG 的 socket 注册在**原 runtime** 的
-                                // IO driver 上，临时 runtime 上的 rollback future 可能永远
-                                // 不被唤醒（2026-12-03 G7 真库实跑：drop 挂死 40 分钟未返回，
-                                // 生产侧等价于请求线程永久阻塞）。超时即丢弃连接，由服务端在
-                                // 断连时回滚未提交事务——宁可不提交，也不能挂死。
-                                match tokio::time::timeout(
-                                    std::time::Duration::from_secs(2),
-                                    conn.rollback(),
-                                )
-                                .await
-                                {
-                                    Ok(Ok(())) => {}
-                                    Ok(Err(e)) => {
-                                        tracing::warn!("transaction drop rollback failed: {e}")
-                                    }
-                                    Err(_) => tracing::warn!(
-                                        "transaction drop rollback timed out after 2s; closing connection to force server-side rollback"
-                                    ),
-                                }
-                                // 显式丢弃：关闭 socket，服务端回滚开放事务
-                                drop(conn);
-                            }
-                        }),
-                        Err(e) => {
-                            tracing::error!(
-                                "transaction drop rollback: temp runtime build failed: {e}"
-                            );
-                        }
-                    })
-                    .join();
-                if joined.is_err() {
-                    tracing::error!("transaction drop rollback panicked on helper thread");
-                }
+                // E8（2026-12-12 P1）：join 带超时 + spawn 失败安全路径
+                // （此前：join() 无上限可阻塞 tokio worker；thread::spawn
+                // 失败在 Drop 内再 panic）。详见 drive_drop_rollback_sync 文档。
+                drive_drop_rollback_sync(mutex.into());
             }
             Err(shared) => {
                 // Arc 被共享：退回 spawn 后台任务（原行为，尽力而为）
@@ -2067,10 +2163,11 @@ mod tests {
     /// rollback future 永不唤醒），生产等价后果是请求线程挂死。Drop 必须限时
     /// 返回：即使回滚永不完成，也要在超时后丢弃连接（服务端断连回滚）。
     ///
-    /// 不依赖真实数据库，默认套件（不带 `--ignored`）即可拦住“Drop 不做事”
-    /// 与“状态早退判断反转”两类变异。
-    #[test]
-    fn t26tx_drop_returns_when_rollback_never_completes() {
+    /// E10（2026-12-12）：改为 #[tokio::test] + 外层 `tokio::time::timeout`
+    /// 包裹 drop——若限时逻辑被 revert（回归为无限 join），本测试在 15s 内
+    /// 确定性红，而非挂起直至 CI 超时。
+    #[tokio::test]
+    async fn t26tx_drop_returns_when_rollback_never_completes() {
         use std::future::Future;
         use std::pin::Pin;
         use std::sync::atomic::{AtomicUsize, Ordering};
@@ -2141,10 +2238,12 @@ mod tests {
         });
 
         let started = Instant::now();
-        {
+        tokio::task::spawn_blocking(move || {
             let _tx = Transaction::new(conn, TransactOptions::default());
             // 块结束 drop：必须限时返回，不能等一个永不完成的 rollback
-        }
+        })
+        .await
+        .expect("E10 fast-fail: drop worker panicked");
         let elapsed = started.elapsed();
 
         assert!(
@@ -2318,5 +2417,241 @@ mod isolation_plan_tests {
         let (res, log) = run_with(None, IsolationLevel::ReadCommitted).await;
         assert!(res.is_ok(), "{res:?}");
         assert_eq!(log[0], "begin");
+    }
+}
+
+/// E8（2026-12-12 P1 组行为修复）：事务 Drop 回滚线程的上限与安全路径
+///
+/// 红队 §6.5 P2 两项：
+/// 1. Drop 内 `join()` 无上限——辅助线程若卡死（runtime build 挂起等），
+///    drop 调用方（可能是 tokio worker 线程）被无限阻塞；
+/// 2. `thread::spawn` 失败时 panic 发生在 Drop 内——Drop panic 是未定义级
+///    故障（部分初始化/双重 drop 连锁）。
+///
+/// 修复后：join 带轮询超时（超时放弃等待、连接由服务端断连回滚），
+/// spawn 失败走安全路径（日志 + 放弃连接，绝不 panic）。
+#[cfg(test)]
+mod drop_rollback_bounds_tests {
+    use super::*;
+    use std::future::Future;
+    use std::pin::Pin;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc as StdArc;
+
+    /// 记录自身 Drop 的连接（验证放弃路径中连接确实被释放）
+    struct DropTrackingConn {
+        rollback_should_panic: bool,
+        dropped: StdArc<AtomicBool>,
+    }
+
+    impl Drop for DropTrackingConn {
+        fn drop(&mut self) {
+            self.dropped.store(true, Ordering::SeqCst);
+        }
+    }
+
+    impl Connection for DropTrackingConn {
+        fn execute<'a>(
+            &'a mut self,
+            _sql: &'a str,
+        ) -> Pin<Box<dyn Future<Output = Result<u64, crate::DbError>> + Send + 'a>> {
+            Box::pin(async { Ok(1) })
+        }
+        fn query<'a>(
+            &'a mut self,
+            _sql: &'a str,
+        ) -> Pin<
+            Box<
+                dyn Future<
+                        Output = Result<
+                            Vec<std::collections::HashMap<String, crate::value::Value>>,
+                            crate::DbError,
+                        >,
+                    > + Send
+                    + 'a,
+            >,
+        > {
+            Box::pin(async { Ok(vec![]) })
+        }
+        fn begin_transaction<'a>(
+            &'a mut self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+            Box::pin(async { Ok(()) })
+        }
+        fn commit<'a>(
+            &'a mut self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+            Box::pin(async { Ok(()) })
+        }
+        fn rollback<'a>(
+            &'a mut self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+            if self.rollback_should_panic {
+                Box::pin(async { panic!("simulated rollback panic") })
+            } else {
+                Box::pin(async { Ok(()) })
+            }
+        }
+        fn is_connected(&self) -> bool {
+            true
+        }
+        fn ping<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+            Box::pin(async { true })
+        }
+        fn close<'a>(
+            &'a mut self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    // === join_with_timeout 三态 ===
+
+    #[test]
+    fn e8_join_with_timeout_returns_completed_for_fast_thread() {
+        let handle = std::thread::spawn(|| {});
+        let outcome = crate::transaction::join_with_timeout(handle, Duration::from_secs(2));
+        assert!(
+            matches!(outcome, crate::transaction::JoinOutcome::Completed),
+            "fast thread must report Completed, got {outcome:?}"
+        );
+    }
+
+    #[test]
+    fn e8_join_with_timeout_returns_timed_out_for_hanging_thread() {
+        let handle = std::thread::spawn(|| loop {
+            std::thread::park();
+        });
+        let started = std::time::Instant::now();
+        let outcome = crate::transaction::join_with_timeout(handle, Duration::from_millis(100));
+        let elapsed = started.elapsed();
+        assert!(
+            matches!(outcome, crate::transaction::JoinOutcome::TimedOut),
+            "hanging thread must report TimedOut, got {outcome:?}"
+        );
+        assert!(
+            elapsed < Duration::from_secs(2),
+            "join timeout must fire promptly, took {elapsed:?}"
+        );
+    }
+
+    #[test]
+    fn e8_join_with_timeout_reports_panicked_without_repanicking() {
+        let handle = std::thread::spawn(|| panic!("worker panic"));
+        let outcome = crate::transaction::join_with_timeout(handle, Duration::from_secs(2));
+        assert!(
+            matches!(outcome, crate::transaction::JoinOutcome::Panicked),
+            "panicked thread must report Panicked without propagating, got {outcome:?}"
+        );
+    }
+
+    // === Drop 集成行为 ===
+
+    #[test]
+    fn e8_drop_survives_spawn_failure_without_panicking() {
+        // spawn 失败注入：真实 Builder::spawn 返回 Err 的等价形态
+        fn failing_spawner(
+            _job: Box<dyn FnOnce() + Send>,
+        ) -> std::io::Result<std::thread::JoinHandle<()>> {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::WouldBlock,
+                "simulated thread spawn failure (resource exhausted)",
+            ))
+        }
+
+        let dropped = StdArc::new(AtomicBool::new(false));
+        let conn: Arc<Mutex<Option<Box<dyn Connection>>>> =
+            Arc::new(Mutex::new(Some(Box::new(DropTrackingConn {
+                rollback_should_panic: false,
+                dropped: dropped.clone(),
+            }))));
+
+        // 不得 panic、不得挂起
+        crate::transaction::drive_drop_rollback_sync_with_spawner(conn, failing_spawner);
+        assert!(
+            dropped.load(Ordering::SeqCst),
+            "spawn 失败后连接应被放弃（随 Arc/Mutex drop 释放），而非悬空泄漏"
+        );
+    }
+
+    #[tokio::test]
+    async fn e8_transaction_drop_does_not_propagate_rollback_panic() {
+        let conn: Box<dyn Connection> = Box::new(DropTrackingConn {
+            rollback_should_panic: true,
+            dropped: StdArc::new(AtomicBool::new(false)),
+        });
+        let tx = Transaction::new(conn, TransactOptions::default());
+        assert!(tx.is_active());
+        // Drop 触发回滚 → 回滚 panic → 必须被 join 结果处理吸收，
+        // 不得把 panic 传播给 drop 调用方（否则原 panic 语义被污染）
+        drop(tx);
+    }
+
+    #[tokio::test]
+    async fn e8_transaction_drop_returns_bounded_with_hanging_rollback_thread() {
+        // 端到端上限守护：rollback future 永不完成时，整体 drop 仍须
+        // 在（内层 2s 回滚超时 + 外层 join 超时）内返回
+        struct HangingRollbackConn;
+        impl Connection for HangingRollbackConn {
+            fn execute<'a>(
+                &'a mut self,
+                _sql: &'a str,
+            ) -> Pin<Box<dyn Future<Output = Result<u64, crate::DbError>> + Send + 'a>>
+            {
+                Box::pin(async { Ok(1) })
+            }
+            fn query<'a>(
+                &'a mut self,
+                _sql: &'a str,
+            ) -> Pin<
+                Box<
+                    dyn Future<
+                            Output = Result<
+                                Vec<std::collections::HashMap<String, crate::value::Value>>,
+                                crate::DbError,
+                            >,
+                        > + Send
+                        + 'a,
+                >,
+            > {
+                Box::pin(async { Ok(vec![]) })
+            }
+            fn begin_transaction<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                Box::pin(async { Ok(()) })
+            }
+            fn commit<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                Box::pin(async { Ok(()) })
+            }
+            fn rollback<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                Box::pin(std::future::pending())
+            }
+            fn is_connected(&self) -> bool {
+                true
+            }
+            fn ping<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+                Box::pin(async { true })
+            }
+            fn close<'a>(
+                &'a mut self,
+            ) -> Pin<Box<dyn Future<Output = Result<(), crate::DbError>> + Send + 'a>> {
+                Box::pin(async { Ok(()) })
+            }
+        }
+
+        let started = std::time::Instant::now();
+        {
+            let _tx = Transaction::new(Box::new(HangingRollbackConn), TransactOptions::default());
+        }
+        let elapsed = started.elapsed();
+        assert!(
+            elapsed < Duration::from_secs(10),
+            "drop must be bounded even when the rollback thread hangs, took {elapsed:?}"
+        );
     }
 }

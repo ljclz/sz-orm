@@ -16,7 +16,7 @@ orm CLAIMS — 并行线声明与 write-set 租约
   base: 429ef6a6（2026-12-12 哨兵轮109 前移——晚批 429ef6a6 推进）
   write-set: packages/sz-orm-core/src/transaction.rs; packages/sz-orm-core/src/error.rs; packages/sz-orm-core/src/pool.rs; packages/sz-orm-core/src/**; packages/sz-orm-core/tests/**; CLAIMS.md; docs/通信板.md
   禁改: packages/sz-orm-sqlx/**; packages/sz-orm-observability/**; docs/assessment/**; docs/legion/任务账本.md; CHANGELOG.md
-  轮末状态：在途（句柄 1）
+  轮末状态：收官（四项修复落地：E8 join超时+spawn安全路径/E9 QueryTimeout收紧+is_retryable_if_idempotent/E10快速失败化+revert演练5.03s红证据/E11无泄漏2测试；fmt+clippy(-D warnings)EXIT=0+lib 2932 passed+30套件全ok；precommit EXIT=0）
 - 2026-12-12 会话E38-claimgate-v08（E38 反馈注入执行线——claim-gate 升 v0.8（母仓 kit 3af1f54，md5 8a016d37）：E37 根修（已收口区切出+全角冒号吞行修）+release 划账子命令；投递行在 Legion 批卅九）
   base: 40a75754
   write-set: scripts/legion/claim-gate.py; scripts/legion/test-claim-gate.py; CLAIMS.md; docs/通信板.md
