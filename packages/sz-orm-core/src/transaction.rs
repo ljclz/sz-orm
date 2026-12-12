@@ -715,7 +715,7 @@ pub async fn run_savepoint<T>(
 
 /// E8（2026-12-12 P1 组行为修复）：辅助线程 join 结果三态
 ///
-/// [`join_with_timeout`] 的返回值：Completed = 线程正常结束；
+/// `join_with_timeout`（crate 内私有辅助）的返回值：Completed = 线程正常结束；
 /// Panicked = 线程内 panic（结果已捕获，不向调用方传播）；
 /// TimedOut = 超过时限仍未结束（放弃等待，线程留在后台自生自灭）。
 #[derive(Debug)]

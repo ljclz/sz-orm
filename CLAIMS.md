@@ -12,6 +12,10 @@ orm CLAIMS — 并行线声明与 write-set 租约
 
 ## 活跃声明
 
+- 2026-12-12 会话supervisor-docfix（G5 doc 真红代修——E8-11 遗留 rustdoc 缺陷 JoinOutcome 链接私有项，总控代修一行语义零变更）
+  base: 01070eb6
+  write-set: packages/sz-orm-core/src/transaction.rs; CLAIMS.md; docs/通信板.md
+  轮末状态：在途（单文件单修）
 - 2026-12-12 会话E12-python-debt（P1 组——Python 测试债清偿：sz-orm-python lib 39 测试 PYTHONHOME 环境依赖治理，验收=免环境变量可跑或 CI 接线脚本；三参 max_turns=30/idle_timeout=45min/budget=软）
   base: c7267f07
   write-set: packages/sz-orm-python/**; CLAIMS.md; docs/通信板.md
