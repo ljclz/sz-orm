@@ -1,6 +1,6 @@
 # sz-orm 项目 AI 工作指南
 
-> **Legion 水位线：v1.12（2026-12-12 反哺注入批对齐；增量=#58 三速差治理——登记限流/SLA 24h/候选≥2 排程线/哨兵自证环/禁「等下一批」拖延表述）
+> **Legion Legion 水位线：v1.13（2026-12-12 主干修订批：#59 登记面状态回写随批/#60 登记日期口径=commit 作者日期/#61 CHANGELOG 随批机器核查收敛入主干 §二；#45 收紧=排程即执行/所有者只晨批确认结果/夜间禁「待确认」停滞；落实断言=verify-claims.py 十一断言；口径权威源=Legion 仓 AGENTS）
 > **编制态：作战期（2026-12-12 反哺对齐批廿九补登——本仓活跃 E6 变异测试等多批并行，属作战期）**
 
 - 版本：11.0.0（workspace.package.version 集中管理）
@@ -236,3 +236,5 @@ cargo build --features sz-orm-macros/db-verify
 原阻断两项已处置：G28 归零（门禁改指仓库根 `SECURITY.md`，版本头补到 11.0.0）；13 条依赖公告 10 条升级修复、3 条附可达性证据登记（cookie 未编译 / dalek、webpki 上游阻塞）。真实库/Redis/NATS/bench/TLS 真握手等未运行场景已在报告 §6.4 登记，不计入通过。
 
 > **会话级熔断三参（v1.10 #49）**：每条线派发批提示词头部必须带 max_turns（默认 30）+ idle_timeout（判最后产出时间非开始时间）+ budget（软警告→总控裁）；未带三参的派发=派发格式违规。触发处置=杀线→EXHAUSED→发现清单登记→红线升级/非红线晨批。
+
+> **L2 轮询 runner 上岗行（2026-12-12 装备批）**：本仓第三层验证面已常驻——计划任务 `szorm-legion-l2-runner`（每 5 分钟省燃间隔，lgj-runner 同款裁决）经无窗 vbs 启动 `scripts/ci/poll_runner.py --once`：fetch origin → 隔离 worktree（ci/worktree）→ `scripts/gate.sh` 13 关全链 → 回执落 `ci/receipts/<sha>.md`（EXIT 码+各关结果+FAIL 轮附脏区清单），AI 自述的「已完成」以此回执为准。单实例互斥（ci/state.lock，O57b 同源）+ 独立 CARGO_TARGET_DIR（D:/cargo-target-l2，磁盘纪律）+ 凭据经 ci/keys.env（gitignore）下发禁硬编码。装备批同轮根修：`scripts/gate.sh` 关卡 1 由 `cargo fmt --all` 改逐包链 `check-fmt-all.sh`（70+ 包 workspace 触发 Windows CreateProcessW 32767 字符上限 os error 206——gate.ps1 已知同根因此前 bash 版漏改，runner 首轮回执实证）。

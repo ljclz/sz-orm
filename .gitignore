@@ -61,6 +61,16 @@ scripts/publish-log*.txt
 mutants.out/
 mutants.out.old/
 
+# L2 runner 运行面（2026-12-12 装备批：状态/锁/回执/凭据/worktree 不入库；
+# scripts/ci/ 代码与计划任务注册件入库）
+ci/state.json
+ci/state.lock
+ci/runner.log
+ci/liveness.log
+ci/keys.env
+ci/receipts/
+ci/worktree/
+
 # IDE 配置目录
 .trae/
 

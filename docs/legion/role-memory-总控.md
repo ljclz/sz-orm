@@ -35,7 +35,8 @@
 
 ## 交接段（换线时由离线会话写）
 
-- 2026-12-10 哨兵/总控线：接手人必知三件事——①claim-gate 收官自指必红，三件套豁免（豁免理由在提交信息+板行+staged 仅 CLAIMS 单文件）；②基线过期红=他人 commit 推进后 base 未前移，重登记即可；③通信板时间戳先 `date` 取真时钟，禁记忆锚点（多轮错写教训）。
+- 2026-12-10 哨兵/总控线：接手人必知三件事——①claim-gate 收官自指必红，三件套豁免（豁免理由在提交信息+板行+staged 仅 CLAIMS单文件）；②基线过期红=他人 commit 推进后 base 未前移，重登记即可；③通信板时间戳先 `date` 取真时钟，禁记忆锚点（多轮错写教训）。
+- 2026-12-12 总控续任批（sess_942ae8cc）：**L2 runner 已上岗**——计划任务 `szorm-legion-l2-runner`（5min 省燃，vbs 无窗链 wscript→run_hidden.vbs→szorm-runner-task.bat→poll_runner.py --once），回执面=ci/receipts/（gitignore）。接手人必知：①**gate.sh 关卡 1 已改逐包 fmt 链**（cargo fmt --all 在 70+ 包 workspace 下 os error 206 假红，装备批根修）②runner 凭据走 ci/keys.env（gitignore，未建文件=真库用例 SKIP 非缺陷）③`python` 默认 3.8 不支持 `int | None` 语法，runner 须用 `D:/BtSoft/python311/python.exe`（bat 已写死）④首件回执 e88abdeb FAIL 系 os206 fmt 假红非真缺陷（已在 gate.sh 根修后由 --fast 全链验证）。
 
 ---
 （历史语境折叠区——超 200 行时旧段压成一行结论挪到这里）

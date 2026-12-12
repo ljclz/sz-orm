@@ -2,6 +2,15 @@
 
 ## 活跃声明
 
+- 2026-12-12 会话szorm-legion-supervisor-l2（总控续任批——L2 runner 装备批：poll_runner.py 移植适配（Rust workspace：worktree 隔离+gate.sh 接线+runner 专用测试域隔离）+ 计划任务 szorm-legion-l2-runner 注册（5min 省燃）+ 活体证据 #53（手动触发+LastTaskResult=0+首件回执）+ 双凭证 #52；三参 max_turns=30/idle_timeout=45min/budget=软警告）
+  base: 1f8e0261
+  write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; scripts/ci/**; ci/**; AGENTS.md; scripts/gate.sh; .gitignore
+  磁盘纪律（L2 专用）：①worktree 在 ci/worktree，单实例互斥锁 ci/state.lock（O57b 同源）②CARGO_TARGET_DIR=D:/cargo-target-l2（独立目录，防主 target 94G 教训）③回执面=ci/receipts/ 与 ci/state.json（gitignore 面，落盘不入库）
+  扩界注记（2026-12-12 授权入账）：装备批派发批明示「门禁接线按本仓 gate.sh 既有链」——scripts/gate.sh 关卡 1 os206 假红根修（cargo fmt --all→逐包 check-fmt-all.sh，runner 首件回执实证）当轮扩界生效；.gitignore 补 ci 运行面 6 项（回执/锁/凭据/worktree 不入库）同批生效
+  轮末状态：在途（装备三件全落地+活体证据：poll_runner.py/bat/vbs 入库+计划任务 szorm-legion-l2-runner 注册（5min，LastTaskResult=0）+首件回执 e88abdeb（FAIL=os206 fmt 假红→gate.sh 关卡1逐包根修+gate --fast 898s 全绿实证）+AGENTS 上岗行+role-memory 装备段+反哺回执；新 sha 回执验证=常驻任务自动轮职责非本批欠账。本行随收官提交批改记收官）
+
+## 活跃声明
+
 - 2026-12-12 会话e6-shard-g（E6 A 口径发布 diff 变异复核轮 shard G 收口——query/transaction/schema_sync/pool 四包 --test-threads=1+--skip singleflight 组合重跑+汇总+E6 终态报告+bench 1M 处置；三参 max_turns=25/idle_timeout=45min/budget=软警告）
   base: e88abdeb
   write-set: docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/任务账本.md; docs/通信板.md; CLAIMS.md

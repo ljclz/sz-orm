@@ -97,9 +97,12 @@ invoke_step() {
 # ============================================================================
 # 关卡 1: 格式检查
 # ============================================================================
-if ! invoke_step "格式检查 (cargo fmt --check)" cargo fmt --all -- --check; then
+# L2 runner 批（2026-12-12）适配：70+ 包 workspace 下 `cargo fmt --all -- --check`
+# 触发 Windows CreateProcessW 命令行 32767 字符上限（os error 206，gate.ps1 与
+# check-fmt-all.sh 已知同根因，bash 版 gate.sh 此前漏改）——改逐包链。
+if ! invoke_step "格式检查 (cargo fmt --check, 分包)" bash "$SCRIPT_DIR/check-fmt-all.sh"; then
     echo ""
-    echo -e "${COLOR_YELLOW}提示: 运行 'cargo fmt --all' 自动修复格式${COLOR_RESET}"
+    echo -e "${COLOR_YELLOW}提示: 运行 'cargo fmt --all' 自动修复格式（分包用 bash scripts/check-fmt-all.sh --fix）${COLOR_RESET}"
     exit 1
 fi
 
