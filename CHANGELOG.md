@@ -30,6 +30,10 @@
 - **E10 超时测试快速失败化（commit `c7267f07`）**——6 个超时测试加 5s 硬时限，revert 演练 5.03s 确定性红
 - **E11 shutdown_with_timeout 剩余存活守卫（commit `c7267f07`）**——补 total_count 归零+连接真实关闭+acquire 拒绝 2 条行为级测试
 
+### Security（E4 依赖公告签字，2026-12-13 所有者授权）
+
+- **3 条依赖公告可达性证据签字确认**（cookie/curve25519-dalek/webpki，上游均无修复版本）：技术侧可达性分析证明当前用法不可利用（cookie 未编译进依赖树 / dalek、webpki 上游阻塞），deny.toml ignore 注释链闭环；所有者 2026-12-13 晨批授权「继续全部未完成项」确认接受风险并入册发布条目
+
 ### Fixed（Python 测试债/术语门禁/unwrap 防线，2026-12-12）
 
 - **E12 Python 测试债清偿（commit `91ed2cf5`）**——sz-orm-python lib 40 测试免 PYTHONHOME 可跑（build.rs 编译期 hint+test_support 三级策略+CI 接线脚本 SKIP 语义）
