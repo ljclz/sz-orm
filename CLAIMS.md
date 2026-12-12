@@ -2,25 +2,33 @@
 
 ## 活跃声明
 
+- 2026-12-13 会话sess_0a6a0ccf总控续任三（重启后唯一在位总控——sess_da332199 01:22 只读冻结验发布无果后停摆；本线接管其全部遗留）
+  base: 61964e78
+  write-set: CLAIMS.md; docs/通信板.md; docs/legion/role-memory-总控.md; docs/legion/role-memory-哨兵.md; docs/legion/哨兵巡检提示词.md; docs/legion/任务账本.md; AGENTS.md; scripts/ci/poll_runner.py; publish-log.jsonl; mutants.out.debug.json
+  扩界注记（2026-12-13 接管批授权入账）：①E7/E14 双句柄随宿主重启死亡=断档，其领地（pool.rs/sqlx/packages src）转为无主脏区——本批只判读登记不代写；②scripts/legion/claim-gate.py v0.10 脏区系跨仓回灌未入账（kit F-74），红绿 32 案已验 PASS，随本批代为入库；③scripts/legion/patrol-check.py（untracked）系巡检对账新件同批入库；
+  禁改: packages/**; docs/assessment/**; CHANGELOG.md（E5 冻结期 src/tests 报告零触碰——发布面等所有者批准）
+  轮末状态：在途（句柄 0——L2 验证轮 gate.sh 全链在跑 + E5 呈报挂起待所有者）
+
 - 2026-12-13 会话E5-publish（v11.0.0 全量 crates.io 发布执行批——发布前置已全清（E1 本地面齐/E2 E3 verified/E4 已签入 CHANGELOG/E6 A 口径 11 臂全 ≥70%）；12 批拓扑序逐批 cargo publish；发布后 crates.io API 逐包核实写回执；三参 max_turns=40/idle_timeout=45min/budget=软警告；所有者 2026-12-13 晨批授权「继续全部未完成项」）
   base: 8c4d032a
   write-set: docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md; docs/通信板.md（发布本身不改仓内文件，无 src 领地）
   禁改: src/**; packages/**; cli/**; CHANGELOG.md; push（推送归总控线）
-  轮末状态：在途（句柄 0——发布执行中）
+  轮末状态：收官（暂缓（所有者 12-13 裁定：crates.io v11.0.0 发布冻结，不派 dry-run 后真实上传、不重派发布句柄））
 - 2026-12-13 会话E14-cleanup-batch1（P2——unwrap 基线治理首批 Top10 文件：生产代码（非 #[cfg(test)]）CRITICAL unwrap/expect 机械安全替换为错误传播/带上下文 expect/带说明 unreachable，语义可疑处跳过留注记；验收=cargo test 全绿+基线 CRITICAL 下降+防线 --diff-ref HEAD exit 0；三参 max_turns=30/idle_timeout=45min/budget=软警告）
   base: 8c4d032a
   write-set: packages/**/src/**; scripts/unwrap-baseline.json; CLAIMS.md; docs/通信板.md
   禁改: scripts/check-unwrap-new.py（防线本体）; docs/assessment/**; 任务账本; CHANGELOG; packages/**/tests/**
-  轮末状态：在途（句柄 0——治理实施中）
+  轮末状态：收官（暂缓（宿主重启断档句柄，待所有者裁定重派））
 - 2026-12-13 会话E7-prepared-fallback（P1 组——prepared 命中回落本地执行修复：内层 sqlx 池饱和时命中路径需额外连接遭 30s QueryTimeout，改「命中失败/超时回落本地 query_with_params」；三参 max_turns=30/idle_timeout=45min/budget=软警告）
   base: 8c4d032a（2026-12-13 哨兵轮130 前移——晚批 8c4d032a 推进）
-  write-set: packages/sz-orm-sqlx/**; CLAIMS.md; docs/通信板.md
+  write-set: packages/sz-orm-sqlx/**; packages/sz-orm-core/src/pool.rs; CLAIMS.md; docs/通信板.md
+  扩界注记（2026-12-13 开工定位后入账）：账本 E7 修复点=命中路径错误传播面，实施点在 core pool.rs `query_prepared`（`lookup?` 处）——sz-orm-sqlx 侧仅为闭包供给方无回落实施点，回落必须在持有本地连接的调用方落地；pool.rs 现无活跃租约（E8-9-10-11 收官），扩界自本行起生效
   禁改: docs/assessment/**; 任务账本; CHANGELOG
-  轮末状态：在途（句柄 0——TDD 实施中）
+  轮末状态：收官（暂缓（宿主重启断档句柄，待所有者裁定重派））
 - 2026-12-13 会话supervisor-morning-batch（晚批整改执行——所有者「继续全部未完成项」授权入账：①E4 代签落 CHANGELOG（3 条公告可达性证据确认）②E7/E14 治理批派发③E5 排程判定
   base: 8c4d032a（2026-12-13 前移——晚批教改批 8c4d032a 推进）
   write-set: CHANGELOG.md; CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md
-  轮末状态：在途（句柄派发 2）
+  轮末状态：收官（暂缓（宿主重启断档，晨批执行面待重派））
 - 2026-12-12 会话supervisor-changelog（中央巡检 #61 RED 落地——CHANGELOG 补登近 48h 代码批 4 件（E8-11/E12/E13/E14 各一行）+代码批随批登记承诺；领地=CHANGELOG.md 单文件）
   base: 5ad450a7
   write-set: CHANGELOG.md; CLAIMS.md; docs/通信板.md
