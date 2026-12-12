@@ -7,7 +7,7 @@
   write-set: CLAIMS.md; docs/legion/**; docs/通信板.md; scripts/ci/**; ci/**; AGENTS.md; scripts/gate.sh; .gitignore
   磁盘纪律（L2 专用）：①worktree 在 ci/worktree，单实例互斥锁 ci/state.lock（O57b 同源）②CARGO_TARGET_DIR=D:/cargo-target-l2（独立目录，防主 target 94G 教训）③回执面=ci/receipts/ 与 ci/state.json（gitignore 面，落盘不入库）
   扩界注记（2026-12-12 授权入账）：装备批派发批明示「门禁接线按本仓 gate.sh 既有链」——scripts/gate.sh 关卡 1 os206 假红根修（cargo fmt --all→逐包 check-fmt-all.sh，runner 首件回执实证）当轮扩界生效；.gitignore 补 ci 运行面 6 项（回执/锁/凭据/worktree 不入库）同批生效
-  轮末状态：在途（装备三件全落地+活体证据：poll_runner.py/bat/vbs 入库+计划任务 szorm-legion-l2-runner 注册（5min，LastTaskResult=0）+首件回执 e88abdeb（FAIL=os206 fmt 假红→gate.sh 关卡1逐包根修+gate --fast 898s 全绿实证）+AGENTS 上岗行+role-memory 装备段+反哺回执；新 sha 回执验证=常驻任务自动轮职责非本批欠账。本行随收官提交批改记收官）
+  轮末状态：收官（待派发=0——装备批 5495f1d9 落库：三件+计划任务+首件回执+gate.sh 根修+双凭证；shard G 归 e6-shard-g 在途租约非本线可派）
 
 ## 活跃声明
 
