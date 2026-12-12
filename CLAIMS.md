@@ -22,8 +22,8 @@ orm CLAIMS — 并行线声明与 write-set 租约
   禁改: 其余全部
   轮末状态：在途（句柄 1）
 
-- 2026-12-12 会话E13-glossary-fix（P2 ——术语一致性 14 组清偿：check-glossary-consistency.py EXIT=1 归零或辟免登记；领地=scripts+docs，禁碰 packages src；验收=门禁 exit 0 或辟免登记；三参同上）
-  base: c7267f07
+- 2026-12-12 会话E13-glossary-fix（P2 ——术语一致性 14 组清偿：check-glossary-consistency.py EXIT=1 归零或豁免登记；领地=scripts+docs，禁碰 packages src；验收=门禁 exit 0 或豁免登记；三参同上）
+  base: 2dfd5be6（2026-12-12 前移——precommit 拒后按 claim-gate 指引重登记）
   write-set: scripts/check-glossary-consistency.py; docs/**; CLAIMS.md; docs/通信板.md
   禁改: packages/**; CHANGELOG.md
   轮末状态：在途（句柄 1）
