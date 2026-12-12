@@ -104,3 +104,5 @@ id_ed25519*
 
 # 2026-12-13 接管对账批：E5 发布执行留证（2 包漏网实发日志）与变异战役调试残留
 mutants.out.debug.json
+# 2026-12-13 接管批：dispatch 钩子运行面（非交付物）
+.zcode/dispatch-ledger.state
