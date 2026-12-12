@@ -21,7 +21,7 @@ orm CLAIMS — 并行线声明与 write-set 租约
   write-set: packages/sz-orm-python/**; CLAIMS.md; docs/通信板.md; scripts/run-sz-orm-python-tests.sh
   扩界注记（2026-12-12 授权入账）：派发批（账本 E12 行）明示验收含「CI 接线脚本（scripts/ 下，自动设置 PYTHONHOME 后跑测试并在缺失 python 时输出 SKIP 而非 FAIL）」——scripts/run-sz-orm-python-tests.sh 单文件当轮扩界生效
   禁改: 其余全部
-  轮末状态：在途（句柄 1）
+  轮末状态：收官（收官：91ed2cf5 免 PYTHONHOME 可跑（build.rs 编译期 hint+test_support 运行时探测三级策略）+ scripts/run-sz-orm-python-tests.sh CI 接线（缺 python SKIP）——env -u PYTHONHOME cargo test 40 passed/0 failed 双路径全绿，fmt/clippy clean）
 
 - 2026-12-12 会话E13-glossary-fix（P2 ——术语一致性 14 组清偿：check-glossary-consistency.py EXIT=1 归零或豁免登记；领地=scripts+docs，禁碰 packages src；验收=门禁 exit 0 或豁免登记；三参同上）
   base: 2dfd5be6（2026-12-12 前移——precommit 拒后按 claim-gate 指引重登记）
