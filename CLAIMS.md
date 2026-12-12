@@ -2,12 +2,12 @@
 
 ## 活跃声明
 
-- 2026-12-13 会话sess_0a6a0ccf总控续任三（重启后唯一在位总控——sess_da332199 01:22 只读冻结验发布无果后停摆；本线接管其全部遗留）
+- 2026-12-13 会话sess_0a6a0ccf总控续任三（**让位移交 sess_da332199**——所有者 2026-12-13 裁定：本会话系 Legion 侧误判「失联」后新建的续任会话，不该存在；原总控 sess_da332199 才是 sz-orm 总控）
   base: 6ca2f891（2026-12-13 02:5x 前移——本线接管对账批 6ca2f891 自推进，claim-gate 指引重登记；收尾小件随批）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/role-memory-总控.md; docs/legion/role-memory-哨兵.md; docs/legion/哨兵巡检提示词.md; docs/legion/任务账本.md; docs/legion/发现清单.md; AGENTS.md; scripts/ci/poll_runner.py; scripts/legion/claim-gate.py; scripts/legion/patrol-check.py; .gitignore; publish-log.jsonl
   扩界注记（2026-12-13 接管批授权入账）：①E7/E14 双句柄随宿主重启死亡=断档（b641958e 已划暂缓），其领地（pool.rs/sqlx/packages src）转为无主脏区——本批只判读登记不代写；②scripts/legion/claim-gate.py v0.10 脏区系跨仓回灌未入账（kit F-74 双星独占组件修正），红绿 32 案已验 PASS，随本批代为入库；③scripts/legion/patrol-check.py（untracked）系巡检对账新件同批入库；④poll_runner.py 孤儿 worktree 自愈补丁=L2 runner 装备批领地维护续作（注记内嵌目录名非 glob 形态）——2026-12-13 02:10 回执 04e51749 FAIL 系 fmt 关与总控并发 cargo 探测资源竞争假红（净树 worktree 复验 73 包全过，F7/F11 同族），修复实证：孤儿 worktree「already exists」死锁自愈+回执/清理全链恢复
   禁改: packages/**; docs/assessment/**; CHANGELOG.md（E5 冻结期 src/tests 报告零触碰——发布面等所有者批准）
-  轮末状态：挂起（等待对象=所有者：①E5 v11.0.0 发布批准（已发 2 包事实呈报）②pool.rs E7 TDD 半成品与 E14 治理半成品处置（重派或废弃）③ghp_ token 泄漏轮换）
+  轮末状态：收官（让位移交 sess_da332199——本线产出 6ca2f891 已推送落库（origin/main=6ca2f891 ACCEPT），1abcf940 未推送留原总控裁定；未竟项清单在 role-memory-总控.md 让位交接段；通信板 07:49 让位行）
 
 - 2026-12-13 会话E5-publish（v11.0.0 全量 crates.io 发布执行批——发布前置已全清（E1 本地面齐/E2 E3 verified/E4 已签入 CHANGELOG/E6 A 口径 11 臂全 ≥70%）；12 批拓扑序逐批 cargo publish；发布后 crates.io API 逐包核实写回执；三参 max_turns=40/idle_timeout=45min/budget=软警告；所有者 2026-12-13 晨批授权「继续全部未完成项」）
   base: 8c4d032a
