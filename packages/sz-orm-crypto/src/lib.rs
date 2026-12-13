@@ -706,8 +706,14 @@ impl KeyManager {
 
     /// Rotate the key.
     pub fn rotate(&self, new_key: Vec<u8>) -> Result<(), CryptoError> {
-        let mut current = self.current.write().expect("KeyManager lock poisoned");
-        let mut previous = self.previous.write().expect("KeyManager lock poisoned");
+        let mut current = self
+            .current
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut previous = self
+            .previous
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         // 将当前密钥移入旧密钥列表
         previous.push(current.clone());
@@ -727,7 +733,7 @@ impl KeyManager {
         *self
             .last_rotation
             .write()
-            .expect("KeyManager last_rotation lock poisoned") = std::time::SystemTime::now();
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = std::time::SystemTime::now();
         Ok(())
     }
 
@@ -736,7 +742,7 @@ impl KeyManager {
         let last = *self
             .last_rotation
             .read()
-            .expect("KeyManager last_rotation lock poisoned");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         std::time::SystemTime::now()
             .duration_since(last)
             .map(|d| d >= self.rotation_interval)
@@ -747,7 +753,7 @@ impl KeyManager {
     pub fn current_key(&self) -> VersionedKey {
         self.current
             .read()
-            .expect("KeyManager current lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
@@ -756,20 +762,20 @@ impl KeyManager {
         if self
             .current
             .read()
-            .expect("KeyManager current lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .version
             == version
         {
             return Some(
                 self.current
                     .read()
-                    .expect("KeyManager current lock poisoned")
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .clone(),
             );
         }
         self.previous
             .read()
-            .expect("KeyManager previous lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .iter()
             .find(|k| k.version == version)
             .cloned()
@@ -779,7 +785,7 @@ impl KeyManager {
     pub fn previous_count(&self) -> usize {
         self.previous
             .read()
-            .expect("KeyManager previous lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .len()
     }
 }

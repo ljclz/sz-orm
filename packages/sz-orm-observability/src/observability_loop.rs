@@ -99,12 +99,12 @@ impl ObservabilityLoop {
     }
 
     pub fn metrics(&self) -> LoopMetrics {
-        self.metrics.lock().expect("metrics lock poisoned").clone()
+        self.metrics.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     /// 处理事件（同步入口，实际 AI 分析在 M3.2 异步消费中实现）
     pub fn handle_event(&self, event: &LoopEvent) {
-        let mut metrics = self.metrics.lock().expect("metrics lock poisoned");
+        let mut metrics = self.metrics.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         metrics.record_trigger();
         match event {
             LoopEvent::SlowQuery { .. } => {
@@ -129,15 +129,15 @@ impl ObservabilityLoop {
         if let Some(ref tx) = self.event_tx {
             match tx.try_send(event) {
                 Ok(()) => {
-                    let mut metrics = self.metrics.lock().expect("metrics lock poisoned");
+                    let mut metrics = self.metrics.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                     metrics.record_trigger();
                 }
                 Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {
-                    let mut metrics = self.metrics.lock().expect("metrics lock poisoned");
+                    let mut metrics = self.metrics.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                     metrics.record_degradation();
                 }
                 Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
-                    let mut metrics = self.metrics.lock().expect("metrics lock poisoned");
+                    let mut metrics = self.metrics.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                     metrics.record_degradation();
                 }
             }
@@ -148,7 +148,7 @@ impl ObservabilityLoop {
 
     /// 记算平均延迟（生产消费点：基于触发次数计算真实平均延迟）
     pub fn update_avg_latency(&self, total_latency_ms: u64) {
-        let mut metrics = self.metrics.lock().expect("metrics lock poisoned");
+        let mut metrics = self.metrics.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(avg) = total_latency_ms.checked_div(metrics.trigger_count) {
             metrics.avg_latency_ms = avg;
         }
@@ -156,7 +156,7 @@ impl ObservabilityLoop {
 
     /// 记算建议率（生产消费点：建议数/触发数，衡量闭环有效性）
     pub fn suggestion_rate(&self) -> f64 {
-        let metrics = self.metrics.lock().expect("metrics lock poisoned");
+        let metrics = self.metrics.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if metrics.trigger_count == 0 {
             0.0
         } else {
@@ -166,7 +166,7 @@ impl ObservabilityLoop {
 
     /// 记算降级率（生产消费点：降级数/触发数，衡量 LLM 可用性）
     pub fn degradation_rate(&self) -> f64 {
-        let metrics = self.metrics.lock().expect("metrics lock poisoned");
+        let metrics = self.metrics.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if metrics.trigger_count == 0 {
             0.0
         } else {
@@ -176,13 +176,13 @@ impl ObservabilityLoop {
 
     /// 记录降级（LLM 不可用时调用）
     pub fn record_degradation(&self) {
-        let mut metrics = self.metrics.lock().expect("metrics lock poisoned");
+        let mut metrics = self.metrics.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         metrics.record_degradation();
     }
 
     /// 记录建议生成
     pub fn record_suggestion(&self) {
-        let mut metrics = self.metrics.lock().expect("metrics lock poisoned");
+        let mut metrics = self.metrics.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         metrics.record_suggestion();
     }
 }

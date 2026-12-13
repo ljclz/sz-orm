@@ -667,7 +667,10 @@ impl KeyVault {
         algorithm: KeyAlgorithm,
         purpose: KeyPurpose,
     ) -> Result<String, KeyError> {
-        let store = self.store.read().expect("store lock");
+        let store = self
+            .store
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let version = store.version_count(name) as u32 + 1;
         drop(store);
 
@@ -675,25 +678,34 @@ impl KeyVault {
         let key_id = entry.metadata.key_id.clone();
         let fingerprint = entry.fingerprint.clone();
 
-        let mut store = self.store.write().expect("store lock");
+        let mut store = self
+            .store
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         store.put(entry);
 
-        self.audit_log.write().expect("audit lock").record(
-            KeyEvent::Created,
-            key_id.clone(),
-            name.to_string(),
-            format!(
-                "algorithm={}, version={}, fingerprint={}",
-                algorithm, version, fingerprint
-            ),
-        );
+        self.audit_log
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .record(
+                KeyEvent::Created,
+                key_id.clone(),
+                name.to_string(),
+                format!(
+                    "algorithm={}, version={}, fingerprint={}",
+                    algorithm, version, fingerprint
+                ),
+            );
 
         Ok(key_id)
     }
 
     /// 轮换密钥：弃用当前版本并生成新版本
     pub fn rotate_key(&self, name: &str) -> Result<String, KeyError> {
-        let mut store = self.store.write().expect("store lock");
+        let mut store = self
+            .store
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let current = store
             .get_latest_by_name(name)
             .ok_or(KeyError::KeyNotFound {
@@ -719,22 +731,28 @@ impl KeyVault {
         // 生成新密钥
         let new_id = self.generate_key(name, algorithm, purpose)?;
 
-        self.audit_log.write().expect("audit lock").record(
-            KeyEvent::Rotated,
-            new_id.clone(),
-            name.to_string(),
-            format!(
-                "rotated from version {} to {}",
-                old_version,
-                old_version + 1
-            ),
-        );
-        self.audit_log.write().expect("audit lock").record(
-            KeyEvent::Deprecated,
-            old_id,
-            name.to_string(),
-            format!("deprecated by rotation to version {}", old_version + 1),
-        );
+        self.audit_log
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .record(
+                KeyEvent::Rotated,
+                new_id.clone(),
+                name.to_string(),
+                format!(
+                    "rotated from version {} to {}",
+                    old_version,
+                    old_version + 1
+                ),
+            );
+        self.audit_log
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .record(
+                KeyEvent::Deprecated,
+                old_id,
+                name.to_string(),
+                format!("deprecated by rotation to version {}", old_version + 1),
+            );
 
         Ok(new_id)
     }
@@ -749,7 +767,7 @@ impl KeyVault {
         let entry = self
             .store
             .read()
-            .expect("store lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(key_id)
             .cloned()?;
         if matches!(
@@ -761,15 +779,18 @@ impl KeyVault {
         *self
             .usage_counters
             .write()
-            .expect("counters lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entry(key_id.to_string())
             .or_insert(0) += 1;
-        self.audit_log.write().expect("audit lock").record(
-            KeyEvent::Retrieved,
-            key_id.to_string(),
-            entry.metadata.name.clone(),
-            "retrieved by id",
-        );
+        self.audit_log
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .record(
+                KeyEvent::Retrieved,
+                key_id.to_string(),
+                entry.metadata.name.clone(),
+                "retrieved by id",
+            );
         Some(entry)
     }
 
@@ -778,22 +799,25 @@ impl KeyVault {
         let entry = self
             .store
             .read()
-            .expect("store lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get_latest_by_name(name)
             .cloned()?;
         let key_id = entry.metadata.key_id.clone();
         *self
             .usage_counters
             .write()
-            .expect("counters lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entry(key_id)
             .or_insert(0) += 1;
-        self.audit_log.write().expect("audit lock").record(
-            KeyEvent::Retrieved,
-            entry.metadata.key_id.clone(),
-            name.to_string(),
-            "retrieved latest by name",
-        );
+        self.audit_log
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .record(
+                KeyEvent::Retrieved,
+                entry.metadata.key_id.clone(),
+                name.to_string(),
+                "retrieved latest by name",
+            );
         Some(entry)
     }
 
@@ -801,7 +825,7 @@ impl KeyVault {
     pub fn get_key_by_version(&self, name: &str, version: u32) -> Option<KeyEntry> {
         self.store
             .read()
-            .expect("store lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get_by_name_and_version(name, version)
             .cloned()
     }
@@ -810,7 +834,7 @@ impl KeyVault {
     pub fn get_all_versions(&self, name: &str) -> Vec<KeyEntry> {
         self.store
             .read()
-            .expect("store lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get_all_versions(name)
             .into_iter()
             .cloned()
@@ -819,7 +843,10 @@ impl KeyVault {
 
     /// 吊销密钥
     pub fn revoke_key(&self, key_id: &str) -> Result<(), KeyError> {
-        let mut store = self.store.write().expect("store lock");
+        let mut store = self
+            .store
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let entry = store.get(key_id).ok_or(KeyError::KeyIdNotFound {
             key_id: key_id.to_string(),
         })?;
@@ -827,18 +854,19 @@ impl KeyVault {
         store.set_status(key_id, KeyStatus::Revoked);
         drop(store);
 
-        self.audit_log.write().expect("audit lock").record(
-            KeyEvent::Revoked,
-            key_id.to_string(),
-            name,
-            "key revoked",
-        );
+        self.audit_log
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .record(KeyEvent::Revoked, key_id.to_string(), name, "key revoked");
         Ok(())
     }
 
     /// 弃用密钥
     pub fn deprecate_key(&self, key_id: &str) -> Result<(), KeyError> {
-        let mut store = self.store.write().expect("store lock");
+        let mut store = self
+            .store
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let entry = store.get(key_id).ok_or(KeyError::KeyIdNotFound {
             key_id: key_id.to_string(),
         })?;
@@ -846,18 +874,24 @@ impl KeyVault {
         store.set_status(key_id, KeyStatus::Deprecated);
         drop(store);
 
-        self.audit_log.write().expect("audit lock").record(
-            KeyEvent::Deprecated,
-            key_id.to_string(),
-            name,
-            "key deprecated",
-        );
+        self.audit_log
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .record(
+                KeyEvent::Deprecated,
+                key_id.to_string(),
+                name,
+                "key deprecated",
+            );
         Ok(())
     }
 
     /// 检查密钥是否需要轮换
     pub fn needs_rotation(&self, name: &str) -> bool {
-        let store = self.store.read().expect("store lock");
+        let store = self
+            .store
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let entry = match store.get_latest_by_name(name) {
             Some(e) => e,
             None => return false,
@@ -867,7 +901,7 @@ impl KeyVault {
         let usage = self
             .usage_counters
             .read()
-            .expect("counters lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(key_id)
             .copied()
             .unwrap_or(0);
@@ -885,29 +919,41 @@ impl KeyVault {
 
     /// 返回密钥总数
     pub fn key_count(&self) -> usize {
-        self.store.read().expect("store lock").count()
+        self.store
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .count()
     }
 
     /// 返回指定名称的版本数
     pub fn version_count(&self, name: &str) -> usize {
-        self.store.read().expect("store lock").version_count(name)
+        self.store
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .version_count(name)
     }
 
     /// 返回所有密钥名称
     pub fn key_names(&self) -> Vec<String> {
-        self.store.read().expect("store lock").names()
+        self.store
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .names()
     }
 
     /// 返回审计日志的只读快照
     pub fn audit_log(&self) -> KeyAuditLog {
-        self.audit_log.read().expect("audit lock").clone()
+        self.audit_log
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     /// 返回指定密钥的使用次数
     pub fn usage_count(&self, key_id: &str) -> u64 {
         self.usage_counters
             .read()
-            .expect("counters lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(key_id)
             .copied()
             .unwrap_or(0)
@@ -917,7 +963,7 @@ impl KeyVault {
     pub fn get_by_tag(&self, tag: &str) -> Vec<KeyEntry> {
         self.store
             .read()
-            .expect("store lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get_by_tag(tag)
             .into_iter()
             .cloned()
@@ -928,7 +974,7 @@ impl KeyVault {
     pub fn get_by_status(&self, status: KeyStatus) -> Vec<KeyEntry> {
         self.store
             .read()
-            .expect("store lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get_by_status(status)
             .into_iter()
             .cloned()
@@ -937,19 +983,20 @@ impl KeyVault {
 
     /// 删除密钥（永久移除）
     pub fn delete_key(&self, key_id: &str) -> Result<KeyEntry, KeyError> {
-        let mut store = self.store.write().expect("store lock");
+        let mut store = self
+            .store
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let entry = store.remove(key_id).ok_or(KeyError::KeyIdNotFound {
             key_id: key_id.to_string(),
         })?;
         let name = entry.metadata.name.clone();
         drop(store);
 
-        self.audit_log.write().expect("audit lock").record(
-            KeyEvent::Deleted,
-            key_id.to_string(),
-            name,
-            "key deleted",
-        );
+        self.audit_log
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .record(KeyEvent::Deleted, key_id.to_string(), name, "key deleted");
         Ok(entry)
     }
 }

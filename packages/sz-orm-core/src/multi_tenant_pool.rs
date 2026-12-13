@@ -81,7 +81,10 @@ impl MultiTenantPoolManager {
 
     /// 注册租户
     pub fn register_tenant(&self, tenant_id: TenantId, quota: TenantQuota) {
-        let mut entries = self.entries.lock().unwrap();
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         entries.insert(
             tenant_id,
             TenantEntry {
@@ -94,7 +97,10 @@ impl MultiTenantPoolManager {
 
     /// 注销租户（释放资源）
     pub fn unregister_tenant(&self, tenant_id: TenantId) -> bool {
-        let mut entries = self.entries.lock().unwrap();
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         entries.remove(&tenant_id).is_some()
     }
 
@@ -102,7 +108,10 @@ impl MultiTenantPoolManager {
     ///
     /// 返回 `Ok(())` 表示允许，`Err(reason)` 表示拒绝。
     pub fn check_query(&self, tenant_id: TenantId) -> Result<(), String> {
-        let mut entries = self.entries.lock().unwrap();
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let entry = entries.entry(tenant_id).or_insert_with(|| {
             tracing::warn!(
                 "Auto-registering unknown tenant {} with default quota",
@@ -135,7 +144,10 @@ impl MultiTenantPoolManager {
 
     /// 获取连接（检查配额）
     pub fn acquire_connection(&self, tenant_id: TenantId) -> Result<(), String> {
-        let mut entries = self.entries.lock().unwrap();
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let entry = entries.entry(tenant_id).or_insert_with(|| {
             tracing::warn!(
                 "Auto-registering unknown tenant {} with default quota",
@@ -161,7 +173,10 @@ impl MultiTenantPoolManager {
 
     /// 释放连接
     pub fn release_connection(&self, tenant_id: TenantId) {
-        let mut entries = self.entries.lock().unwrap();
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(entry) = entries.get_mut(&tenant_id) {
             if entry.stats.active_connections > 0 {
                 entry.stats.active_connections -= 1;
@@ -171,7 +186,10 @@ impl MultiTenantPoolManager {
 
     /// 动态调整配额
     pub fn resize_quota(&self, tenant_id: TenantId, new_quota: TenantQuota) -> bool {
-        let mut entries = self.entries.lock().unwrap();
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(entry) = entries.get_mut(&tenant_id) {
             entry.quota = new_quota;
             true
@@ -182,25 +200,37 @@ impl MultiTenantPoolManager {
 
     /// 获取租户统计
     pub fn stats(&self, tenant_id: TenantId) -> Option<TenantPoolStats> {
-        let entries = self.entries.lock().unwrap();
+        let entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         entries.get(&tenant_id).map(|e| e.stats.clone())
     }
 
     /// 获取租户配额
     pub fn quota(&self, tenant_id: TenantId) -> Option<TenantQuota> {
-        let entries = self.entries.lock().unwrap();
+        let entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         entries.get(&tenant_id).map(|e| e.quota.clone())
     }
 
     /// 活跃租户数
     pub fn tenant_count(&self) -> usize {
-        let entries = self.entries.lock().unwrap();
+        let entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         entries.len()
     }
 
     /// 动态扩容：增加所有租户的最大连接数
     pub fn scale_up_all(&self, delta: usize) {
-        let mut entries = self.entries.lock().unwrap();
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for entry in entries.values_mut() {
             entry.quota.max_connections += delta;
         }
@@ -208,7 +238,10 @@ impl MultiTenantPoolManager {
 
     /// 动态缩容：减少所有租户的最大连接数（不低于当前活跃数）
     pub fn scale_down_all(&self, delta: usize) {
-        let mut entries = self.entries.lock().unwrap();
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for entry in entries.values_mut() {
             let min = entry.stats.active_connections;
             entry.quota.max_connections =

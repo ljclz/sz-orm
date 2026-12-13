@@ -55,20 +55,27 @@ impl TimestampCache {
 
     /// 获取表的最后修改时间
     pub fn get(&self, table: &str) -> Option<Instant> {
-        self.table_timestamps.lock().unwrap().get(table).copied()
+        self.table_timestamps
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(table)
+            .copied()
     }
 
     /// 更新表的修改时间
     pub fn touch(&self, table: &str) {
         self.table_timestamps
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(table.to_string(), Instant::now());
     }
 
     /// 批量更新表
     pub fn touch_all(&self, tables: &[&str]) {
-        let mut ts = self.table_timestamps.lock().unwrap();
+        let mut ts = self
+            .table_timestamps
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let now = Instant::now();
         for table in tables {
             ts.insert(table.to_string(), now);
@@ -77,7 +84,10 @@ impl TimestampCache {
 
     /// 检查查询是否过期（依赖的任何表在缓存后被修改）
     pub fn is_expired(&self, cached_at: Instant, depends_on: &[String]) -> bool {
-        let ts = self.table_timestamps.lock().unwrap();
+        let ts = self
+            .table_timestamps
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for table in depends_on {
             if let Some(t) = ts.get(table) {
                 if *t > cached_at {
@@ -90,7 +100,10 @@ impl TimestampCache {
 
     /// 清除所有时间戳
     pub fn clear(&self) {
-        self.table_timestamps.lock().unwrap().clear();
+        self.table_timestamps
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
     }
 }
 
@@ -117,7 +130,10 @@ impl QueryCache {
     /// 如果缓存命中且未过期，返回 `Some(results)`。
     /// 否则返回 `None`。
     pub fn get(&self, key: &QueryCacheKey) -> Option<Vec<HashMap<String, crate::Value>>> {
-        let cache = self.cache.lock().unwrap();
+        let cache = self
+            .cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(entry) = cache.get(key) {
             if !self
                 .timestamps
@@ -139,7 +155,10 @@ impl QueryCache {
         rows: Vec<HashMap<String, crate::Value>>,
         depends_on: Vec<String>,
     ) {
-        let mut cache = self.cache.lock().unwrap();
+        let mut cache = self
+            .cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if cache.len() >= self.max_entries {
             let oldest_key = cache
                 .iter()
@@ -171,13 +190,19 @@ impl QueryCache {
 
     /// 清除所有缓存
     pub fn clear(&self) {
-        self.cache.lock().unwrap().clear();
+        self.cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
         self.timestamps.clear();
     }
 
     /// 当前缓存条目数
     pub fn len(&self) -> usize {
-        self.cache.lock().unwrap().len()
+        self.cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 
     /// 是否为空

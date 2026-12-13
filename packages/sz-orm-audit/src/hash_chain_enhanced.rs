@@ -122,10 +122,17 @@ impl HashChainEnhancedAuditor {
     }
 
     pub fn log(&self, entry: EnhancedAuditEntry) -> Result<(), String> {
-        if *self.write_failed.lock().unwrap() {
+        if *self
+            .write_failed
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
             return Err("AUDIT_LOG_FAILED: 审计日志写入失败，查询拒绝执行".to_string());
         }
-        let mut entries = self.entries.lock().unwrap();
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let prev_hash = entries
             .last()
             .map(|e| e.hash.clone())
@@ -140,7 +147,10 @@ impl HashChainEnhancedAuditor {
     }
 
     pub fn verify_chain(&self) -> bool {
-        let entries = self.entries.lock().unwrap();
+        let entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for i in 0..entries.len() {
             let entry = &entries[i];
             let expected_prev = if i == 0 {
@@ -160,23 +170,38 @@ impl HashChainEnhancedAuditor {
     }
 
     pub fn set_write_failed(&self) {
-        *self.write_failed.lock().unwrap() = true;
+        *self
+            .write_failed
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
     }
 
     pub fn clear_write_failed(&self) {
-        *self.write_failed.lock().unwrap() = false;
+        *self
+            .write_failed
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = false;
     }
 
     pub fn len(&self) -> usize {
-        self.entries.lock().unwrap().len()
+        self.entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.entries.lock().unwrap().is_empty()
+        self.entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_empty()
     }
 
     pub fn get_entries(&self) -> Vec<HashChainEnhancedEntry> {
-        self.entries.lock().unwrap().clone()
+        self.entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 }
 
@@ -288,9 +313,14 @@ fn zk_mask_sql(sql: &str) -> String {
                 i = kw_end;
             }
         } else {
-            let ch = sql[i..].chars().next().unwrap();
-            result.push(ch);
-            i += ch.len_utf8();
+            // E14-cleanup：外层循环 i < bytes.len() 守卫保证非空切片，
+            // 直接取值改 if-let 防御边界回归（机械安全替换）。
+            if let Some(ch) = sql[i..].chars().next() {
+                result.push(ch);
+                i += ch.len_utf8();
+            } else {
+                i += 1;
+            }
         }
     }
     result
@@ -522,7 +552,10 @@ impl ZeroKnowledgeAuditor {
             .map_err(|_| ZkAuditError::WriteFailed)?;
 
         let entries = {
-            let mut e = self.desensitized_entries.lock().unwrap();
+            let mut e = self
+                .desensitized_entries
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             e.push(desensitized.clone());
             e.clone()
         };
@@ -558,20 +591,32 @@ impl ZeroKnowledgeAuditor {
 
     /// 获取当前默克尔根
     pub fn merkle_root(&self) -> String {
-        let entries = self.desensitized_entries.lock().unwrap();
+        let entries = self
+            .desensitized_entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         MerkleProofGenerator::build_root(&entries)
     }
 
     pub fn len(&self) -> usize {
-        self.desensitized_entries.lock().unwrap().len()
+        self.desensitized_entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.desensitized_entries.lock().unwrap().is_empty()
+        self.desensitized_entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_empty()
     }
 
     pub fn get_desensitized_entries(&self) -> Vec<DesensitizedEntry> {
-        self.desensitized_entries.lock().unwrap().clone()
+        self.desensitized_entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     pub fn chain(&self) -> &HashChainEnhancedAuditor {

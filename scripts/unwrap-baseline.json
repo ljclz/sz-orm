@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-12T01:04:14+00:00",
-  "git_head": "15b314b8efa12e822ab4f095d27d03112df9241d",
+  "generated_at": "2026-12-13T15:16:36+00:00",
+  "git_head": "c51a908aee95388143589b5ce004cb1fc2e5c9e8",
   "counts": {
     "LOW": 291,
-    "HIGH": 15272,
+    "HIGH": 15046,
     "MEDIUM": 1924,
     "CRITICAL": 406
   },

@@ -135,14 +135,20 @@ impl ResolverRegistry {
     /// key 格式为 "TypeName.fieldName"
     pub fn register(&self, type_name: &str, field_name: &str, resolver: ResolverFn) {
         let key = format!("{}.{}", type_name, field_name);
-        let mut map = self.resolvers.write().expect("resolver lock poisoned");
+        let mut map = self
+            .resolvers
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         map.insert(key, Arc::new(resolver));
     }
 
     /// 查找解析器
     pub fn get(&self, type_name: &str, field_name: &str) -> Option<Arc<ResolverFn>> {
         let key = format!("{}.{}", type_name, field_name);
-        let map = self.resolvers.read().expect("resolver lock poisoned");
+        let map = self
+            .resolvers
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         map.get(&key).cloned()
     }
 
@@ -160,7 +166,10 @@ impl ResolverRegistry {
 
     /// 已注册的解析器数量
     pub fn len(&self) -> usize {
-        self.resolvers.read().expect("resolver lock poisoned").len()
+        self.resolvers
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 
     /// 是否为空
@@ -195,25 +204,37 @@ impl RelationDataSource {
 
     /// 插入文档到指定类型
     pub fn insert(&self, type_name: &str, doc: Value) {
-        let mut data = self.data.write().expect("data lock poisoned");
+        let mut data = self
+            .data
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         data.entry(type_name.to_string()).or_default().push(doc);
     }
 
     /// 批量插入文档
     pub fn insert_many(&self, type_name: &str, docs: Vec<Value>) {
-        let mut data = self.data.write().expect("data lock poisoned");
+        let mut data = self
+            .data
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         data.entry(type_name.to_string()).or_default().extend(docs);
     }
 
     /// 获取指定类型的所有文档
     pub fn get_all(&self, type_name: &str) -> Vec<Value> {
-        let data = self.data.read().expect("data lock poisoned");
+        let data = self
+            .data
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         data.get(type_name).cloned().unwrap_or_default()
     }
 
     /// 按 ID 查找文档
     pub fn find_by_id(&self, type_name: &str, id: &str) -> Option<Value> {
-        let data = self.data.read().expect("data lock poisoned");
+        let data = self
+            .data
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         data.get(type_name).and_then(|docs| {
             docs.iter()
                 .find(|d| d.get("id").and_then(|v| v.as_str()) == Some(id))
@@ -223,7 +244,10 @@ impl RelationDataSource {
 
     /// 添加关联关系
     pub fn add_relation(&self, relation: Relation) {
-        let mut rels = self.relations.write().expect("relation lock poisoned");
+        let mut rels = self
+            .relations
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         rels.push(relation);
     }
 
@@ -236,7 +260,10 @@ impl RelationDataSource {
         from_field: &str,
         parent_id: &str,
     ) -> Vec<Value> {
-        let data = self.data.read().expect("data lock poisoned");
+        let data = self
+            .data
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         data.get(from_type)
             .map(|docs| {
                 docs.iter()
@@ -256,7 +283,10 @@ impl RelationDataSource {
         to_field: &str,
         foreign_key: &str,
     ) -> Option<Value> {
-        let data = self.data.read().expect("data lock poisoned");
+        let data = self
+            .data
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         data.get(to_type).and_then(|docs| {
             docs.iter()
                 .find(|d| d.get(to_field).and_then(|v| v.as_str()) == Some(foreign_key))
@@ -740,7 +770,10 @@ impl MutationRegistry {
     /// 注册变更处理器
     pub fn register(&self, type_name: &str, kind: MutationKind, handler: MutationHandlerFn) {
         let key = mutation_key(type_name, &kind);
-        let mut map = self.handlers.write().expect("handler lock poisoned");
+        let mut map = self
+            .handlers
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         map.insert(key, Arc::new(handler));
     }
 
@@ -749,7 +782,7 @@ impl MutationRegistry {
         let key = mutation_key(type_name, kind);
         self.handlers
             .read()
-            .expect("handler lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(&key)
             .cloned()
     }
@@ -767,7 +800,10 @@ impl MutationRegistry {
 
     /// 已注册的处理器数量
     pub fn len(&self) -> usize {
-        self.handlers.read().expect("handler lock poisoned").len()
+        self.handlers
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 
     /// 是否没有已注册的处理器
@@ -811,7 +847,10 @@ impl InMemoryStore {
 
     /// 生成下一个 ID
     fn next_id(&self, type_name: &str) -> String {
-        let mut counters = self.counters.write().expect("counter lock poisoned");
+        let mut counters = self
+            .counters
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let counter = counters.entry(type_name.to_string()).or_insert(0);
         *counter += 1;
         counter.to_string()
@@ -824,7 +863,10 @@ impl InMemoryStore {
         if let Some(obj) = data.as_object_mut() {
             obj.insert("id".to_string(), Value::String(id.clone()));
         }
-        let mut store = self.data.write().expect("store lock poisoned");
+        let mut store = self
+            .data
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         store
             .entry(type_name.to_string())
             .or_default()
@@ -834,7 +876,10 @@ impl InMemoryStore {
 
     /// 更新记录
     pub fn update(&self, type_name: &str, id: &str, patch: &Value) -> MutationResult {
-        let mut store = self.data.write().expect("store lock poisoned");
+        let mut store = self
+            .data
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let docs = match store.get_mut(type_name) {
             Some(d) => d,
             None => return MutationResult::err(format!("type '{}' not found", type_name)),
@@ -861,7 +906,10 @@ impl InMemoryStore {
 
     /// 删除记录
     pub fn delete(&self, type_name: &str, id: &str) -> MutationResult {
-        let mut store = self.data.write().expect("store lock poisoned");
+        let mut store = self
+            .data
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let docs = match store.get_mut(type_name) {
             Some(d) => d,
             None => return MutationResult::err(format!("type '{}' not found", type_name)),
@@ -883,7 +931,7 @@ impl InMemoryStore {
     pub fn get_all(&self, type_name: &str) -> Vec<Value> {
         self.data
             .read()
-            .expect("store lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(type_name)
             .cloned()
             .unwrap_or_default()
@@ -893,7 +941,7 @@ impl InMemoryStore {
     pub fn find_by_id(&self, type_name: &str, id: &str) -> Option<Value> {
         self.data
             .read()
-            .expect("store lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(type_name)
             .and_then(|docs| {
                 docs.iter()
@@ -1037,7 +1085,10 @@ impl SubscriptionBrokerInner {
     }
 
     fn next_sequence(&self) -> u64 {
-        let mut seq = self.sequence.lock().expect("seq lock poisoned");
+        let mut seq = self
+            .sequence
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         *seq += 1;
         *seq
     }
@@ -1051,18 +1102,27 @@ impl SubscriptionBrokerInner {
     ) {
         let (tx, rx) = std::sync::mpsc::channel();
         let id = {
-            let mut next = self.next_id.lock().expect("id lock poisoned");
+            let mut next = self
+                .next_id
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let id = *next;
             *next += 1;
             id
         };
-        let mut subs = self.subscribers.lock().expect("sub lock poisoned");
+        let mut subs = self
+            .subscribers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         subs.entry(topic.to_string()).or_default().push((id, tx));
         (id, rx)
     }
 
     fn unsubscribe(&self, id: SubscriptionId) {
-        let mut subs = self.subscribers.lock().expect("sub lock poisoned");
+        let mut subs = self
+            .subscribers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for list in subs.values_mut() {
             list.retain(|(sub_id, _)| *sub_id != id);
         }
@@ -1073,7 +1133,10 @@ impl SubscriptionBrokerInner {
     fn publish(&self, topic: &str, payload: Value) -> usize {
         let seq = self.next_sequence();
         let event = SubscriptionEvent::new(topic, payload, seq);
-        let mut subs = self.subscribers.lock().expect("sub lock poisoned");
+        let mut subs = self
+            .subscribers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let list = match subs.get_mut(topic) {
             Some(l) => l,
             None => return 0,
@@ -1095,12 +1158,18 @@ impl SubscriptionBrokerInner {
     }
 
     fn subscriber_count(&self, topic: &str) -> usize {
-        let subs = self.subscribers.lock().expect("sub lock poisoned");
+        let subs = self
+            .subscribers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         subs.get(topic).map(|l| l.len()).unwrap_or(0)
     }
 
     fn topic_count(&self) -> usize {
-        let subs = self.subscribers.lock().expect("sub lock poisoned");
+        let subs = self
+            .subscribers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         subs.len()
     }
 }

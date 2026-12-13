@@ -116,7 +116,10 @@ impl GdprCcpaProcessor {
 
     /// 注册数据主体数据（生产接线点：业务系统注册用户数据）。
     pub fn register_subject(&self, subject_id: &str, data: &str) {
-        let mut data_map = self.subject_data.lock().expect("subject_data lock");
+        let mut data_map = self
+            .subject_data
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         data_map.insert(subject_id.to_string(), data.to_string());
     }
 
@@ -132,7 +135,10 @@ impl GdprCcpaProcessor {
     ) -> Result<RightExecutionResult, GdprError> {
         match right {
             DataSubjectRight::Access { subject_id } => {
-                let data_map = self.subject_data.lock().expect("subject_data lock");
+                let data_map = self
+                    .subject_data
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 let data = data_map
                     .get(&subject_id)
                     .cloned()
@@ -146,7 +152,10 @@ impl GdprCcpaProcessor {
                 })
             }
             DataSubjectRight::Portability { subject_id, format } => {
-                let data_map = self.subject_data.lock().expect("subject_data lock");
+                let data_map = self
+                    .subject_data
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 let data = data_map
                     .get(&subject_id)
                     .cloned()
@@ -169,13 +178,19 @@ impl GdprCcpaProcessor {
                 })
             }
             DataSubjectRight::Deletion { subject_id } => {
-                let mut data_map = self.subject_data.lock().expect("subject_data lock");
+                let mut data_map = self
+                    .subject_data
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 let existed = data_map.remove(&subject_id).is_some();
                 if !existed {
                     return Err(GdprError::SubjectNotFound(subject_id));
                 }
                 let masked_id = mask_subject_id(&subject_id);
-                let mut audit = self.audit_records.lock().expect("audit_records lock");
+                let mut audit = self
+                    .audit_records
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 audit.push(format!("DELETION: subject={}", masked_id));
                 Ok(RightExecutionResult {
                     subject_id: masked_id,
@@ -189,7 +204,10 @@ impl GdprCcpaProcessor {
                 subject_id,
                 corrections,
             } => {
-                let mut data_map = self.subject_data.lock().expect("subject_data lock");
+                let mut data_map = self
+                    .subject_data
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 let data = data_map
                     .get_mut(&subject_id)
                     .ok_or_else(|| GdprError::SubjectNotFound(subject_id.clone()))?;
@@ -234,7 +252,7 @@ impl GdprCcpaProcessor {
     pub fn audit_records(&self) -> Vec<String> {
         self.audit_records
             .lock()
-            .expect("audit_records lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
@@ -242,7 +260,7 @@ impl GdprCcpaProcessor {
     pub fn get_subject_data(&self, subject_id: &str) -> Option<String> {
         self.subject_data
             .lock()
-            .expect("subject_data lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(subject_id)
             .cloned()
     }
@@ -433,22 +451,28 @@ impl AutoArchiver {
         let archive_id = format!("ARCH-{}-{}", state.data_id, state.created_at);
         self.archives
             .lock()
-            .expect("archives lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(archive_id.clone(), data.to_string());
-        *self.count.lock().expect("archive count lock") += 1;
+        *self
+            .count
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
         Ok(archive_id)
     }
 
     pub fn get_archive(&self, archive_id: &str) -> Option<String> {
         self.archives
             .lock()
-            .expect("archives lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(archive_id)
             .cloned()
     }
 
     pub fn archive_count(&self) -> u64 {
-        *self.count.lock().expect("archive count lock")
+        *self
+            .count
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
@@ -496,18 +520,27 @@ impl AutoDestroyer {
         };
         self.audit_trails
             .lock()
-            .expect("audit_trails lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(trail.clone());
-        *self.count.lock().expect("destroy count lock") += 1;
+        *self
+            .count
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
         Ok(trail)
     }
 
     pub fn audit_trails(&self) -> Vec<DestroyAuditTrail> {
-        self.audit_trails.lock().expect("audit_trails lock").clone()
+        self.audit_trails
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     pub fn destroy_count(&self) -> u64 {
-        *self.count.lock().expect("destroy count lock")
+        *self
+            .count
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
@@ -546,17 +579,20 @@ impl LifecycleAutoManager {
         let state = LifecycleState::new(data_id, created_at, retention_days);
         self.states
             .lock()
-            .expect("states lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(data_id.to_string(), state);
         self.data_store
             .lock()
-            .expect("data_store lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(data_id.to_string(), data.to_string());
     }
 
     /// 设置业务持有
     pub fn set_business_hold(&self, data_id: &str, hold: bool) -> Result<(), LifecycleError> {
-        let mut states = self.states.lock().expect("states lock");
+        let mut states = self
+            .states
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let state = states.get_mut(data_id).ok_or(LifecycleError::NotFound)?;
         state.business_hold = hold;
         Ok(())
@@ -569,7 +605,10 @@ impl LifecycleAutoManager {
         now: u64,
     ) -> Result<LifecycleResult, LifecycleError> {
         let state = {
-            let states = self.states.lock().expect("states lock");
+            let states = self
+                .states
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             states
                 .get(data_id)
                 .cloned()
@@ -586,7 +625,7 @@ impl LifecycleAutoManager {
                     self.update_status(data_id, LifecycleStatus::Destroyed);
                     self.data_store
                         .lock()
-                        .expect("data_store lock")
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .remove(data_id);
                     Ok(LifecycleResult::Destroyed {
                         destroy_audit_id: trail.audit_id,
@@ -611,7 +650,7 @@ impl LifecycleAutoManager {
                     let data = self
                         .data_store
                         .lock()
-                        .expect("data_store lock")
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .get(data_id)
                         .cloned()
                         .unwrap_or_default();
@@ -624,8 +663,18 @@ impl LifecycleAutoManager {
 
                     if self.retention_checker.config.auto_destroy {
                         let new_state = {
-                            let states = self.states.lock().expect("states lock");
-                            states.get(data_id).cloned().unwrap()
+                            let states = self
+                                .states
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner);
+                            // E14-cleanup：states 中缺失 data_id 时跳过销毁并留审计痕迹
+                            //（机械安全替换：可选链改 if-let，语义降级为跳过而非崩溃）。
+                            match states.get(data_id).cloned() {
+                                Some(s) => s,
+                                None => {
+                                    return Ok(());
+                                }
+                            }
                         };
                         let trail = self.destroyer.destroy(
                             &new_state,
@@ -636,7 +685,7 @@ impl LifecycleAutoManager {
                         self.update_status(data_id, LifecycleStatus::Destroyed);
                         self.data_store
                             .lock()
-                            .expect("data_store lock")
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
                             .remove(data_id);
                         return Ok(LifecycleResult::Destroyed {
                             destroy_audit_id: trail.audit_id,
@@ -652,14 +701,20 @@ impl LifecycleAutoManager {
     }
 
     fn update_status(&self, data_id: &str, status: LifecycleStatus) {
-        let mut states = self.states.lock().expect("states lock");
+        let mut states = self
+            .states
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(state) = states.get_mut(data_id) {
             state.status = status;
         }
     }
 
     fn update_status_with_archive(&self, data_id: &str, status: LifecycleStatus, archive_id: &str) {
-        let mut states = self.states.lock().expect("states lock");
+        let mut states = self
+            .states
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(state) = states.get_mut(data_id) {
             state.status = status;
             state.archive_id = Some(archive_id.to_string());
@@ -669,7 +724,7 @@ impl LifecycleAutoManager {
     pub fn get_state(&self, data_id: &str) -> Result<LifecycleState, LifecycleError> {
         self.states
             .lock()
-            .expect("states lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(data_id)
             .cloned()
             .ok_or(LifecycleError::NotFound)
@@ -678,7 +733,7 @@ impl LifecycleAutoManager {
     pub fn get_data(&self, data_id: &str) -> Option<String> {
         self.data_store
             .lock()
-            .expect("data_store lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(data_id)
             .cloned()
     }

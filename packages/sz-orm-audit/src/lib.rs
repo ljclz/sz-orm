@@ -174,7 +174,7 @@ impl SqlAuditor {
         let mut logs = self
             .logs
             .lock()
-            .expect("SqlAuditor logs lock poisoned (log)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         logs.push(entry);
     }
 
@@ -183,7 +183,7 @@ impl SqlAuditor {
         let logs = self
             .logs
             .lock()
-            .expect("SqlAuditor logs lock poisoned (get_logs)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         logs.iter().cloned().collect()
     }
 
@@ -193,7 +193,7 @@ impl SqlAuditor {
         let logs = self
             .logs
             .lock()
-            .expect("SqlAuditor logs lock poisoned (flush)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let snapshot: Vec<&SqlAuditContext> = logs.iter().collect();
         let json = serde_json::to_string_pretty(&snapshot).map_err(|e| e.to_string())?;
         std::fs::write(path, json).map_err(|e| e.to_string())?;
@@ -399,8 +399,11 @@ fn col_is_sensitive(col: &str) -> bool {
 fn mask_value_literal(val: &str) -> String {
     let v = val.trim();
     if v.len() >= 2 && (v.starts_with('\'') || v.starts_with('"')) {
-        let q = v.chars().next().unwrap();
-        format!("{}******{}", q, q)
+        // E14-cleanup：前置 starts_with 守卫保证首字符存在，直接取值改 match 防御。
+        match v.chars().next() {
+            Some(q) => format!("{}******{}", q, q),
+            None => "******".to_string(),
+        }
     } else {
         "******".to_string()
     }
@@ -654,7 +657,7 @@ impl RotatingAuditor {
         let mut logs = self
             .logs
             .lock()
-            .expect("RotatingAuditor logs lock poisoned (log)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         // 在添加新条目前检查轮转（确保新条目不被立即清除）
         let now = ctx.timestamp;
@@ -664,7 +667,7 @@ impl RotatingAuditor {
             *self
                 .rotations
                 .lock()
-                .expect("RotatingAuditor rotations lock poisoned (log)") += 1;
+                .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
         }
 
         logs.push(entry);
@@ -675,7 +678,7 @@ impl RotatingAuditor {
     pub fn get_logs(&self) -> Vec<SqlAuditContext> {
         self.logs
             .lock()
-            .expect("RotatingAuditor logs lock poisoned (get_logs)")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
@@ -684,7 +687,7 @@ impl RotatingAuditor {
         *self
             .rotations
             .lock()
-            .expect("RotatingAuditor rotations lock poisoned (rotation_count)")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Manually trigger rotation (clears the current logs)
@@ -692,13 +695,13 @@ impl RotatingAuditor {
         let mut logs = self
             .logs
             .lock()
-            .expect("RotatingAuditor logs lock poisoned (rotate)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let count = logs.len();
         logs.clear();
         *self
             .rotations
             .lock()
-            .expect("RotatingAuditor rotations lock poisoned (rotate)") += 1;
+            .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
         count
     }
 
@@ -706,7 +709,7 @@ impl RotatingAuditor {
     pub fn len(&self) -> usize {
         self.logs
             .lock()
-            .expect("RotatingAuditor logs lock poisoned (len)")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .len()
     }
 
@@ -714,7 +717,7 @@ impl RotatingAuditor {
     pub fn is_empty(&self) -> bool {
         self.logs
             .lock()
-            .expect("RotatingAuditor logs lock poisoned (is_empty)")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .is_empty()
     }
 }
@@ -779,7 +782,7 @@ impl AsyncAuditWriter {
         let mut handle_guard = self
             .handle
             .lock()
-            .expect("AsyncAuditWriter handle lock poisoned (shutdown)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(handle) = handle_guard.take() {
             handle
                 .join()
@@ -1154,7 +1157,7 @@ impl HashChainAuditor {
         let mut entries = self
             .entries
             .lock()
-            .expect("HashChainAuditor entries lock poisoned (log)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let prev_hash = entries
             .last()
             .map(|e| e.current_hash.as_str())
@@ -1171,7 +1174,7 @@ impl HashChainAuditor {
     pub fn get_entries(&self) -> Vec<HashChainEntry> {
         self.entries
             .lock()
-            .expect("HashChainAuditor entries lock poisoned (get_entries)")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
@@ -1179,7 +1182,7 @@ impl HashChainAuditor {
     pub fn len(&self) -> usize {
         self.entries
             .lock()
-            .expect("HashChainAuditor entries lock poisoned (len)")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .len()
     }
 
@@ -1187,7 +1190,7 @@ impl HashChainAuditor {
     pub fn is_empty(&self) -> bool {
         self.entries
             .lock()
-            .expect("HashChainAuditor entries lock poisoned (is_empty)")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .is_empty()
     }
 
@@ -1209,7 +1212,7 @@ impl HashChainAuditor {
         let entries = self
             .entries
             .lock()
-            .expect("HashChainAuditor entries lock poisoned (verify)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for (i, entry) in entries.iter().enumerate() {
             // 检查 1：首条记录的 prev_hash 必须为 GENESIS_HASH
             if i == 0 {
@@ -1248,7 +1251,7 @@ impl HashChainAuditor {
         let entries = self
             .entries
             .lock()
-            .expect("HashChainAuditor entries lock poisoned (flush)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let snapshot: Vec<&HashChainEntry> = entries.iter().collect();
         let json = serde_json::to_string_pretty(&snapshot).map_err(|e| e.to_string())?;
         std::fs::write(path, json).map_err(|e| e.to_string())?;

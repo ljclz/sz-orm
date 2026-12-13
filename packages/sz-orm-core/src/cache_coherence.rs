@@ -133,7 +133,7 @@ impl CacheCoherenceProtocol {
     pub fn state(&self, key: &str) -> MesiState {
         self.states
             .read()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(key)
             .copied()
             .unwrap_or(MesiState::Invalid)
@@ -141,8 +141,14 @@ impl CacheCoherenceProtocol {
 
     /// 读操作（触发状态转换：Invalid→Exclusive/Shared）
     pub fn read(&self, key: &str, other_instances_have: bool) -> MesiState {
-        let mut states = self.states.write().unwrap();
-        let mut metrics = self.metrics.write().unwrap();
+        let mut states = self
+            .states
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut metrics = self
+            .metrics
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let current = states.get(key).copied().unwrap_or(MesiState::Invalid);
         let new_state = match current {
             MesiState::Invalid => {
@@ -172,8 +178,14 @@ impl CacheCoherenceProtocol {
         };
         self.broadcaster.broadcast(&event)?;
 
-        let mut states = self.states.write().unwrap();
-        let mut metrics = self.metrics.write().unwrap();
+        let mut states = self
+            .states
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut metrics = self
+            .metrics
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         states.insert(key.to_string(), MesiState::Modified);
         metrics.invalidation_broadcasts += 1;
         Self::update_metrics(&mut metrics, &MesiState::Modified);
@@ -185,15 +197,24 @@ impl CacheCoherenceProtocol {
         if event.instance_id == self.instance_id {
             return;
         }
-        let mut states = self.states.write().unwrap();
-        let mut metrics = self.metrics.write().unwrap();
+        let mut states = self
+            .states
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut metrics = self
+            .metrics
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         states.insert(event.key.clone(), MesiState::Invalid);
         metrics.invalid_count += 1;
     }
 
     /// 获取指标快照
     pub fn metrics(&self) -> CoherenceMetrics {
-        self.metrics.read().unwrap().clone()
+        self.metrics
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     /// 获取写策略
@@ -235,7 +256,10 @@ impl LocalBroadcaster {
 
     /// 获取已收集的事件
     pub fn events(&self) -> Vec<InvalidationEvent> {
-        self.events.read().unwrap().clone()
+        self.events
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 }
 
@@ -247,7 +271,10 @@ impl Default for LocalBroadcaster {
 
 impl InvalidationBroadcaster for LocalBroadcaster {
     fn broadcast(&self, event: &InvalidationEvent) -> Result<(), CoherenceError> {
-        self.events.write().unwrap().push(event.clone());
+        self.events
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(event.clone());
         Ok(())
     }
 }

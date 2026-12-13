@@ -68,11 +68,18 @@ impl KeyRotationEnhanced {
     }
 
     pub fn rotate_key(&self, new_key_id: &str, new_key: Vec<u8>) -> Result<(), String> {
-        let mut keys = self.keys.lock().unwrap();
+        let mut keys = self
+            .keys
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if keys.contains_key(new_key_id) {
             return Err(format!("密钥 {} 已存在", new_key_id));
         }
-        let old_key_id = self.write_key_id.lock().unwrap().clone();
+        let old_key_id = self
+            .write_key_id
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
         if let Some(old_key) = keys.get_mut(&old_key_id) {
             old_key.status = KeyStatus::Deprecating;
         }
@@ -84,18 +91,30 @@ impl KeyRotationEnhanced {
                 status: KeyStatus::Active,
             },
         );
-        *self.write_key_id.lock().unwrap() = new_key_id.to_string();
-        let mut counter = self.rotation_counter.lock().unwrap();
+        *self
+            .write_key_id
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = new_key_id.to_string();
+        let mut counter = self
+            .rotation_counter
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         *counter += 1;
-        self.rotation_history.lock().unwrap().push(VersionEntry {
-            key_id: new_key_id.to_string(),
-            rotated_at: *counter,
-        });
+        self.rotation_history
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(VersionEntry {
+                key_id: new_key_id.to_string(),
+                rotated_at: *counter,
+            });
         Ok(())
     }
 
     pub fn record_usage(&self) {
-        *self.usage_count.lock().unwrap() += 1;
+        *self
+            .usage_count
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
     }
 
     pub fn auto_rotate_by_period(
@@ -104,7 +123,10 @@ impl KeyRotationEnhanced {
         new_key_id: &str,
         new_key: Vec<u8>,
     ) -> Result<(), String> {
-        let last = self.last_rotation.lock().unwrap();
+        let last = self
+            .last_rotation
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(t) = *last {
             if t.elapsed() < period {
                 return Err("未到轮换周期".to_string());
@@ -112,7 +134,10 @@ impl KeyRotationEnhanced {
         }
         drop(last);
         self.rotate_key(new_key_id, new_key)?;
-        *self.last_rotation.lock().unwrap() = Some(Instant::now());
+        *self
+            .last_rotation
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Instant::now());
         Ok(())
     }
 
@@ -122,38 +147,61 @@ impl KeyRotationEnhanced {
         new_key_id: &str,
         new_key: Vec<u8>,
     ) -> Result<(), String> {
-        let count = *self.usage_count.lock().unwrap();
+        let count = *self
+            .usage_count
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if count < threshold {
             return Err("使用次数未达阈值".to_string());
         }
         self.rotate_key(new_key_id, new_key)?;
-        *self.usage_count.lock().unwrap() = 0;
+        *self
+            .usage_count
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = 0;
         Ok(())
     }
 
     pub fn key_rollback(&self, target_key_id: &str) -> Result<(), String> {
-        let keys = self.keys.lock().unwrap();
-        if !keys.contains_key(target_key_id) {
-            return Err(format!("密钥 {} 不存在", target_key_id));
-        }
-        let key_status = keys.get(target_key_id).unwrap().status.clone();
+        let keys = self
+            .keys
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let key_status = match keys.get(target_key_id) {
+            Some(entry) => entry.status.clone(),
+            None => return Err(format!("密钥 {} 不存在", target_key_id)),
+        };
         if key_status == KeyStatus::Retired {
             return Err(format!("密钥 {} 已退役", target_key_id));
         }
         drop(keys);
-        *self.write_key_id.lock().unwrap() = target_key_id.to_string();
+        *self
+            .write_key_id
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = target_key_id.to_string();
         Ok(())
     }
 
     pub fn version_history(&self) -> VersionHistory {
         VersionHistory {
-            versions: self.rotation_history.lock().unwrap().clone(),
+            versions: self
+                .rotation_history
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone(),
         }
     }
 
     pub fn encrypt_with_write_key(&self, plaintext: &[u8]) -> Result<(String, Vec<u8>), String> {
-        let keys = self.keys.lock().unwrap();
-        let write_id = self.write_key_id.lock().unwrap().clone();
+        let keys = self
+            .keys
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let write_id = self
+            .write_key_id
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
         let active_key = keys.get(&write_id).ok_or("写密钥不存在")?;
         if active_key.status != KeyStatus::Active {
             return Err("写密钥非 Active 状态".to_string());
@@ -167,7 +215,10 @@ impl KeyRotationEnhanced {
         key_id: &str,
         ciphertext: &[u8],
     ) -> Result<Vec<u8>, String> {
-        let keys = self.keys.lock().unwrap();
+        let keys = self
+            .keys
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let key = keys
             .get(key_id)
             .ok_or_else(|| format!("密钥 {} 不存在", key_id))?;
@@ -178,19 +229,28 @@ impl KeyRotationEnhanced {
     }
 
     pub fn add_reference(&self, key_id: &str) {
-        let mut refs = self.reference_counts.lock().unwrap();
+        let mut refs = self
+            .reference_counts
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         *refs.entry(key_id.to_string()).or_insert(0) += 1;
     }
 
     pub fn release_reference(&self, key_id: &str) {
-        let mut refs = self.reference_counts.lock().unwrap();
+        let mut refs = self
+            .reference_counts
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(count) = refs.get_mut(key_id) {
             *count = count.saturating_sub(1);
         }
     }
 
     pub fn delete_key(&self, key_id: &str) -> Result<(), String> {
-        let refs = self.reference_counts.lock().unwrap();
+        let refs = self
+            .reference_counts
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let count = *refs.get(key_id).unwrap_or(&0);
         if count > 0 {
             return Err(format!(
@@ -199,7 +259,10 @@ impl KeyRotationEnhanced {
             ));
         }
         drop(refs);
-        let mut keys = self.keys.lock().unwrap();
+        let mut keys = self
+            .keys
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         keys.remove(key_id)
             .ok_or_else(|| format!("密钥 {} 不存在", key_id))?;
         Ok(())
@@ -208,19 +271,22 @@ impl KeyRotationEnhanced {
     pub fn key_status(&self, key_id: &str) -> Option<KeyStatus> {
         self.keys
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(key_id)
             .map(|k| k.status.clone())
     }
 
     pub fn write_key_id(&self) -> String {
-        self.write_key_id.lock().unwrap().clone()
+        self.write_key_id
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     pub fn active_key_count(&self) -> usize {
         self.keys
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .values()
             .filter(|k| k.status != KeyStatus::Retired)
             .count()
@@ -230,7 +296,7 @@ impl KeyRotationEnhanced {
         *self
             .reference_counts
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(key_id)
             .unwrap_or(&0)
     }

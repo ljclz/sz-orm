@@ -154,7 +154,10 @@ impl ClusterFailoverNavigator {
     }
 
     pub fn next_available(&self, key: &str, unhealthy: &HashSet<String>) -> Option<String> {
-        let router = self.router.read().unwrap();
+        let router = self
+            .router
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if router.ring.is_empty() {
             return None;
         }
@@ -175,7 +178,10 @@ impl ClusterFailoverNavigator {
     }
 
     pub fn route_with_failover(&self, key: &str, unhealthy: &HashSet<String>) -> Option<String> {
-        let router = self.router.read().unwrap();
+        let router = self
+            .router
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let primary = router.route(key);
         drop(router);
 
@@ -243,8 +249,15 @@ impl DistCacheGateway {
     }
 
     pub fn route_decision(&self, key: &str) -> RouteDecisionLog {
-        let primary = self.router.read().unwrap().route(key);
-        let unhealthy = self.unhealthy.read().unwrap();
+        let primary = self
+            .router
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .route(key);
+        let unhealthy = self
+            .unhealthy
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let actual = self.failover_navigator.route_with_failover(key, &unhealthy);
         let failover = match (&primary, &actual) {
             (Some(p), Some(a)) => p != a,
@@ -259,11 +272,17 @@ impl DistCacheGateway {
     }
 
     pub fn mark_unhealthy(&self, node: &str) {
-        self.unhealthy.write().unwrap().insert(node.to_string());
+        self.unhealthy
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(node.to_string());
     }
 
     pub fn mark_healthy(&self, node: &str) {
-        self.unhealthy.write().unwrap().remove(node);
+        self.unhealthy
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(node);
     }
 
     pub fn might_contain(&self, key: &str) -> bool {
@@ -286,8 +305,14 @@ impl DistCacheGateway {
     }
 
     pub fn all_nodes_unreachable(&self) -> bool {
-        let unhealthy = self.unhealthy.read().unwrap();
-        let router = self.router.read().unwrap();
+        let unhealthy = self
+            .unhealthy
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let router = self
+            .router
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let nodes = router.nodes();
         nodes.iter().all(|n| unhealthy.contains(n))
     }
@@ -300,13 +325,16 @@ impl DistCacheGateway {
     pub fn invalidate(&self, key: &str) {
         self.invalidated_keys
             .write()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(key.to_string());
     }
 
     /// 批量失效 key（v6.8.0 CDC-CACHE-01）
     pub fn invalidate_batch(&self, keys: &[String]) {
-        let mut set = self.invalidated_keys.write().unwrap();
+        let mut set = self
+            .invalidated_keys
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for key in keys {
             set.insert(key.clone());
         }
@@ -314,17 +342,26 @@ impl DistCacheGateway {
 
     /// 检查 key 是否已失效（v6.8.0 CDC-CACHE-01）
     pub fn is_invalidated(&self, key: &str) -> bool {
-        self.invalidated_keys.read().unwrap().contains(key)
+        self.invalidated_keys
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(key)
     }
 
     /// 清除失效标记（回源重新加载后调用）
     pub fn clear_invalidation(&self, key: &str) {
-        self.invalidated_keys.write().unwrap().remove(key);
+        self.invalidated_keys
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(key);
     }
 
     /// 返回已失效 key 数量
     pub fn invalidated_count(&self) -> usize {
-        self.invalidated_keys.read().unwrap().len()
+        self.invalidated_keys
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 }
 
@@ -435,7 +472,12 @@ mod tests {
     #[test]
     fn gateway_all_nodes_unreachable() {
         let gateway = DistCacheGateway::with_default();
-        let nodes: Vec<String> = gateway.router.read().unwrap().nodes().to_vec();
+        let nodes: Vec<String> = gateway
+            .router
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .nodes()
+            .to_vec();
         for n in &nodes {
             gateway.mark_unhealthy(n);
         }
@@ -580,20 +622,47 @@ mod tests {
         let nav = ClusterFailoverNavigator::new(router.clone());
 
         // 初始拓扑：3 节点
-        assert_eq!(router.read().unwrap().nodes().len(), 3);
+        assert_eq!(
+            router
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .nodes()
+                .len(),
+            3
+        );
         let key = "topology-test-key";
         let initial = nav.route_with_failover(key, &HashSet::new());
         assert!(initial.is_some());
 
         // 节点加入：拓扑更新为 4 节点
-        router.write().unwrap().add_node("D");
-        assert_eq!(router.read().unwrap().nodes().len(), 4);
+        router
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .add_node("D");
+        assert_eq!(
+            router
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .nodes()
+                .len(),
+            4
+        );
         let after_join = nav.route_with_failover(key, &HashSet::new());
         assert!(after_join.is_some());
 
         // 节点离开：拓扑更新为 3 节点，且不再路由到已离开节点
-        router.write().unwrap().remove_node("A");
-        assert_eq!(router.read().unwrap().nodes().len(), 3);
+        router
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove_node("A");
+        assert_eq!(
+            router
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .nodes()
+                .len(),
+            3
+        );
         let after_leave = nav.route_with_failover(key, &HashSet::new());
         if let Some(node) = &after_leave {
             assert_ne!(node, "A");

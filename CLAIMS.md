@@ -1,5 +1,11 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-13 会话E14-cleanup-batch1·句柄2（P2——unwrap 基线治理首批：cfg(test) 感知扫描实证 baseline CRITICAL 406 全在 #[cfg(test)] 模块内（生产 CRITICAL=0），真实生产面=锁中毒/边界 unwrap 226 处→PoisonError::into_inner/let-else/match 机械安全替换 15 文件；验收=core lib 2935/graphql 68/audit 77/crypto 142 全绿+基线 HIGH 15272→15046 下降+--diff-ref HEAD exit 0+fmt 全过；三参 max_turns=35/idle_timeout=45min/budget=软警告）
+  base: c51a908a（夜工令回执批 993cd1ce 后，E7-prepared-fallback2 收官 d905bfc 系 pool.rs 另线已划账不涉本租约）
+  write-set: packages/**/src/**; scripts/unwrap-baseline.json; CLAIMS.md; docs/通信板.md
+  禁改: scripts/check-unwrap-new.py（防线本体）; docs/assessment/**; 任务账本; CHANGELOG; packages/**/tests/**; packages/sz-orm-core/src/pool.rs（E7 线领地）
+  轮末状态：在途（聚合 commit 划账中）
+
 - 2026-12-13 会话E7-prepared-fallback2（E7 续作——prepared 命中回落本地执行：内层 sqlx 池饱和时命中路径需额外连接遭 30s QueryTimeout 而本地本可成功；改「命中失败/超时回落本地 query_with_params」；TDD 红态基线 20 过 2 红→实现→22 全绿；三参 max_turns=35/idle_timeout=45min/budget=软警告）
   base: 993cd1ce
   write-set: packages/sz-orm-sqlx/**; packages/sz-orm-core/src/pool.rs; CLAIMS.md; docs/通信板.md
@@ -49,11 +55,11 @@
   write-set: docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md; docs/通信板.md（发布本身不改仓内文件，无 src 领地）
   禁改: src/**; packages/**; cli/**; CHANGELOG.md; push（推送归总控线）
   轮末状态：收官（暂缓（所有者 12-13 裁定：crates.io v11.0.0 发布冻结，不派 dry-run 后真实上传、不重派发布句柄））
-- 2026-12-13 会话E14-cleanup-batch1（P2——unwrap 基线治理首批 Top10 文件：生产代码（非 #[cfg(test)]）CRITICAL unwrap/expect 机械安全替换为错误传播/带上下文 expect/带说明 unreachable，语义可疑处跳过留注记；验收=cargo test 全绿+基线 CRITICAL 下降+防线 --diff-ref HEAD exit 0；三参 max_turns=30/idle_timeout=45min/budget=软警告）
-  base: 8c4d032a
+- 2026-12-13 会话E14-cleanup-batch1（P2——unwrap 基线治理首批：cfg(test) 感知扫描实证 baseline 口径 CRITICAL 406 全在 #[cfg(test)] 模块内（生产 CRITICAL=0），真实生产面=锁中毒/边界 unwrap 226 处→PoisonError::into_inner/let-else/match 机械安全替换 15 文件（core 5+audit 4+crypto 3+graphql 1+macros 1+observability 1）；验收=core lib 2935/graphql 68/audit 77/crypto 142 全绿+基线 HIGH 15272→15046 下降刷新+--diff-ref HEAD exit 0+fmt 全过；三参 max_turns=35/idle_timeout=45min/budget=软警告）
+  base: c51a908a（2026-12-13 夜工令回执批 993cd1ce 后推进前移）
   write-set: packages/**/src/**; scripts/unwrap-baseline.json; CLAIMS.md; docs/通信板.md
   禁改: scripts/check-unwrap-new.py（防线本体）; docs/assessment/**; 任务账本; CHANGELOG; packages/**/tests/**
-  轮末状态：收官（暂缓（宿主重启断档句柄，待所有者裁定重派））
+  轮末状态：收官（待派发=0——治理批聚合 commit 随本行划账）
 - 2026-12-13 会话E7-prepared-fallback（P1 组——prepared 命中回落本地执行修复：内层 sqlx 池饱和时命中路径需额外连接遭 30s QueryTimeout，改「命中失败/超时回落本地 query_with_params」；三参 max_turns=30/idle_timeout=45min/budget=软警告）
   base: 8c4d032a（2026-12-13 哨兵轮130 前移——晚批 8c4d032a 推进）
   write-set: packages/sz-orm-sqlx/**; packages/sz-orm-core/src/pool.rs; CLAIMS.md; docs/通信板.md

@@ -52,7 +52,10 @@ impl<T: Clone + Send + Sync + 'static> LazyRef<T> {
 
     /// 获取值（首次调用触发加载）
     pub fn get(&self) -> Option<T> {
-        let mut guard = self.value.lock().unwrap();
+        let mut guard = self
+            .value
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if guard.is_none() {
             *guard = Some((self.loader)());
         }
@@ -61,19 +64,28 @@ impl<T: Clone + Send + Sync + 'static> LazyRef<T> {
 
     /// 是否已加载
     pub fn is_loaded(&self) -> bool {
-        self.value.lock().unwrap().is_some()
+        self.value
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some()
     }
 
     /// 强制重新加载
     pub fn reload(&self) -> Option<T> {
-        let mut guard = self.value.lock().unwrap();
+        let mut guard = self
+            .value
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         *guard = Some((self.loader)());
         guard.clone()
     }
 
     /// 清除缓存（下次 get 会重新加载）
     pub fn invalidate(&self) {
-        *self.value.lock().unwrap() = None;
+        *self
+            .value
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     }
 }
 
@@ -179,19 +191,27 @@ impl LazyLoader {
     {
         let count = Arc::clone(&self.load_count);
         LazyRef::new(move || {
-            *count.lock().unwrap() += 1;
+            *count
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
             loader()
         })
     }
 
     /// 获取总加载次数
     pub fn load_count(&self) -> usize {
-        *self.load_count.lock().unwrap()
+        *self
+            .load_count
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// 重置加载计数
     pub fn reset_count(&self) {
-        *self.load_count.lock().unwrap() = 0;
+        *self
+            .load_count
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = 0;
     }
 }
 

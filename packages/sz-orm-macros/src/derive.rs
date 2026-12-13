@@ -231,7 +231,10 @@ pub fn derive_schema_impl(input: DeriveInput) -> TokenStream2 {
     let mut column_entries = Vec::new();
 
     for field in fields.iter() {
-        let field_name = field.ident.as_ref().unwrap().to_string();
+        // E14-cleanup：derive 仅用于命名字段结构体，ident 缺失时跳过该字段（机械安全替换）。
+        let Some(field_name) = field.ident.as_ref().map(|i| i.to_string()) else {
+            continue;
+        };
         let col_attr = parse_column_attr(&field.attrs);
 
         if col_attr.skip {
@@ -260,7 +263,10 @@ pub fn derive_schema_impl(input: DeriveInput) -> TokenStream2 {
     let column_constants = {
         let mut const_entries = Vec::new();
         for field in fields.iter() {
-            let field_name = field.ident.as_ref().unwrap().to_string();
+            // E14-cleanup：derive 仅用于命名字段结构体，ident 缺失时跳过该字段（机械安全替换）。
+            let Some(field_name) = field.ident.as_ref().map(|i| i.to_string()) else {
+                continue;
+            };
             let col_attr = parse_column_attr(&field.attrs);
             if col_attr.skip {
                 continue;
@@ -374,7 +380,10 @@ pub fn derive_graphql_model_impl(input: DeriveInput) -> TokenStream2 {
 
     let mut column_entries = Vec::new();
     for field in fields.iter() {
-        let field_name = field.ident.as_ref().unwrap().to_string();
+        // E14-cleanup：derive 仅用于命名字段结构体，ident 缺失时跳过该字段（机械安全替换）。
+        let Some(field_name) = field.ident.as_ref().map(|i| i.to_string()) else {
+            continue;
+        };
         let col_attr = parse_column_attr(&field.attrs);
         if col_attr.skip {
             continue;
@@ -477,7 +486,10 @@ pub fn derive_from_query_result_impl(input: DeriveInput) -> TokenStream2 {
     let mut col_type_pairs: Vec<TokenStream2> = Vec::new();
 
     for field in fields.iter() {
-        let field_ident = field.ident.as_ref().unwrap();
+        // E14-cleanup：命名字段保证 ident 存在，缺失跳过（机械安全替换）。
+        let Some(field_ident) = field.ident.as_ref() else {
+            continue;
+        };
         let field_name = field_ident.to_string();
         let col_attr = parse_column_attr(&field.attrs);
         let col_name = col_attr.name.clone().unwrap_or(field_name.clone());
@@ -614,7 +626,10 @@ pub fn derive_from_row_impl(input: DeriveInput) -> TokenStream2 {
     let mut field_inits = Vec::new();
 
     for field in fields.iter() {
-        let field_ident = field.ident.as_ref().unwrap();
+        // E14-cleanup：命名字段保证 ident 存在，缺失跳过（机械安全替换）。
+        let Some(field_ident) = field.ident.as_ref() else {
+            continue;
+        };
         let field_name = field_ident.to_string();
         let col_attr = parse_column_attr(&field.attrs);
         let col_name = col_attr.name.clone().unwrap_or(field_name.clone());
@@ -946,10 +961,13 @@ pub fn derive_entity_impl(input: DeriveInput) -> TokenStream2 {
     let mut pk_field_ty = None;
 
     for field in fields.iter() {
-        let field_name = field.ident.as_ref().unwrap().to_string();
+        // E14-cleanup：derive 仅用于命名字段结构体，ident 缺失时跳过该字段（机械安全替换）。
+        let Some(field_name) = field.ident.as_ref().map(|i| i.to_string()) else {
+            continue;
+        };
         let col_attr = parse_column_attr(&field.attrs);
         if col_attr.primary_key {
-            pk_field_ident = Some(field.ident.as_ref().unwrap().clone());
+            pk_field_ident = field.ident.as_ref().map(|i| i.clone());
             pk_field_col_name = Some(col_attr.name.clone().unwrap_or(field_name));
             pk_field_ty = Some(field.ty.clone());
         }
@@ -978,7 +996,10 @@ pub fn derive_entity_impl(input: DeriveInput) -> TokenStream2 {
     let mut col_variants: Vec<syn::Ident> = Vec::new();
     let mut col_as_str_arms: Vec<TokenStream2> = Vec::new();
     for field in fields.iter() {
-        let field_ident = field.ident.as_ref().unwrap();
+        // E14-cleanup：命名字段保证 ident 存在，缺失跳过（机械安全替换）。
+        let Some(field_ident) = field.ident.as_ref() else {
+            continue;
+        };
         let col_attr = parse_column_attr(&field.attrs);
         if col_attr.skip {
             continue;
@@ -1093,7 +1114,10 @@ pub fn derive_builder_impl(input: DeriveInput) -> TokenStream2 {
 
     let mut field_infos = Vec::new();
     for field in fields.iter() {
-        let ident = field.ident.clone().unwrap();
+        // E14-cleanup：命名字段保证 ident 存在，缺失跳过（机械安全替换）。
+        let Some(ident) = field.ident.clone() else {
+            continue;
+        };
         let mut skip = false;
         let mut default: Option<Expr> = None;
 
@@ -1221,7 +1245,9 @@ fn to_snake_case(s: &str) -> String {
             if i > 0 {
                 result.push('_');
             }
-            result.push(ch.to_lowercase().next().unwrap());
+            // E14-cleanup：is_uppercase 字符的小写形式可能为多字符（如 İ），
+            // 取首字符，缺失时保留原字符（机械安全替换）。
+            result.push(ch.to_lowercase().next().unwrap_or(ch));
         } else {
             result.push(ch);
         }
@@ -1769,7 +1795,10 @@ pub fn derive_column_enum_impl(input: DeriveInput) -> TokenStream2 {
     let mut variants: Vec<syn::Ident> = Vec::new();
     let mut as_str_arms: Vec<TokenStream2> = Vec::new();
     for field in fields {
-        let field_ident = field.ident.as_ref().unwrap();
+        // E14-cleanup：命名字段保证 ident 存在，缺失跳过（机械安全替换）。
+        let Some(field_ident) = field.ident.as_ref() else {
+            continue;
+        };
         let variant = syn::Ident::new(
             &snake_to_camel(&field_ident.to_string()),
             field_ident.span(),
@@ -3421,7 +3450,10 @@ pub fn derive_model_impl(input: DeriveInput) -> TokenStream2 {
     let mut pk_field: Option<(syn::Ident, String, syn::Type)> = None;
     let mut explicit_pk = false;
     for field in fields.iter() {
-        let field_ident = field.ident.as_ref().unwrap();
+        // E14-cleanup：命名字段保证 ident 存在，缺失跳过（机械安全替换）。
+        let Some(field_ident) = field.ident.as_ref() else {
+            continue;
+        };
         let col_attr = parse_column_attr(&field.attrs);
         if col_attr.primary_key {
             pk_field = Some((
@@ -3437,7 +3469,10 @@ pub fn derive_model_impl(input: DeriveInput) -> TokenStream2 {
     }
     if !explicit_pk {
         for field in fields.iter() {
-            let field_ident = field.ident.as_ref().unwrap();
+            // E14-cleanup：命名字段保证 ident 存在，缺失跳过（机械安全替换）。
+            let Some(field_ident) = field.ident.as_ref() else {
+                continue;
+            };
             if field_ident == "id" {
                 let col_attr = parse_column_attr(&field.attrs);
                 pk_field = Some((
@@ -3472,7 +3507,10 @@ pub fn derive_model_impl(input: DeriveInput) -> TokenStream2 {
     let mut has_deleted_at = false;
 
     for field in fields.iter() {
-        let field_ident = field.ident.as_ref().unwrap();
+        // E14-cleanup：命名字段保证 ident 存在，缺失跳过（机械安全替换）。
+        let Some(field_ident) = field.ident.as_ref() else {
+            continue;
+        };
         let field_name = field_ident.to_string();
         let col_attr = parse_column_attr(&field.attrs);
         if col_attr.skip {

@@ -82,7 +82,7 @@ impl ComplianceAutoChecker {
     pub fn last_result(&self) -> Option<ComplianceCheckResult> {
         self.last_result
             .lock()
-            .expect("last_result lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
@@ -114,7 +114,10 @@ impl ComplianceAutoChecker {
             violations,
         };
 
-        *self.last_result.lock().expect("last_result lock poisoned") = Some(result.clone());
+        *self
+            .last_result
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(result.clone());
         result
     }
 
@@ -613,7 +616,10 @@ impl EventDrivenScanner {
     /// 事件驱动扫描（非轮询）：扫描数据访问事件，返回违规（如有）
     pub fn scan(&self, event: &DataAccessEvent) -> Option<Violation> {
         {
-            let mut stats = self.stats.lock().expect("scanner stats lock");
+            let mut stats = self
+                .stats
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             stats.events_scanned += 1;
         }
 
@@ -623,7 +629,10 @@ impl EventDrivenScanner {
                 if field_lower.contains(&sensitive.to_ascii_lowercase())
                     && !event.raw_sql.contains("******")
                 {
-                    let mut stats = self.stats.lock().expect("scanner stats lock");
+                    let mut stats = self
+                        .stats
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
                     stats.violations_found += 1;
                     return Some(Violation {
                         id: format!("V-SENSITIVE-{}-{}", event.event_id, field),
@@ -639,7 +648,10 @@ impl EventDrivenScanner {
 
         for blocked in &self.blocked_tables {
             if event.table.eq_ignore_ascii_case(blocked) {
-                let mut stats = self.stats.lock().expect("scanner stats lock");
+                let mut stats = self
+                    .stats
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 stats.violations_found += 1;
                 return Some(Violation {
                     id: format!("V-BLOCKED-{}-{}", event.event_id, event.table),
@@ -650,7 +662,10 @@ impl EventDrivenScanner {
         }
 
         if event.event_type == DataAccessEventType::SchemaChange {
-            let mut stats = self.stats.lock().expect("scanner stats lock");
+            let mut stats = self
+                .stats
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             stats.violations_found += 1;
             return Some(Violation {
                 id: format!("V-SCHEMA-{}", event.event_id),
@@ -668,14 +683,14 @@ impl EventDrivenScanner {
     pub fn events_scanned(&self) -> u64 {
         self.stats
             .lock()
-            .expect("scanner stats lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .events_scanned
     }
 
     pub fn violations_found(&self) -> u64 {
         self.stats
             .lock()
-            .expect("scanner stats lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .violations_found
     }
 }
@@ -728,7 +743,7 @@ impl AutoRemediator {
     pub fn register_action(&self, action: RemediationAction) {
         self.custom_actions
             .lock()
-            .expect("custom actions lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(action);
     }
 
@@ -745,7 +760,7 @@ impl AutoRemediator {
             ViolationSeverity::Critical | ViolationSeverity::High => {
                 self.stats
                     .lock()
-                    .expect("remediator stats lock")
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .manual_alerted += 1;
                 Err(RemediationError::HighRiskRequiresManual)
             }
@@ -757,7 +772,10 @@ impl AutoRemediator {
                     .map(|s| s.to_string());
 
                 let custom = {
-                    let actions = self.custom_actions.lock().expect("custom actions lock");
+                    let actions = self
+                        .custom_actions
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
                     actions
                         .iter()
                         .find(|a| a.target_field == target_field)
@@ -782,7 +800,7 @@ impl AutoRemediator {
 
                 self.stats
                     .lock()
-                    .expect("remediator stats lock")
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .auto_remediated += 1;
                 Ok(result)
             }
@@ -792,14 +810,14 @@ impl AutoRemediator {
     pub fn auto_remediated_count(&self) -> u64 {
         self.stats
             .lock()
-            .expect("remediator stats lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .auto_remediated
     }
 
     pub fn manual_alerted_count(&self) -> u64 {
         self.stats
             .lock()
-            .expect("remediator stats lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .manual_alerted
     }
 }
@@ -868,7 +886,10 @@ impl ContinuousComplianceMonitor {
             .as_millis() as u64;
 
         {
-            let mut stats = self.stats.lock().expect("monitor stats lock");
+            let mut stats = self
+                .stats
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             stats.total_events += 1;
         }
 
@@ -876,7 +897,10 @@ impl ContinuousComplianceMonitor {
 
         match violation {
             None => {
-                self.stats.lock().expect("monitor stats lock").compliant += 1;
+                self.stats
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .compliant += 1;
                 Ok(MonitorResult::Compliant)
             }
             Some(violation) => {
@@ -887,7 +911,10 @@ impl ContinuousComplianceMonitor {
                 let latency_ms = scan_end.saturating_sub(scan_start);
 
                 {
-                    let mut stats = self.stats.lock().expect("monitor stats lock");
+                    let mut stats = self
+                        .stats
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
                     stats.violations += 1;
                     stats.last_alert_latency_ms = latency_ms;
                     if latency_ms > stats.max_alert_latency_ms {
@@ -900,7 +927,7 @@ impl ContinuousComplianceMonitor {
                         Ok(remediation) => {
                             self.stats
                                 .lock()
-                                .expect("monitor stats lock")
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
                                 .auto_remediated += 1;
                             Ok(MonitorResult::AutoRemediated {
                                 violation,
@@ -911,7 +938,7 @@ impl ContinuousComplianceMonitor {
                         Err(e) => {
                             self.stats
                                 .lock()
-                                .expect("monitor stats lock")
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
                                 .manual_alerted += 1;
                             let alert = Alert {
                                 level: AlertLevel::High,
@@ -931,7 +958,7 @@ impl ContinuousComplianceMonitor {
                 } else {
                     self.stats
                         .lock()
-                        .expect("monitor stats lock")
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .manual_alerted += 1;
                     let alert = Alert {
                         level: match violation.severity {
@@ -971,42 +998,51 @@ impl ContinuousComplianceMonitor {
     }
 
     pub fn total_events(&self) -> u64 {
-        self.stats.lock().expect("monitor stats lock").total_events
+        self.stats
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .total_events
     }
 
     pub fn compliant_count(&self) -> u64 {
-        self.stats.lock().expect("monitor stats lock").compliant
+        self.stats
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .compliant
     }
 
     pub fn violation_count(&self) -> u64 {
-        self.stats.lock().expect("monitor stats lock").violations
+        self.stats
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .violations
     }
 
     pub fn auto_remediated_count(&self) -> u64 {
         self.stats
             .lock()
-            .expect("monitor stats lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .auto_remediated
     }
 
     pub fn manual_alerted_count(&self) -> u64 {
         self.stats
             .lock()
-            .expect("monitor stats lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .manual_alerted
     }
 
     pub fn last_alert_latency_ms(&self) -> u64 {
         self.stats
             .lock()
-            .expect("monitor stats lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .last_alert_latency_ms
     }
 
     pub fn max_alert_latency_ms(&self) -> u64 {
         self.stats
             .lock()
-            .expect("monitor stats lock")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .max_alert_latency_ms
     }
 
