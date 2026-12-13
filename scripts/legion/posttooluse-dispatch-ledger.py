@@ -198,6 +198,34 @@ def main() -> int:
         req = resp.get("requestId")
         if isinstance(req, str) and req:
             row["request"] = req[:HANDLE_MAX]
+    # #119（v0.7，2026-12-13 Orca/Multica 深研批）：attempt 维+outcome 分离——
+    # 每行=一次尝试（attempt），同一 handle 重派产生新 attempt 行，E52 类重启后
+    # 按 attempt 账机器重派而非人工重对账。outcome 语义对齐 Orca Orchestration：
+    # launched=已派发未决（记账时点唯一可知态）；succeeded/failed 由会话回执
+    # （批回执/通信板）闭环，本钩子不猜终态——宁可漏记，不可记假账。
+    import uuid
+    row["attempt"] = uuid.uuid4().hex[:12]
+    row["outcome"] = "launched"
+    # A2 意图四元组（v0.8，2026-12-13 提炼线收敛批；ASI03 intent binding——
+    # 每条直派声明「代表谁、对谁、干什么、哪个会话」，决策分级宪法 L1+ 派发留痕面）：
+    # subject=发起会话（=session 字段，显式重申）；audience=目标（=handle）；
+    # purpose=提示词/请求首段截断（prompt 或 tool_input 摘要，120 字）；
+    # session=宿主会话 id（payload.session_id 同源）。四元组缺源时记 null 不阻塞。
+    ti = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+    purpose_src = ""
+    if isinstance(resp, dict):
+        purpose_src = str(resp.get("prompt") or resp.get("promptPreview") or "")
+    if not purpose_src:
+        purpose_src = str(ti.get("prompt") or ti.get("promptPreview") or ti.get("summary") or "")
+    row["intent"] = {
+        "subject": payload.get("session_id", "") or None,
+        "audience": handle,
+        "purpose": purpose_src[:120] or None,
+        "session": payload.get("session_id", "") or None,
+    }
+    # #122 成本维预留位：钩子时点无 token 数据，恒 null——由 token-ledger 对账回填
+    # （不回填不影响记账，字段缺省即可区分「未对账」与「零成本」）。
+    row["cost"] = None
     try:
         LEDGER.parent.mkdir(parents=True, exist_ok=True)
         # 单行原子追加；并发由 OS append 原子性兜底（POSIX < PIPE_BUF；Windows 以 O_APPEND 打开）

@@ -2,13 +2,22 @@
 
 - 2026-12-13 会话Legion提炼线（sess_bd154bc9）v1.15 反哺批（母仓反哺——水位线 v1.15 对照锚+派发记账钩子 v0.6〔E54 契约漂移根修版〕+matcher 增 SendToSession+test-dispatch-ledger 红绿 21 案+变异 7/7 实证+claim-gate E64 F-016 回灌版；本仓提交权=提炼线反哺租约，所有者重信清单随批呈母仓）:
   write-set: AGENTS.md; scripts/legion/posttooluse-dispatch-ledger.py; scripts/legion/test-dispatch-ledger.py; scripts/legion/claim-gate.py; .zcode/config.json; CLAIMS.md
-  base: df04d301
+  base: a889ed06（2026-12-13 夜工令批全量账本维护前移）
   轮末状态：在途（提交即划账）
 - 2026-12-13 会话Legion提炼线（sess_bd154bc9）水位线 v1.16 对照锚批（#115 收敛批下发，单件 AGENTS.md）:
   write-set: AGENTS.md; CLAIMS.md
-  base: 05e768d9
+  base: a889ed06（2026-12-13 夜工令批全量账本维护前移）
+  轮末状态：在途（提交即划账）
+- 2026-12-13 会话Legion提炼线（sess_bd154bc9）A2 派发账意图四元组批（ASI03 intent binding——钩子 v0.8：subject/audience/purpose/session 四元组入账；脚本字节变更=工作区信任失效，重信一次点击随所有者下次开该仓会话）:
+  write-set: scripts/legion/posttooluse-dispatch-ledger.py; CLAIMS.md
+  base: a889ed06
   轮末状态：在途（提交即划账）
 ## 活跃声明
+
+- 2026-12-13 会话supervisor-night（夜工令执行线——中央巡检 #107 所有者夜工令：①E8~E12 账本核实已收官不重做（c7267f07/91ed2cf5 三件齐）②真实待办 E7+E14 两线开工 ③E5 遵令不动 ④节拍禁静默超 2h）
+  base: a889ed06（2026-12-13 夜工令批前移——E5 停派批 a889ed06 推进基线）
+  write-set: docs/通信板.md; CLAIMS.md; docs/legion/任务账本.md
+  轮末状态：在途（E7/E14 句柄派发）
 
 - 2026-12-13 会话supervisor-verify3（E5 句柄 2 验收+句柄 3 重派登记——6/70 已发独立复验、graph 3 次超时红线停手零污染、断点驱动 ci/state/e5-publisher.py 交付；领地=CLAIMS+板行）
   base: 8d3f4e9e
