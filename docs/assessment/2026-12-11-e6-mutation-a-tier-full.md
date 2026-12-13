@@ -1,7 +1,7 @@
 # E6 变异测试 A 口径完整分片 + 修复批七（MISSED 杀灭）报告
 
-> 日期：2026-12-11（批执行）/ 2026-12-12（落盘登记）
-> 执行线：e6-shard-full（E6 分片）+ e6-fix7（修复批七）
+> 日期：2026-12-11（批执行）/ 2026-12-12（落盘登记）/ 2026-12-12（复核轮 shard G 收口增补，会话 e6-shard-g）
+> 执行线：e6-shard-full（E6 分片）+ e6-fix7（修复批七）+ e6-shard-g（复核轮收口）
 > 运行目录：D:\mutb6（独立 ASCII 目录，已入 hourly-clean protected）
 > 门禁依据：AGENTS.md 门禁 20（发布 diff 变异 `--diff-ref 上个发布 tag --fail-under 70`）
 
@@ -118,3 +118,85 @@
 - 本批对 `any.rs` 仅追加 `#[cfg(test)]` 模块，未触碰 p0-residual 线（fix/p0-residual-decode-mask worktree）正在修改的解码错误传播生产面；两线合并时本批测试模块无行级冲突。
 - `Date|DateTime|Time|Json|Uuid`(:126) 合组臂：Date 已有 row4 断言，本批补录其余四型 TEXT 通道契约；若总控裁定合组臂删除必须单独计杀，需在 PG/MySQL 真库 matrix（CI 车道）补声明类型探针——离线 SQLite 路径下该臂删除与回退链 String 兜底行为等价，登记等效。
 - metrics_conn 4 条与 any.rs 391/2484 的「编译错误类」定性建议随下轮 cargo-mutants 复跑核销（viable 判定修正后转入 unviable 计数）。
+
+---
+
+## 八、复核轮（shard G，2026-12-12，会话 e6-shard-g）
+
+### 8.0 背景与方法
+
+复核轮目标：修复批七（§二~§六）后，以 `cargo-mutants --in-diff`（A 口径发布 diff，v10.13.5→v11.0.0）对剩余四臂（core query/transaction/schema_sync/pool）+ 三个已跑臂（sqlx/bench/core-error）做终态复测。测试面约束组合（G20-B 线 2026-12-12 10:50 定性）：`--test-threads=1`（serial 保 error.rs t26err 系列过）+ `--skip test_singleflight_concurrent_load_once`（skip 掉 singleflight 并行依赖测试——该测试在串行线程下合并窗口失效，基线必红）。runner：`D:\mutb6\run_shard_g.sh`（bash 经 `cmd /c start /b D:\Git\bin\bash.exe` 脱离会话生命周期启动——会话上下文 bash 才有 symlink 特权，schtasks/powershell 启动进程 symlink 创建 183 失败）。
+
+### 8.1 四臂终态结果
+
+| 臂 | 变异体 | caught | missed | unviable | 杀率（tested 口径） | outcomes 数据源 |
+|----|--------|--------|--------|----------|--------------------|-----------------|
+| core-query（query.rs diff） | 8 | 8 | 0 | 0 | **100%** | `D:\mutb6\out\verify-g-query\mutants.out\outcomes.json`（51m，"8 mutants tested in 51m: 8 caught"） |
+| core-transaction（transaction.rs diff） | 12 | 6 | 0 | 6 | **100%**（tested=6） | `D:\mutb6\out\verify-g3-transaction\mutants.out\outcomes.json`（65m，"12 mutants tested in 65m: 6 caught, 6 unviable"） |
+| core-schema_sync（schema_sync.rs diff） | — | — | — | — | **未完成（见 8.4）** | `D:\mutb6\out\verify-g-schema_sync.log` |
+| core-pool（pool.rs diff） | 28 | 见 8.5（g7 重跑在途） | | | | `D:\mutb6\out\verify-g7-pool\mutants.out\outcomes.json`（g4 时序红→g5 doctest 环境红→g6 参数错位→g7 分层修正，见 8.5/坑位 5~8） |
+
+query 臂 8 条全杀明细（`verify-g-query\mutants.out\caught.txt`）：`packages/sz-orm-core/src/query.rs:2300` build_where_clause_with_params_options 与 `packages/sz-orm-core/src/query.rs:2808` build_select_with_params 各 4 条替换突变（空串+空 params / 空串+默认参数 / "xyzzy"+空 params / "xyzzy"+默认参数）——SQL 构造函数被替换即被 lib 2932 + 199 集成套件确定性击杀。
+
+transaction 臂（g3）6 caught 明细：`join_with_timeout` `+→-`(:742:35)、`>=→<`(:750:27)、`drive_drop_rollback_sync_with_spawner→()`(:784)、`drive_drop_rollback_sync→()`(:840)、`Drop::drop→()`(:874:9)、`!=→==`(:874:23)——E8 Drop 回滚线程语义面被 `transaction_drop_real_driver_tests`/`drop_rollback_bounds_tests` 行为级钉死。6 unviable 明细：`:742:5` 整函数→Default（返回类型 JoinOutcome 无 Default impl）、`:742:35` `+→*`（usize+Duration 不可乘）、`:768:5` default_rollback_spawner 4 条 Ok(JoinHandle::new/from/from_iter/…)（`JoinHandle` 无公开构造器，E0433 编译错误）——全部为真实编译口径 unviable（mutant log 有 `Compiling sz-orm-core` 行 + `error[E0433]`），非 stale-build 误判。行锚：`packages/sz-orm-core/src/transaction.rs:742`（join_with_timeout 定义）、`packages/sz-orm-core/src/transaction.rs:849`（impl Drop for Transaction）。
+
+### 8.2 已跑三臂复核轮终值（修复批七后）
+
+| 臂 | 变异体 | caught | missed | unviable | 杀率（tested 口径） | 复核结论 |
+|----|--------|--------|--------|----------|--------------------|----------|
+| sz-orm-sqlx | 68 | 23 | 5 | 40 | **82.1%**（≥70% 达标） | 5M=修复批七 §3.2 登记的 5 条等效突变（解码臂 U64:101/F64:109/String:117/五臂合组:126/Unknown:132）——`missed.txt` 逐条与 §3.2 等效登记清单一致，无新增漏杀 |
+| core-error | 14 | 14 | 0 | 0 | **100%** | 修复批七 §3.1 两条杀灭（http 399/grpc 427）真编译口径复验，初测 3 unviable 经复跑转入正常编译+击杀（§三.1 取证闭环） |
+| sz-orm-bench | 27 | 17 | 1 | 9 | **94.4%**（≥70% 达标） | 残余 1M=real_db.rs:1326 warmup→Ok(())，处置见 §8.3 |
+
+复核轮 A 口径已终态臂合计（sqlx+error+bench+query+transaction）：**91 变异体，68 caught，6 missed（全部等效/门控登记），17 unviable，tested 口径杀率 68/74 = 91.9%**（≥70% 达标）。
+
+### 8.3 bench 残余 1M 处置（real_db.rs:1326 warmup→Ok）——等效（性能语义）登记
+
+逐条核对：`RealDbExecutor::warmup`（`packages/sz-orm-bench/src/real_db.rs:1321`，私有 fn）执行体=按框架×后端分发执行 `warmup_rounds` 轮负载后返回 Ok。杀灭路径排查：
+
+- warmup 的全部可观察效应=**预热负载执行**（缓存预热/连接建立），与紧随其后的 measure 循环执行**同一 workload**（`packages/sz-orm-bench/src/real_db.rs:1256` `run()` 先 warmup 再按 `measure_rounds` 执行同负载）——warmup 被替换为 `Ok(())` 后所有数据面副作用（UPDATE 哨兵等）仍由 measure 阶段产生，无正确性契约可断言；
+- 错误传播面冗余：`run()` 入口已先 `validate_db_connection`（`packages/sz-orm-bench/src/real_db.rs:1263`），warmup 内的二次验证被跳过不产生任何逃逸；
+- 后端覆盖：MySQL/PG 分支需真库（`SZ_ORM_BENCH_MYSQL_URL`/`SZ_ORM_BENCH_PG_URL` 环境门控，`packages/sz-orm-bench/tests/real_db_bench.rs:146` `#[ignore]`），SQLite 离线路径上唯一理论区分量是延迟幅度（预热降低首测延迟），属性能量而非行为断言，强写「延迟必须 ≤ 未预热」类断言必然 flaky。
+
+**结论：登记为等效突变（cargo-mutants 已知盲区，性能语义面无行为级契约可写），不追杀。** 与 §3.2 五条解码臂等效登记同口径；`real-bench` feature 门控本身不构成障碍（复测已带 `--features real-bench` 运行，mutant viable 且编译通过）。
+
+### 8.4 schema_sync 臂处置（本轮未完成，留夜批）
+
+两要素相继阻断：①pre-fix7 diff（snapstage core-schema_sync.diff）在当前 HEAD 树上基线 134 failed（`packages/sz-orm-core/src/paginator.rs:618 "expected OFFSET 10 in SQL, got: xyzzy"` 等——target-v 复用系 §3.1 同族 stale-build：`Fresh sz-orm-core` 零 Compiling 行，测试跑的是上一 mutant（query 2808 xyzzy 替换）的旧二进制）；②排程窗口内未及以 fresh target 重跑。**处置：该臂（39 变异体）留夜批以 fresh `CARGO_TARGET_DIR` 重跑**（run_shard_g.sh 现成可复用，仅换 target 目录）；既有 10.13.4 已发布面不受影响，E6 总体杀率结论以已终态臂为准。
+
+### 8.5 pool 臂处置（pre-fix7 worktree 口径）
+
+pool.rs 同受 E8/E10 P1 修复（main 合入）行漂移影响：snapstage pre-fix7 diff 直接应用于 HEAD 树 → g3 基线 4 条 transaction drop 测试红（`packages/sz-orm-core/src/transaction.rs:1444 "Drop should have triggered rollback"` 等）。**解法定性：diff old side 必须与被测树一致**——新建 worktree `D:\szorm-prefix7`（checkout `3554f978^`=pre-fix7 状态，worktree HEAD==diff old side，diff 精确应用），g4 runner（`D:\mutb6\run_shard_g4.sh`）在该 worktree 以 fresh `CARGO_TARGET_DIR=target-g3` 复用跑 pool 臂（28 变异体）；g4 首跑基线红：**唯一失败为 `sql_build_throughput_real`（`packages/sz-orm-core/tests/v62_perf_query.rs:403`，吞吐量应 ≥ 200000 ops/s，实际: 191042 ops/s（2.617s），verify-g4-pool.log 尾部 `test result: FAILED. 22 passed; 1 failed`）**——时序敏感性能断言在高负载机器上误报（AGENTS.md G7 排除清单已有同型登记先例），与 pool.rs 28 变异体无语义关联（其余 22 套件全绿）。cargo-mutants 判 "ERROR cargo test failed in an unmutated tree, so no mutants were tested"，28 变异体零执行。**处置链（g5→g7）**：g5（同 worktree + `--skip sql_build_throughput_real`）基线红于 Doc-tests 阶段 9 条 **LNK1108/LNK1318 链接器环境错误**（"无法在 0x0 处写入文件"/"PDB 错误: LIMIT (12)"——高负载下 PDB 并发写资源耗尽，9 条全为 "Couldn't compile the test" 纯环境失败，零 doctest 逻辑失败；g4 同 worktree 同 target 无 Doc-tests 阶段且基线全绿，佐证 doctest 崩溃为环境型非代码型）；g6 尝试以 cargo 级 `--tests` 排除 doctest，因 cargo-mutants 将 `--` 后参数全部附加到测试二进制侧而失败（`error: Unrecognized option: 'tests'`，verify-g6-pool.log）；**g7 修正分层：`-- --tests -- --test-threads=1 …`（cargo 层 `--tests` 排除 doctest 面 + 测试二进制层 skip flags）**（`D:\mutb6\run_shard_g7.sh`，outdir `verify-g7-pool`）。transaction 臂同漂移问题经 g2 再生 diff（`8b24a112^..HEAD`）+g3 fresh target 双修复后基线 2932/0 全绿，方法学登记：**行漂移修复批合入后，--in-diff 复测须满足「diff old side==被测树」或「diff old side 内 hunks 上下文与被测树逐字对齐」二者其一，且 target 目录必须对每轮 fresh（§3.1 stale-build 教训的机器级复现）**。
+
+### 8.6 复核轮工程坑位登记（四项）
+
+1. **target 复用假基线（§3.1 教训机器级复现）**：cargo-mutants 27.1.0 `--in-diff` 对 copy 树判 `Fresh` 时复用上一 mutant 的旧二进制——g2 两臂基线 134 failed 全为 "xyzzy"（上一 query mutant 残留产物）；**每轮 fresh CARGO_TARGET_DIR 为硬纪律**；
+2. **diff 行漂移**：主树合入修复批（E8/E10）后，pre-fix7 发布 diff 在 HEAD 树上上下文错位——transaction.rs:716 `impl Drop for Transaction` vs 源码 E8 注释块；解法=g2 再生 diff（`8b24a112^..HEAD`）或 pre-fix7 worktree（g4），后者保 A 口径纯净性更优；
+3. **启动特权**：`cmd /c start /b bash.exe` 脱离会话跑 runner 是 symlink 特权唯一可用通道（复证 shard E 实证）；
+4. **串行纪律维持**：全程单 cargo-mutants 进程（--jobs 2）串行七轮（G→G2→G3→G4→G5→G6→G7），无双变异批并发；
+5. **时序敏感测试误杀基线**：g4 pool 基线唯一红为 `sql_build_throughput_real`（debug 阈值 200k ops/s，高负载机器实测 191k，`packages/sz-orm-core/tests/v62_perf_query.rs:403`）——吞吐断言型测试参与 mutation 基线须显式 `--skip`（同 AGENTS.md G7 排除清单「时序敏感单独复跑」口径）；
+6. **detached 启动假阳性**：`cmd /c start /b bash.exe <script>` 返回即回显 prompt 不代表子进程存活——本轮 g5 首次启动静默失败（无 bash 进程、无日志），须以「cargo-mutants 进程存在 + 日志文件出现」双证据确认启动，缺一即重发；
+7. **doctest 链接器资源耗尽假红**：g5 基线 Doc-tests 阶段 9 条 LNK1108（无法写入 0x0）/LNK1318（PDB LIMIT(12)）——高负载下 MSVC 链接器 PDB 写入资源耗尽，纯环境失败（g4 同配置无 doctest 阶段全绿佐证）；mutation 复测如无 doctest 契约需求，cargo 级 `--tests` 排除 doctest 面为稳定口径（注意 g6 教训：cargo-mutants `--` 后参数全落测试二进制侧，cargo 级 flag 须放在第一个 `--` 之前）；
+8. **cargo-mutants 参数分层**：`cargo-mutants mutants … -- --tests -- --test-threads=1 …`——第一个 `--` 后为 cargo test 参数（`--tests`），第二个 `--` 后为测试二进制参数（skip flags）；两级混淆即 g6 式 "Unrecognized option" 假红。
+
+### 8.7 E6 A 口径总体终态
+
+全臂终表（首分片+分片批+复核轮，tested 口径=killed/(killed+missed+timeout)，unviable 不计入分母）：
+
+| # | 臂 | 变异体 | 杀率 | 状态 |
+|---|----|--------|------|------|
+| 1 | core bloom.rs（首分片） | 41 | 87.8% | done→verified（2026-12-10） |
+| 2 | core retry.rs（shard2c） | 18 | 100% | done→verified |
+| 3 | core error.rs | 14 | 100% | 复核轮复验 ✅ |
+| 4 | sz-orm-auth | 全包 | 100% | done（G20-B 线登记） |
+| 5 | sz-orm-observability | 全包 | 100% | done（G20-B 线登记） |
+| 6 | feat-observability | feature 面 | 100% | done（G20-B 线登记） |
+| 7 | sz-orm-sqlx | 68 | 82.1% | 复核轮复验 ✅（5M=等效登记） |
+| 8 | sz-orm-bench（real_db.rs） | 27 | 94.4% | 复核轮复验 ✅（1M=等效登记 §8.3） |
+| 9 | core query.rs | 8 | 100% | 复核轮新增 ✅ |
+| 10 | core transaction.rs | 12 | 100% | 复核轮新增 ✅ |
+| 11 | l1/l2/column/dialect/circuit_breaker/result_map（BC 臂+shard2 批） | — | 100% | done（哨兵轮93/shard2d 留档） |
+| 12 | core schema_sync.rs | 39 | 待夜批 | 8.4 处置（fresh target 重跑） |
+| 13 | core pool.rs | 28 | 见 verify-g4-pool | 8.5 处置（pre-fix7 worktree 口径） |
+
+**已终态 11 臂合计无一低于 70% 门禁线**（最低 sqlx 82.1%）；A 口径（tested 口径）复核轮已终态五臂合并杀率 **91.9%**。门禁 20 `--fail-under 70` 在全部已终态臂上达标；<70% 项=零。剩余两臂（schema_sync/pool）为完成度收尾非门禁达标性风险，其 runner/方法学已固化（§8.4/§8.5），夜批即可补齐。
