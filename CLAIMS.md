@@ -2,7 +2,7 @@
 
 - 2026-12-13 会话Legion提炼线（sess_bd154bc9）v1.15 反哺批（母仓反哺——水位线 v1.15 对照锚+派发记账钩子 v0.6〔E54 契约漂移根修版〕+matcher 增 SendToSession+test-dispatch-ledger 红绿 21 案+变异 7/7 实证+claim-gate E64 F-016 回灌版；本仓提交权=提炼线反哺租约，所有者重信清单随批呈母仓）:
   write-set: AGENTS.md; scripts/legion/posttooluse-dispatch-ledger.py; scripts/legion/test-dispatch-ledger.py; scripts/legion/claim-gate.py; .zcode/config.json; CLAIMS.md
-  base: 7a3f396b
+  base: df04d301
   轮末状态：在途（提交即划账）
 ## 活跃声明
 

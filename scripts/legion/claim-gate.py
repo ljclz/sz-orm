@@ -33,6 +33,9 @@ E38 投递适配（惠店云 2026-12-11，所有者批准）：①「## 已收�
 历史区命名差异——E37 根修同源）；②write-set 全角冒号[：:]吞行修；③release 划账子命令。
     F-016（2026-12-13 自 market 回灌）：release 划账状态行冒号扩 [：:] 双兼容——
     半角「轮末状态:」条目此前 release 永不命中（与 parse_claims done 检测同口径）。
+    F-017（2026-12-13 #109 装机）：precommit 基线核销面收窄——只对与暂存集
+    相交的租约硬拦，不相交租约 base 过期降 WARN 不拦（E63 多线活锁根治；
+    红绿双证：不相交过期 rc=0+WARN、相交过期 rc=1）。
 """
 import argparse
 import fnmatch
@@ -465,14 +468,24 @@ def cmd_precommit(args) -> int:
             print(f"CLAIM-GATE FAIL: 暂存触碰禁改清单（会话{e['session']}）——{hit_banned[:5]}", file=sys.stderr)
             return 1
     # 基线核销（K1：对每个命中条目逐个核销；同一文件多租约命中时全核销）
+    # #109（E63 活锁根修，2026-12-13 提炼线 sess_bd154bc9，所有者「装机前按豁免口径过」改为当轮装机）：
+    # 校验面收窄——只对「write-set 与本次暂存集相交」的租约做基线硬拦；
+    # 不相交租约的 base 过期降 WARN（列名+投递提醒，不拦）。治「任一他线租约
+    # 过期拦全部会话提交」的多线提交活锁（提炼线一晚被第三方租约拦 4 次实锚）。
+    staged_pats = [f.replace("\\", "/") for f, _ in covered if _ is None] + \
+                  [f.replace("\\", "/") for f, _ in covered if _ is not None]
     try:
         head = _git("rev-parse", "HEAD", cwd=args.cwd)[:12]
     except RuntimeError:
         head = None
+    warn_stale = []
     for e in {id(x): x for _, x in covered if x}.values():
         if not e["base"] or head is None:
             continue
         allowed = [p for p in e["write_set"] if not p.startswith("!")]
+        # #109：不相交租约不硬核销（其基线过期与本次提交无关）
+        if not any(intersect(f, allowed) for f in staged_pats):
+            continue
         try:
             # F8 修法②（v0.9，cg1 批）：核销改一次 git log --name-only 求交
             # （O(commits)），skip=CLAIMS.md 自指豁免（F-2026-12-07 修法①语义不变）；
@@ -484,6 +497,24 @@ def cmd_precommit(args) -> int:
             print(f"CLAIM-GATE FAIL: 会话{e['session']}声明基线过期——write-set 内 {stale[:3]} 在 "
                   f"base={e['base']} 之后有他人提交，重读 CLAIMS 后把 base 前移重登记", file=sys.stderr)
             return 1
+    # #109：不相交租约的基线体检降 WARN（提交不被拦，提醒其所有者会话自清）
+    if head is not None:
+        staged_norm = {f.replace("\\", "/") for f in staged}
+        for e in active:
+            if not e["base"]:
+                continue
+            allowed = [p for p in e["write_set"] if not p.startswith("!")]
+            if any(intersect(f, allowed) for f in staged_norm):
+                continue  # 相交面已在上方硬核销
+            try:
+                stale = _stale_conflicts(allowed, e["base"], head, args.cwd, skip=claims_file)
+            except RuntimeError:
+                continue
+            if stale:
+                warn_stale.append((e["session"], stale[:2]))
+        for sess, s in warn_stale:
+            print(f"CLAIM-GATE WARN: 会话{sess}租约 base 过期（不相交，不拦本提交）——{s}；"
+                  f"该会话请自前移 base（#109 收窄）", file=sys.stderr)
     print(f"CLAIM-GATE OK: {len(staged)} 文件全被活跃租约覆盖（命中 {len({id(x) for _, x in covered if x})} 条），基线核销通过")
     return 0
 
