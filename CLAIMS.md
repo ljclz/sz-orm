@@ -10,6 +10,11 @@
   轮末状态：在途（提交即划账）
 ## 活跃声明
 
+- 2026-12-13 会话supervisor-verify3（E5 句柄 2 验收+句柄 3 重派登记——6/70 已发独立复验、graph 3 次超时红线停手零污染、断点驱动 ci/state/e5-publisher.py 交付；领地=CLAIMS+板行）
+  base: 8d3f4e9e
+  write-set: CLAIMS.md; docs/通信板.md
+  轮末状态：在途（登记+重派）
+
 - 2026-12-13 会话E5-publish-resume（E5 解冻执行——所有者 12-13 三裁定：①E5-publish 解冻，crates.io v11.0.0 继续——剩余 68 包按原 12 拓扑批序发布（429 限流预案照旧）+发布后逐包 API 核实回执；已实发 adaptive/ai-designer 两包维持不 yank（F12 销项）②ghp_ 令牌不轮换（销项）③单一总控不变；原暂不发布冻结令作废
   base: 0e677f35
   write-set: docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md; docs/通信板.md; ci/state/e5-publisher.py; ci/state/e5-publish-results.json; ci/state/publish-verify-baseline.json
