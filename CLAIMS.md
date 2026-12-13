@@ -5,7 +5,7 @@
 - 2026-12-13 会话supervisor-takeover（接管后首轮——勘察线 07:49 交接段七项未竟清点与处置：①1abcf940 已在 origin/main 祖先②e6-shard-g 报告增补代提交（其租约收官产出遗留，条款 9 代核验）③哨兵线两文件收官④E7/E14 半成品+⑥F12+⑦ghp_ 轮换待晨批⑤F11 观察；基准 49ea152a）
   base: 49ea152a
   write-set: docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/role-memory-哨兵.md; docs/legion/哨兵巡检提示词.md; CLAIMS.md; docs/通信板.md
-  轮末状态：在途（代提交+收官小件）
+  轮末状态：收官（七项清点处置完成(1abcf940 祖先闭环/报告增补代提交/哨兵线收官/余项晨批单),划账随本批）
 - 2026-12-13 会话sess_0a6a0ccf总控续任三（**让位移交 sess_da332199**——所有者 2026-12-13 裁定：本会话系 Legion 侧误判「失联」后新建的续任会话，不该存在；原总控 sess_da332199 才是 sz-orm 总控）
   base: 6ca2f891（2026-12-13 02:5x 前移——本线接管对账批 6ca2f891 自推进，claim-gate 指引重登记；收尾小件随批）
   write-set: CLAIMS.md; docs/通信板.md; docs/legion/role-memory-总控.md; docs/legion/role-memory-哨兵.md; docs/legion/哨兵巡检提示词.md; docs/legion/任务账本.md; docs/legion/发现清单.md; AGENTS.md; scripts/ci/poll_runner.py; scripts/legion/claim-gate.py; scripts/legion/patrol-check.py; .gitignore; publish-log.jsonl
