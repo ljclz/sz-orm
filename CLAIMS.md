@@ -4,12 +4,16 @@
   write-set: AGENTS.md; scripts/legion/posttooluse-dispatch-ledger.py; scripts/legion/test-dispatch-ledger.py; scripts/legion/claim-gate.py; .zcode/config.json; CLAIMS.md
   base: df04d301
   轮末状态：在途（提交即划账）
+- 2026-12-13 会话Legion提炼线（sess_bd154bc9）水位线 v1.16 对照锚批（#115 收敛批下发，单件 AGENTS.md）:
+  write-set: AGENTS.md; CLAIMS.md
+  base: 0e677f35
+  轮末状态：在途（提交即划账）
 ## 活跃声明
 
 - 2026-12-13 会话E5-publish-resume（E5 解冻执行——所有者 12-13 三裁定：①E5-publish 解冻，crates.io v11.0.0 继续——剩余 68 包按原 12 拓扑批序发布（429 限流预案照旧）+发布后逐包 API 核实回执；已实发 adaptive/ai-designer 两包维持不 yank（F12 销项）②ghp_ 令牌不轮换（销项）③单一总控不变；原暂不发布冻结令作废
-  base: 2e186e1c
-  write-set: docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md; docs/通信板.md
-  轮末状态：在途（句柄 1）
+  base: 0e677f35
+  write-set: docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md; docs/通信板.md; ci/state/e5-publisher.py; ci/state/e5-publish-results.json; ci/state/publish-verify-baseline.json
+  轮末状态：在途（句柄 2——crates.io 发布执行中，base 2e186e1c）
 - 2026-12-13 会话supervisor-takeover（接管后首轮——勘察线 07:49 交接段七项未竟清点与处置：①1abcf940 已在 origin/main 祖先②e6-shard-g 报告增补代提交（其租约收官产出遗留，条款 9 代核验）③哨兵线两文件收官④E7/E14 半成品+⑥F12+⑦ghp_ 轮换待晨批⑤F11 观察；基准 49ea152a）
   base: 49ea152a
   write-set: docs/assessment/2026-12-11-e6-mutation-a-tier-full.md; docs/legion/role-memory-哨兵.md; docs/legion/哨兵巡检提示词.md; CLAIMS.md; docs/通信板.md
