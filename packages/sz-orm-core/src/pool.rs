@@ -690,6 +690,13 @@ impl PooledConnection {
     /// 另：命中路径整体纳入 `query_timeout`（闭包内原本只有 30s acquire 超时，
     /// fetch 阶段无任何时限）。
     ///
+    /// E7（2026-12-13，红队 6.5 P2）：命中路径失败/超时回落本地执行——内层
+    /// sqlx 池饱和时，命中闭包需额外一条内层连接会遭 30s acquire 超时（或
+    /// 任意命中执行错误），而本地连接本可成功执行同一 SQL。命中 `Err` 或
+    /// `query_timeout` 触发时不再把错误抛给调用方，而是回落本地
+    /// `query_with_params`（语义与命中前一致，仅失去句柄复用；命中执行失败
+    /// 的降级已由缓存层 `record_degradation` 计数）。
+    ///
     /// 句柄生命周期：`conn_id` 为一次性标识（`NEXT_POOLED_CONN_ID` 自增，
     /// 仅 `PooledConnection::new` 赋值、不回写复用），连接关闭时经
     /// `close_connection` → `invalidate_conn` 淘汰；回池不移除，但桶键不会
@@ -708,15 +715,28 @@ impl PooledConnection {
         );
         let cache = cache.filter(|_| handles_safe);
         if let Some(cache) = cache {
+            // E7（2026-12-13，红队 6.5 P2）：命中路径失败/超时不抛给调用方，
+            // 回落本地 `query_with_params`——内层 sqlx 池饱和时命中闭包需额外
+            // 一条内层连接会遭 acquire 超时，而本地连接本可成功执行同一 SQL；
+            // 回落语义与命中前一致（降级为失去句柄复用，degradations 已由
+            // 缓存层在闭包 Err 时计数）。
             let lookup = match self.query_timeout {
-                Some(t) => tokio::time::timeout(t, cache.get_or_prepare(self.conn_id, sql, params))
-                    .await
-                    .map_err(|_| crate::DbError::QueryTimeout(t))?,
+                Some(t) => {
+                    match tokio::time::timeout(t, cache.get_or_prepare(self.conn_id, sql, params))
+                        .await
+                    {
+                        Ok(lookup) => lookup,
+                        // 命中超时：回落本地执行（不再包装为 QueryTimeout 抛出）
+                        Err(_) => return self.query_with_params(sql, params).await,
+                    }
+                }
                 None => cache.get_or_prepare(self.conn_id, sql, params).await,
             };
-            match lookup? {
-                PreparedLookup::Hit(rows) => return Ok(rows),
-                PreparedLookup::Miss => {
+            match lookup {
+                Ok(PreparedLookup::Hit(rows)) => return Ok(rows),
+                // 命中执行失败：回落本地执行（缓存层已 record_degradation）
+                Err(_) => return self.query_with_params(sql, params).await,
+                Ok(PreparedLookup::Miss) => {
                     // Task 12（F-13）：Miss 时从适配器获取执行闭包并存入缓存
                     //（默认能力返回 None → 直接执行，不存句柄，语义不变）。
                     // 表提取失败不影响执行（存空表清单，仅缺表级失效索引）。
@@ -3863,6 +3883,136 @@ mod tests {
             "safe conditions must keep using the cached handle"
         );
         assert!(rows.is_empty(), "cached closure result must be returned");
+    }
+
+    // === E7（2026-12-13，红队 6.5 P2）：命中路径失败/超时回落本地执行 ===
+    //
+    // 内层 sqlx 池饱和时，命中闭包需额外一条内层连接 → 30s acquire 超时
+    // （或任何命中执行错误），而本地连接本可成功执行同一 SQL。修复前
+    // `query_prepared` 直接 `lookup?` 把命中路径错误抛给调用方；修复后
+    // 命中失败回落本地 `query_with_params`（语义与命中前一致，仅失去复用）。
+
+    #[cfg(feature = "prepared-stmt-cache")]
+    fn failing_exec_fn() -> crate::prepared_cache::ExecuteFn {
+        Arc::new(|_params: &[crate::value::Value]| {
+            Box::pin(async { Err(DbError::PoolError(crate::PoolError::Timeout)) })
+                as std::pin::Pin<
+                    Box<
+                        dyn std::future::Future<Output = Result<QueryRows, DbError>>
+                            + Send
+                            + 'static,
+                    >,
+                >
+        })
+    }
+
+    /// 命中闭包执行失败（模拟内层池饱和 acquire 超时）：必须回落本地连接
+    /// 成功返回数据，而不是把命中错误抛给调用方。
+    #[cfg(feature = "prepared-stmt-cache")]
+    #[tokio::test]
+    async fn prepared_cache_hit_failure_falls_back_to_local_execution() {
+        let config = PoolConfigBuilder::new().max_size(5).build().unwrap();
+        let pool = Pool::new(config, Arc::new(MockConnectionFactory)).unwrap();
+        let Some(cache) = pool.prepared_cache().cloned() else {
+            return; // 环境显式关闭（SZ_ORM_PREPARED_CACHE=0）
+        };
+        let mut conn = pool.acquire().await.unwrap();
+        cache.store_handle(
+            conn.prepared_conn_id(),
+            "SELECT id FROM users",
+            vec!["users".into()],
+            failing_exec_fn(),
+        );
+        let rows = tokio::time::timeout(Duration::from_secs(5), async {
+            conn.query_prepared("SELECT id FROM users", &[]).await
+        })
+        .await
+        .expect("E7 fast-fail: fallback must happen, not propagate the hit error");
+        let rows = rows.expect("hit failure must fall back to local execution, which succeeds");
+        assert_eq!(rows.len(), 1, "fallback query must return local result");
+        assert_eq!(rows[0].get("id"), Some(&crate::value::Value::I64(1)));
+        // 降级统计必须记录（命中失败经 degradations 计数，供观测）
+        let stats = pool.prepared_cache_stats().unwrap();
+        assert_eq!(stats.degradations, 1, "hit failure must record degradation");
+    }
+
+    /// 命中闭包挂起超过 query_timeout（模拟内层池饱和排队）：必须回落本地
+    /// 连接成功返回数据，而不是抛 QueryTimeout（本地本可成功）。
+    #[cfg(feature = "prepared-stmt-cache")]
+    #[tokio::test]
+    async fn prepared_cache_hit_timeout_falls_back_to_local_execution() {
+        let config = PoolConfigBuilder::new()
+            .max_size(5)
+            .query_timeout(Duration::from_millis(50))
+            .build()
+            .unwrap();
+        let pool = Pool::new(config, Arc::new(MockConnectionFactory)).unwrap();
+        let Some(cache) = pool.prepared_cache().cloned() else {
+            return;
+        };
+        let mut conn = pool.acquire().await.unwrap();
+        let hang_exec_fn: crate::prepared_cache::ExecuteFn =
+            Arc::new(|_params: &[crate::value::Value]| {
+                Box::pin(std::future::pending())
+                    as std::pin::Pin<
+                        Box<
+                            dyn std::future::Future<Output = Result<QueryRows, DbError>>
+                                + Send
+                                + 'static,
+                        >,
+                    >
+            });
+        cache.store_handle(
+            conn.prepared_conn_id(),
+            "SELECT id FROM users",
+            vec!["users".into()],
+            hang_exec_fn,
+        );
+        let started = std::time::Instant::now();
+        let rows = tokio::time::timeout(Duration::from_secs(5), async {
+            conn.query_prepared("SELECT id FROM users", &[]).await
+        })
+        .await
+        .expect("E10 fast-fail: fallback must happen, not hang until CI timeout");
+        let rows = rows.expect("hit timeout must fall back to local execution, which succeeds");
+        assert!(
+            started.elapsed() < Duration::from_secs(4),
+            "fallback must complete promptly after hit timeout, took {:?}",
+            started.elapsed()
+        );
+        assert_eq!(rows.len(), 1, "fallback query must return local result");
+    }
+
+    /// 命中成功路径不受回落改动影响：句柄结果照常返回（守卫回归）。
+    #[cfg(feature = "prepared-stmt-cache")]
+    #[tokio::test]
+    async fn prepared_cache_hit_success_path_unaffected_by_fallback() {
+        let config = PoolConfigBuilder::new().max_size(5).build().unwrap();
+        let pool = Pool::new(config, Arc::new(MockConnectionFactory)).unwrap();
+        let Some(cache) = pool.prepared_cache().cloned() else {
+            return;
+        };
+        let mut conn = pool.acquire().await.unwrap();
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        cache.store_handle(
+            conn.prepared_conn_id(),
+            "SELECT id FROM users",
+            vec!["users".into()],
+            counting_exec_fn(calls.clone()),
+        );
+        let rows = conn
+            .query_prepared("SELECT id FROM users", &[])
+            .await
+            .unwrap();
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "hit path must still execute the cached closure exactly once"
+        );
+        assert!(rows.is_empty(), "hit result must be returned unchanged");
+        let stats = pool.prepared_cache_stats().unwrap();
+        assert_eq!(stats.hits, 1, "hit must still be recorded as hit");
+        assert_eq!(stats.degradations, 0, "hit must not record degradation");
     }
 
     // === 存活变异体补杀测试（2026-09-26 审计 G20 移交项）===

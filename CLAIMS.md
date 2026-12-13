@@ -1,5 +1,10 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-13 会话E7-prepared-fallback2（E7 续作——prepared 命中回落本地执行：内层 sqlx 池饱和时命中路径需额外连接遭 30s QueryTimeout 而本地本可成功；改「命中失败/超时回落本地 query_with_params」；TDD 红态基线 20 过 2 红→实现→22 全绿；三参 max_turns=35/idle_timeout=45min/budget=软警告）
+  base: 993cd1ce
+  write-set: packages/sz-orm-sqlx/**; packages/sz-orm-core/src/pool.rs; CLAIMS.md; docs/通信板.md
+  轮流写声明（#34 预检处置）：CLAIMS.md 与提炼线（sess_bd154bc9）活跃租约相交系账本单文件面共享——本条目仅追加自块+收官改写自身状态行，不触碰提炼线条目；提炼线如需同窗写 CLAIMS 以前置读+追加方式轮流写
+  轮末状态：在途（实现+验证已全绿，登记后提交划账）
 - 2026-12-13 会话Legion提炼线（sess_bd154bc9）v1.15 反哺批（母仓反哺——水位线 v1.15 对照锚+派发记账钩子 v0.6〔E54 契约漂移根修版〕+matcher 增 SendToSession+test-dispatch-ledger 红绿 21 案+变异 7/7 实证+claim-gate E64 F-016 回灌版；本仓提交权=提炼线反哺租约，所有者重信清单随批呈母仓）:
   write-set: AGENTS.md; scripts/legion/posttooluse-dispatch-ledger.py; scripts/legion/test-dispatch-ledger.py; scripts/legion/claim-gate.py; .zcode/config.json; CLAIMS.md
   base: a889ed06（2026-12-13 夜工令批全量账本维护前移）
