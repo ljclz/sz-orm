@@ -6,7 +6,7 @@
   轮末状态：在途（提交即划账）
 - 2026-12-13 会话Legion提炼线（sess_bd154bc9）水位线 v1.16 对照锚批（#115 收敛批下发，单件 AGENTS.md）:
   write-set: AGENTS.md; CLAIMS.md
-  base: 0e677f35
+  base: 05e768d9
   轮末状态：在途（提交即划账）
 ## 活跃声明
 

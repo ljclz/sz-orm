@@ -1,6 +1,6 @@
 # sz-orm 项目 AI 工作指南
 
-> **Legion 水位线：v1.15（2026-12-13 自用定位修复批+提炼线 E54/E55 批——口径权威源=Legion 仓 AGENTS 水位线行，本行只做对照锚：①runner 假活根修②run-all-tests 测试底座+pre-commit --staged 接线③Stop 钩子 stop-enforce④meta-gate WARN 清零⑤僵尸 cron 删除⑥废除通道立法（§七）+代理高管机制+续任门禁④+收敛阈值 ≥2；E54 派发记账钩子契约漂移根修〔钩子 v0.6+matcher 增 SendToSession〕随本批装机；E64 F-016 回灌版 claim-gate 随批）**
+> **Legion 水位线：v1.16（2026-12-13 收敛批 #115 决策分级宪法包——主干宪法增「代理决策分级宪法」节〔四支柱：L0 自动/L1 代理+决策账本/L2 双签/L3 所有者〕+决策账本建档+decision-log.py 查询面+断言㊲；口径权威源=Legion 仓 AGENTS 水位线行；v1.15=自用定位修复批+提炼线 E54/E55 批〔钩子 v0.6+matcher 增 SendToSession+claim-gate E64/F-017 版已装机〕）**
 > **编制态：作战期（2026-12-12 反哺对齐批廿九补登——本仓活跃 E6 变异测试等多批并行，属作战期）**
 
 - 版本：11.0.0（workspace.package.version 集中管理）
