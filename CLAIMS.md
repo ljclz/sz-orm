@@ -4,7 +4,7 @@
   base: c51a908a（夜工令回执批 993cd1ce 后，E7-prepared-fallback2 收官 d905bfc 系 pool.rs 另线已划账不涉本租约）
   write-set: packages/**/src/**; scripts/unwrap-baseline.json; CLAIMS.md; docs/通信板.md
   禁改: scripts/check-unwrap-new.py（防线本体）; docs/assessment/**; 任务账本; CHANGELOG; packages/**/tests/**; packages/sz-orm-core/src/pool.rs（E7 线领地）
-  轮末状态：在途（聚合 commit 划账中）
+  轮末状态：收官（unwrap 治理首批收官 commit 610a36cd：226 处生产 unwrap/expect 机械替换 15 文件+基线 HIGH 15272→15046+core lib 2935/graphql 68/audit 77/crypto 142 全绿+--diff-ref HEAD exit 0+fmt 过）
 
 - 2026-12-13 会话E7-prepared-fallback2（E7 续作——prepared 命中回落本地执行：内层 sqlx 池饱和时命中路径需额外连接遭 30s QueryTimeout 而本地本可成功；改「命中失败/超时回落本地 query_with_params」；TDD 红态基线 20 过 2 红→实现→22 全绿；三参 max_turns=35/idle_timeout=45min/budget=软警告）
   base: 993cd1ce
