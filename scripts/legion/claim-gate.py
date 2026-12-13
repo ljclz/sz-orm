@@ -31,6 +31,8 @@ no-verify，但 pre-commit 调用方应在 CLAIMS 里查三件套。
 
 E38 投递适配（惠店云 2026-12-11，所有者批准）：①「## 已收口」区切出锚点（本仓 CLAIMS
 历史区命名差异——E37 根修同源）；②write-set 全角冒号[：:]吞行修；③release 划账子命令。
+    F-016（2026-12-13 自 market 回灌）：release 划账状态行冒号扩 [：:] 双兼容——
+    半角「轮末状态:」条目此前 release 永不命中（与 parse_claims done 检测同口径）。
 """
 import argparse
 import fnmatch
@@ -495,7 +497,7 @@ def cmd_release(args) -> int:
     p = Path(args.cwd) / args.claims
     text = p.read_text(encoding="utf-8", errors="replace")
     m = re.search(rf"^(- \d{{4}}-\d{{2}}-\d{{2}}[^\n]*{re.escape(args.match)}[^\n]*\n"
-                  rf"(?:  [^\n]*\n)*?  轮末状态：)在途[^\n]*$", text, re.M)
+                  rf"(?:  [^\n]*\n)*?  轮末状态[：:]\s*)在途[^\n]*$", text, re.M)
     if not m:
         print(f"CLAIM-GATE FAIL: release 未命中——活跃区找不到「{args.match}」的在途条目"
               f"（已收官/不存在/状态行非在途）", file=sys.stderr)

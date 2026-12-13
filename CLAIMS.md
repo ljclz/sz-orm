@@ -1,5 +1,9 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-13 会话Legion提炼线（sess_bd154bc9）v1.15 反哺批（母仓反哺——水位线 v1.15 对照锚+派发记账钩子 v0.6〔E54 契约漂移根修版〕+matcher 增 SendToSession+test-dispatch-ledger 红绿 21 案+变异 7/7 实证+claim-gate E64 F-016 回灌版；本仓提交权=提炼线反哺租约，所有者重信清单随批呈母仓）:
+  write-set: AGENTS.md; scripts/legion/posttooluse-dispatch-ledger.py; scripts/legion/test-dispatch-ledger.py; scripts/legion/claim-gate.py; .zcode/config.json; CLAIMS.md
+  base: 7a3f396b
+  轮末状态：在途（提交即划账）
 ## 活跃声明
 
 - 2026-12-13 会话supervisor-takeover（接管后首轮——勘察线 07:49 交接段七项未竟清点与处置：①1abcf940 已在 origin/main 祖先②e6-shard-g 报告增补代提交（其租约收官产出遗留，条款 9 代核验）③哨兵线两文件收官④E7/E14 半成品+⑥F12+⑦ghp_ 轮换待晨批⑤F11 观察；基准 49ea152a）

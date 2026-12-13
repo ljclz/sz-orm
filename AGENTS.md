@@ -1,6 +1,6 @@
 # sz-orm 项目 AI 工作指南
 
-> **Legion Legion 水位线：v1.13（2026-12-12 主干修订批：#59 登记面状态回写随批/#60 登记日期口径=commit 作者日期/#61 CHANGELOG 随批机器核查收敛入主干 §二；#45 收紧=排程即执行/所有者只晨批确认结果/夜间禁「待确认」停滞；落实断言=verify-claims.py 十一断言；口径权威源=Legion 仓 AGENTS）
+> **Legion 水位线：v1.15（2026-12-13 自用定位修复批+提炼线 E54/E55 批——口径权威源=Legion 仓 AGENTS 水位线行，本行只做对照锚：①runner 假活根修②run-all-tests 测试底座+pre-commit --staged 接线③Stop 钩子 stop-enforce④meta-gate WARN 清零⑤僵尸 cron 删除⑥废除通道立法（§七）+代理高管机制+续任门禁④+收敛阈值 ≥2；E54 派发记账钩子契约漂移根修〔钩子 v0.6+matcher 增 SendToSession〕随本批装机；E64 F-016 回灌版 claim-gate 随批）**
 > **编制态：作战期（2026-12-12 反哺对齐批廿九补登——本仓活跃 E6 变异测试等多批并行，属作战期）**
 
 - 版本：11.0.0（workspace.package.version 集中管理）

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PostToolUse(Agent|Task|SendMessage) 钩子：派发记账（legion-zcode-kit v0.4）
+"""PostToolUse(Agent|Task|SendMessage|SendToSession) 钩子：派发记账（legion-zcode-kit v0.6）
 
 【v0.3→v0.4（2026-12-07，收银台启用批环⑤换人复核红队回喂）】
 红队 47 案实测推翻 v0.3 的词面成功判定（FAIL：P0 假账面 F-1/F-2 + P1 句柄错位 F-3）：
@@ -20,6 +20,24 @@
   测试账本不受此限（套件案可无 session）。
 - 宿主接线配套：config timeoutMs 5000→15000（首次真实派发钩子 5622ms 超时被杀
   实锤，脚本热态仅 0.31s，冷启动+宿主开销需余量）。
+【v0.5→v0.6（2026-12-13，E54 全仓零生效根因批——宿主契约漂移）】
+实锚：kit 装机以来派发账在全部实装仓零真实行（6 个 A 梯仓账本文件不存在、母仓仅
+1 行测试数据）。按 ZCode 4.2.0 宿主源码（zcode.cjs）静态核实三条契约，旧实现全踩：
+- 契约①：PostToolUse 的 tool_response 是工具 handler 的**结构化返回值**（非渲染
+  文本）——Agent/Task = {status: "async_launched"|"completed", agentId, prompt, …}。
+  旧实现把整份 dict 转文本后找词边界版 launched（"async_launched" 永不命中），还拿
+  含 prompt 的转储文本扫失败词（提示词里出现 failed/error/denied 即整条丢账）。
+- 契约②：跨会话投递工具名=SendToSession（宿主别名表只有 Agent↔Task），旧 matcher
+  `Agent|Task|SendMessage` 对其不触发 → 跨仓投递永不入账。返回值 =
+  {requestId, admission: accepted|rejected|unknown, delivery: start_now|queued|none|unknown}。
+- 契约③：SendMessage（续聊子代理）返回 {status: success|failed, messageId}，收件
+  句柄在 tool_input.to。
+修法=结构化优先：dict 响应只信显式状态字段（不扫转储文本），句柄取显式字段或
+tool_input；字符串/内容块响应保留 v0.4/v0.5 双锁词面口径；preview 只记状态摘要，
+不记提示词正文。
+**启用前置**：config.json 的 matcher 须同步为 `Agent|Task|SendMessage|SendToSession`；
+脚本与配置任一变更都使宿主信任失效（workspace_hook_declaration_changed），须所有者
+在「工作区钩子审查」重新信任并重开会话——验收只认派发账出现 session=sess_* 的真实行。
 """
 import io
 import json
@@ -38,12 +56,16 @@ from pathlib import Path
 if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
-DISPATCH_TOOLS = {"Agent", "Task", "SendMessage"}
+DISPATCH_TOOLS = {"Agent", "Task", "SendMessage", "SendToSession"}
 # v0.3 P2 修复：句柄长度上限（防病态超长串）
 HANDLE_MAX = 120
 
 # payload 显式错误标志位（F-2，红队回执）：命中任一即不记
 _ERROR_FLAGS = ("is_error", "isError")
+# v0.6 结构化契约（ZCode 4.2.0 宿主源码核实）：Agent/Task handler 返回值 status 词
+_AGENT_OK_STATUS = ("async_launched", "completed")
+_AGENT_HANDLE = re.compile(r"^agent_[A-Za-z0-9_-]+$")
+_SESSION_HANDLE = re.compile(r"^(?:sess|session)_[A-Za-z0-9._-]+$")
 
 
 def _repo_root() -> Path:
@@ -63,23 +85,78 @@ def _repo_root() -> Path:
 _LEDGER_ENV = os.environ.get("LEGION_DISPATCH_LEDGER", "")
 LEDGER = Path(_LEDGER_ENV) if _LEDGER_ENV else _repo_root() / ".zcode" / "dispatch-ledger.jsonl"
 
-# 成功信号（启用批 F-1 双锁版）：绑定与词面**同时成立**才记——
-# 红队 F-1 七反例证明"仅绑定"不成立（失败回执同样引用句柄），"仅词面"也不成立
-# （v0.2 假账案）。双锁各堵一半：
+# 词面口径（v0.4 双锁；v0.6 起只用于字符串/内容块响应，dict 响应走 _classify_structured）：
 #  锁1 词面成功词（中英）：失败回执（中英）均无成功词；
 #  锁2 绑定 agentId:：纯查询句/无关上下文无绑定。
 _SUCCESS_WORDS = re.compile(
-    r"\b(?:dispatched|dispatch ok|spawned|started|launched)\b"
-    r"|已启动|派发成功|启动成功|成功启动|已派发|已派生", re.I)
+    r"\b(?:dispatched|dispatch ok|spawned|started|launched|accepted|queued|applied|sent|delivered)\b"
+    r"|已启动|派发成功|启动成功|成功启动|已派发|已派生|已送达|已受理|投递成功|已投递", re.I)
 _BINDING_MARK = re.compile(r"agentId\"?\s*:")
 # 扩展失败词表（F-1 堵已知失败形态；词表永远追不全，方向=漏记可审计补）：
 _FAIL_WORDS = re.compile(
     r"\b(?:failed|failure|error|denied|refused|unable|cannot|invalid|timeout|"
     r"timed out|not found|expired|rejected|crashed|not found|dead)\b"
     r"|失败|无法|已过期|已拒绝|崩溃|不存在", re.I)
-# 句柄提取（F-3 收窄）：仅从 agentId: 绑定取；dict 形态 "agentId": "agent_x"
-# 的引号间距由 \s*:?\s* 与 [^:] 类宽容——引号在 agentId 与冒号之间时由 DICT_OK 兜底
+# 句柄提取（F-3 收窄）：仅从 agentId: 绑定取
 _HANDLE_RE = re.compile(r"agentId\"?\s*:?\s*\"?(agent_[A-Za-z0-9_-]+)")
+
+
+def _text_of(resp) -> str:
+    """字符串/内容块列表 → 文本（词面口径的输入）。"""
+    if isinstance(resp, str):
+        return resp
+    if isinstance(resp, list):
+        parts = [b.get("text") for b in resp
+                 if isinstance(b, dict) and isinstance(b.get("text"), str)]
+        if parts:
+            return "\n".join(parts)
+    if resp is None:
+        return ""
+    return json.dumps(resp, ensure_ascii=False)
+
+
+def _flagged(d) -> bool:
+    """dict 层显式错误标志（F-2 同口径）。"""
+    if d.get("error") not in (None, "", False, 0):
+        return True
+    return any(d.get(k) not in (None, False, 0, "") for k in _ERROR_FLAGS)
+
+
+def _classify_structured(tool, resp, tool_input):
+    """v0.6：dict 响应只信显式字段。返回 (是否成功, 候选句柄, 状态摘要)。"""
+    st = resp.get("status")
+    st = st if isinstance(st, str) else ""
+    low = st.lower()
+    generic_ok = resp.get("ok") is True or resp.get("success") is True or low == "ok"
+    if tool in ("Agent", "Task"):
+        return (low in _AGENT_OK_STATUS or generic_ok), resp.get("agentId"), "status=" + (st or "?")
+    if tool == "SendMessage":
+        return (low == "success" or generic_ok), tool_input.get("to"), "status=" + (st or "?")
+    if tool == "SendToSession":
+        adm = resp.get("admission")
+        dlv = resp.get("delivery")
+        note = "admission=%s delivery=%s" % (adm, dlv)
+        return (adm == "accepted" and dlv != "none"), tool_input.get("sessionId"), note
+    return generic_ok, resp.get("agentId"), "status=" + (st or "?")
+
+
+def _classify(tool, resp, tool_input):
+    """返回 (是否记账, 句柄, 摘要或原文)。宁可漏记，不可记假账。"""
+    if isinstance(resp, dict):
+        if _flagged(resp):
+            return False, None, ""
+        ok, handle, note = _classify_structured(
+            tool, resp, tool_input if isinstance(tool_input, dict) else {})
+        return ok, (handle if isinstance(handle, str) else None), "%s %s" % (tool, note)
+    text = _text_of(resp)
+    if _FAIL_WORDS.search(text):
+        return False, None, ""
+    if not _BINDING_MARK.search(text):
+        return False, None, ""
+    if not _SUCCESS_WORDS.search(text):
+        return False, None, ""
+    m = _HANDLE_RE.search(text)
+    return (True, m.group(1), text) if m else (False, None, "")
 
 
 def main() -> int:
@@ -88,7 +165,10 @@ def main() -> int:
         payload = json.loads(raw.decode("utf-8", "replace"))
     except Exception:
         return 0  # 载荷异常不阻塞工具流
-    if payload.get("tool_name") not in DISPATCH_TOOLS:
+    if not isinstance(payload, dict):
+        return 0
+    tool = payload.get("tool_name")
+    if tool not in DISPATCH_TOOLS:
         return 0
     # #10 防线（v0.5）：正式账本只认带 session_id 的宿主派发——手工探针三连误触
     # （M/N/O 会话）共同特征=无 session_id。env 重定向的测试账本不受此限。
@@ -98,37 +178,26 @@ def main() -> int:
     if any(payload.get(k) not in (None, False, 0, "") for k in _ERROR_FLAGS):
         return 0
     resp = payload.get("tool_response")
-    # 结构化响应优先看显式字段（红队 F-4 c28：dict 含 ok/error 字段）
-    if isinstance(resp, dict):
-        if resp.get("error") not in (None, "", False, 0):
-            return 0  # 显式 error 字段=失败
-        if resp.get("ok") is True or resp.get("success") is True or resp.get("status") == "ok":
-            dict_ok = True
-        else:
-            dict_ok = False
-        text = json.dumps(resp, ensure_ascii=False)
-    else:
-        text = resp if isinstance(resp, str) else (json.dumps(resp, ensure_ascii=False) if resp is not None else "")
-        dict_ok = False
-    # F-1 双锁判定（dict 显式 ok/error 字段已单独判定，词面 F 只对非 dict 文本生效）：
-    # 失败词命中（非 dict-ok）→ 不记；无绑定 → 不记；无词面成功词且非 dict-ok → 不记
-    if not dict_ok and _FAIL_WORDS.search(text):
+    ok, handle, note = _classify(tool, resp, payload.get("tool_input"))
+    if not ok or not handle:
         return 0
-    if not _BINDING_MARK.search(text):
+    handle = handle[:HANDLE_MAX]
+    # v0.6：句柄形态按工具校验（子代理=agent_*，跨会话投递=sess_*/session_*）
+    shape = _SESSION_HANDLE if tool == "SendToSession" else _AGENT_HANDLE
+    if not shape.match(handle):
         return 0
-    if not dict_ok and not _SUCCESS_WORDS.search(text):
-        return 0
-    handle_m = _HANDLE_RE.search(text)
-    if not handle_m:
-        return 0  # 绑定存在但无合法句柄=不记
-    handle = handle_m.group(1)[:HANDLE_MAX]
+    preview = note if isinstance(resp, dict) else note[:120]
     row = {
         "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
         "session": payload.get("session_id", ""),
-        "tool": payload.get("tool_name"),
+        "tool": tool,
         "handle": handle,
-        "preview": text[:120],
+        "preview": preview[:120],
     }
+    if tool == "SendToSession" and isinstance(resp, dict):
+        req = resp.get("requestId")
+        if isinstance(req, str) and req:
+            row["request"] = req[:HANDLE_MAX]
     try:
         LEDGER.parent.mkdir(parents=True, exist_ok=True)
         # 单行原子追加；并发由 OS append 原子性兜底（POSIX < PIPE_BUF；Windows 以 O_APPEND 打开）
