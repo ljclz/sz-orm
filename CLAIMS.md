@@ -5,7 +5,7 @@
   write-set: ci/state/e5-publisher.py; ci/state/e5-publish-results.json; ci/state/e5-core-manual-h6.log; ci/state/e5-publisher-run6.log; docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md; docs/通信板.md
   轮末状态：收官（句柄6收官：core 错峰重试三败（[92]×1+快速败×1+HTTP 408 cache-nrt 东京节点）红线停手，API 三验 10.13.5 零上传发布面无污染；驱动词表增补 [92]/stream/framing+120s 退避已入库 cb04bba4；断点续跑=python ci/state/e5-publisher.py 6；累计维持 34/70）
 - 2026-12-14 会话Legion提炼线（sess_bd154bc9）·F-010 回灌重铺批（母仓 bf4ce46 授权：claim-gate 注记剥离+test 30 案随 kit 同字节）:
-  base: 21a10871（2026-12-14 句柄 5 收官批全量账本维护前移）
+  base: 5e854b81（2026-12-14 催办回执批前移——句柄 6 回执批 cb04bba4 链推进）
   write-set: CLAIMS.md; scripts/legion/claim-gate.py; scripts/legion/test-claim-gate.py
   轮末状态：在途
 - 2026-12-13 会话E14-cleanup-batch1·句柄2（P2——unwrap 基线治理首批：cfg(test) 感知扫描实证 baseline CRITICAL 406 全在 #[cfg(test)] 模块内（生产 CRITICAL=0），真实生产面=锁中毒/边界 unwrap 226 处→PoisonError::into_inner/let-else/match 机械安全替换 15 文件；验收=core lib 2935/graphql 68/audit 77/crypto 142 全绿+基线 HIGH 15272→15046 下降+--diff-ref HEAD exit 0+fmt 全过；三参 max_turns=35/idle_timeout=45min/budget=软警告）
@@ -21,15 +21,15 @@
   轮末状态：收官（收官（d905bfc 实现入库：stash 半成品恢复+TDD 22 全绿+双面端到端真 SQLite 1/1+core lib 2935 防交叉回归+fmt/clippy 零警告；租约划账，未推送归总控线））
 - 2026-12-13 会话Legion提炼线（sess_bd154bc9）v1.15 反哺批（母仓反哺——水位线 v1.15 对照锚+派发记账钩子 v0.6〔E54 契约漂移根修版〕+matcher 增 SendToSession+test-dispatch-ledger 红绿 21 案+变异 7/7 实证+claim-gate E64 F-016 回灌版；本仓提交权=提炼线反哺租约，所有者重信清单随批呈母仓）:
   write-set: AGENTS.md; scripts/legion/posttooluse-dispatch-ledger.py; scripts/legion/test-dispatch-ledger.py; scripts/legion/claim-gate.py; .zcode/config.json; CLAIMS.md
-  base: 21a10871（2026-12-14 句柄 5 收官批全量账本维护前移）
+  base: 5e854b81（2026-12-14 催办回执批前移——句柄 6 回执批 cb04bba4 链推进）
   轮末状态：在途（提交即划账）
 - 2026-12-13 会话Legion提炼线（sess_bd154bc9）水位线 v1.16 对照锚批（#115 收敛批下发，单件 AGENTS.md）:
   write-set: AGENTS.md; CLAIMS.md
-  base: 21a10871（2026-12-14 句柄 5 收官批全量账本维护前移）
+  base: 5e854b81（2026-12-14 催办回执批前移——句柄 6 回执批 cb04bba4 链推进）
   轮末状态：在途（提交即划账）
 - 2026-12-13 会话Legion提炼线（sess_bd154bc9）A2 派发账意图四元组批（ASI03 intent binding——钩子 v0.8：subject/audience/purpose/session 四元组入账；脚本字节变更=工作区信任失效，重信一次点击随所有者下次开该仓会话）:
     write-set: docs/通信板.md; CLAIMS.md; docs/legion/任务账本.md; docs/legion/发现清单.md
-  base: 21a10871（2026-12-14 句柄 5 收官批全量账本维护前移）
+  base: 5e854b81（2026-12-14 催办回执批前移——句柄 6 回执批 cb04bba4 链推进）
   轮末状态：在途（提交即划账）
 ## 活跃声明
 
