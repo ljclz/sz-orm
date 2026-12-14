@@ -3,7 +3,7 @@
 - 2026-12-14 会话E5-publish-resume-h6（句柄 5 收官重派·错峰重试——core 批 6 单包重试+批 7~12 若 core 成功则续跑；预案=[92]/stream 词表+120s 退避+429 sleep 90×3+3 败停手）
   base: 01f8f994（2026-12-14 句柄 5 验收批前移）
   write-set: ci/state/e5-publisher.py; ci/state/e5-publish-results.json; ci/state/e5-core-manual-h6.log; ci/state/e5-publisher-run6.log; docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md; docs/通信板.md
-  轮末状态：在途
+  轮末状态：收官（句柄6收官：core 错峰重试三败（[92]×1+快速败×1+HTTP 408 cache-nrt 东京节点）红线停手，API 三验 10.13.5 零上传发布面无污染；驱动词表增补 [92]/stream/framing+120s 退避已入库 cb04bba4；断点续跑=python ci/state/e5-publisher.py 6；累计维持 34/70）
 - 2026-12-14 会话Legion提炼线（sess_bd154bc9）·F-010 回灌重铺批（母仓 bf4ce46 授权：claim-gate 注记剥离+test 30 案随 kit 同字节）:
   base: 21a10871（2026-12-14 句柄 5 收官批全量账本维护前移）
   write-set: CLAIMS.md; scripts/legion/claim-gate.py; scripts/legion/test-claim-gate.py
