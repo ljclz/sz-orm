@@ -1,37 +1,7 @@
 [
  [
-  1,
-  "sz-orm-adaptive",
-  "already"
- ],
- [
-  1,
-  "sz-orm-ai-designer",
-  "already"
- ],
- [
-  1,
-  "sz-orm-audit",
-  "already"
- ],
- [
-  1,
-  "sz-orm-auth",
-  "already"
- ],
- [
-  1,
-  "sz-orm-crypto",
-  "published"
- ],
- [
-  1,
-  "sz-orm-es",
-  "published"
- ],
- [
-  1,
-  "sz-orm-graph",
-  "failed3x"
+  6,
+  "sz-orm-core",
+  "failed"
  ]
 ]

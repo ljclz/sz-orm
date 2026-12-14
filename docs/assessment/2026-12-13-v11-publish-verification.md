@@ -53,3 +53,39 @@
 
 1. sz-orm-graph 及后续 63 包待网络恢复后由总控重派续发（驱动可从批 1 sz-orm-graph 断点续跑：`python ci/state/e5-publisher.py 1`，已发包自动 ALREADY 跳过）。
 2. Cargo.lock 内 serde 1.0.229 等 4 包 yanked 警告（publish 校验期警告，未阻断上传），登记不动 deny.toml/版本号（红线）。
+
+---
+
+# 追加段：句柄 4 批 1 收官 + 句柄 5 批 2~5 收官、批 6 红线停手（2026-12-14）
+
+> 句柄 4（2026-12-14 07:25~09:12，死于宿主重启）：批 1 全 26 包闭环——10 包 ALREADY（adaptive/ai-designer/audit/auth/crypto/es/graph/grpc + 句柄 2 前 4）+ 16 包新发（health/limit/logger/lsp/masking/mqtt/n1-lint/postgis/rw/scheduler/search/sharding/sql-validator/storage/studio/timeseries/tracing/websocket 内 16 包），逐包 API 复核 11.0.0；证据 `ci/state/e5-publisher-run2.log` + 板行 07:59。死前另实发 anomaly/back=11.0.0（批 2 前两包）。
+> 句柄 5（本段执行者，2026-12-14 15:36 起，从批 2 尾 config 断点续跑）：证据 `ci/state/e5-publisher-run5.log`。
+
+## 六、句柄 5 发布明细（全部 `cargo publish -p <crate> --all-features --allow-dirty --registry crates-io`，驱动 `ci/state/e5-publisher.py`）
+
+| 包 | 批 | 发布时刻 | 结果 | API 复核 |
+|----|----|----------|------|----------|
+| sz-orm-config | 2 | 15:51 | published | 11.0.0 ✅ |
+| sz-orm-flamegraph | 2 | ~16:38 | published | 11.0.0 ✅ |
+| sz-orm-queue | 2 | ~16:39 | published | 11.0.0 ✅ |
+| sz-orm-anomaly | 2 | （句柄 4 死前） | already | 11.0.0 ✅ |
+| sz-orm-back | 2 | （句柄 4 死前） | already | 11.0.0 ✅ |
+| sz-orm-explain | 3 | 16:45 | published | 11.0.0 ✅ |
+| sz-orm-macros | 4 | 16:57 | published | 11.0.0 ✅ |
+| sz-orm-graphql | 5 | 17:10 | published | 11.0.0 ✅ |
+| sz-orm-core | 6 | 17:11 / 17:41 / 18:16 | **failed ×3（[92] HTTP/2 STREAM_CLOSED）→ 红线停手** | 10.13.5（三验零上传，发布面无污染） |
+
+- 批 2 首 config 编译 ~11min 后上传成功；flamegraph/queue 编译命中缓存后快速连发。
+- [92] HTTP/2 STREAM_CLOSED 为上传通道服务端流重置（网络族，非 429 限流、非宿主 database is locked）；驱动关键词表未含 `[92]`/`STREAM_CLOSED`，故一次即 HARD-FAIL，三次尝试均为人工判定网络暂时性错误的预案内重试（与句柄 2 graph 三连 [28] 超时同族）。三败后按红线「单包 3 败停手登记不跳批」停手。
+
+## 七、全量 API 终态核实（2026-12-14 18:4x，70+1 crate 逐包 crates.io API，快照 `ci/state/e5-verify-final-h5.json`）
+
+- **已发 11.0.0：34 包**（批 1 全 26 + 批 2 全 5 + explain/macros/graphql 3）——清单：adaptive, ai-designer, anomaly, audit, auth, back, config, crypto, es, explain, flamegraph, graph, graphql, grpc, health, limit, logger, lsp, macros, masking, mqtt, n1-lint, postgis, queue, rw, scheduler, search, sharding, sql-validator, storage, studio, timeseries, tracing, websocket
+- **待发 10.13.5：35 包**（批 6~12，core 红线阻断全部下游）——actix, advisor, agent, ai, ai-migration, axum, batch, bench, cabi, cli, core, cpp, designer, diagnosis, dtx, fusion, go, governance, java, lc, mcp, mig, model-ops, mssql, multimodal, nl-query, observability, oracle, parallel, query-builder, sqlx, stream, swagger, vector, wasm
+- **跳过（独立 0.1.0 版本线）：2 包**——sz-orm-js, sz-orm-python
+
+## 八、断点与预案（交接下一派）
+
+1. 断点续跑：`python ci/state/e5-publisher.py 6`（批 6 core 起，已发包自动 ALREADY 跳过；下游批 7~12 在 core 11.0.0 上架后依赖方可解析）。
+2. 建议驱动关键词表增补 `[92]`/`stream error`（本轮三败同因，重试预案应覆盖）——属 `ci/state/e5-publisher.py` 会话资产，未动（不动工作区源码红线内文件）。
+3. core 三败均为编译 ~25min 后上传瞬间被服务端重置，若重派仍同因，可考虑错峰（非高峰时段）或人工单包直发复核。

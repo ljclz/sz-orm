@@ -1,4 +1,4 @@
-import json, subprocess, sys, time, urllib.request
+import json, os, subprocess, sys, time, urllib.request
 
 BATCHES = {
 1:['sz-orm-adaptive','sz-orm-ai-designer','sz-orm-audit','sz-orm-auth','sz-orm-crypto','sz-orm-es','sz-orm-graph','sz-orm-grpc','sz-orm-health','sz-orm-limit','sz-orm-logger','sz-orm-lsp','sz-orm-masking','sz-orm-mqtt','sz-orm-n1-lint','sz-orm-postgis','sz-orm-rw','sz-orm-scheduler','sz-orm-search','sz-orm-sharding','sz-orm-sql-validator','sz-orm-storage','sz-orm-studio','sz-orm-timeseries','sz-orm-tracing','sz-orm-websocket'],
@@ -23,9 +23,13 @@ def api_max(name):
             time.sleep(20)
 
 def publish(name):
-    for attempt in range(1, 4):
+    env = dict(os.environ)
+    # tuna mirror index lags behind crates.io (missing freshly-published 11.0.0 deps);
+    # use clean CARGO_HOME (direct index.crates.io + copied credentials) for packaging
+    env['CARGO_HOME'] = r'C:\Users\ADMINI~1\AppData\Local\Temp\cargo-home'
+    for attempt in range(1, 9):
         p = subprocess.run(['cargo','publish','-p',name,'--all-features','--allow-dirty','--registry','crates-io'],
-                           capture_output=True, text=True, encoding='utf-8', errors='replace')
+                           capture_output=True, text=True, encoding='utf-8', errors='replace', env=env)
         out = (p.stdout or '') + (p.stderr or '')
         if p.returncode == 0:
             return ('published', out)

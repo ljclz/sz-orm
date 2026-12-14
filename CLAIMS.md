@@ -35,9 +35,9 @@
   轮末状态：在途（单文件代修）
 
 - 2026-12-14 会话E5-publish-resume-h5（句柄 4 判死重派·中央巡检直派令——anomaly/back 实发 11.0.0 实证(累计 8/70),批 2 半途死(宿主重启),从批 2 尾(config 起)断点续跑；预案全套沿用）
-  base: 396e9726
-  write-set: docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md; docs/通信板.md
-  轮末状态：在途（句柄 1）
+  base: d3fb3ed6（2026-12-14 句柄5 收官批前移——write-set 三文件在 396e9726 后有他人提交,基线过期重登记）
+  write-set: docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md; docs/通信板.md; ci/state/e5-publisher.py; ci/state/e5-publish-results.json; ci/state/e5-verify-final-h5.json
+  轮末状态：在途（句柄 5——批6 core 三败 [92] 红线停手收官中）
 - 2026-12-13 会话supervisor-night（夜工令执行线——中央巡检 #107 所有者夜工令：①E8~E12 账本核实已收官不重做（c7267f07/91ed2cf5 三件齐）②真实待办 E7+E14 两线开工 ③E5 遵令不动 ④节拍禁静默超 2h）
   base: 84743093（2026-12-14 发现清单去重批前移——E14 收官批推进）（2026-12-14 夜工收官声明批前移）（2026-12-14 E14 验收板行批前移）（2026-12-13 E14 收官批前移）（2026-12-13 E7 收官批前移）（2026-12-13 夜工令批前移——E5 停派批 a889ed06 推进基线）
   write-set: docs/通信板.md; CLAIMS.md; docs/legion/任务账本.md
