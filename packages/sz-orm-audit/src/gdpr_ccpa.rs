@@ -672,7 +672,11 @@ impl LifecycleAutoManager {
                             match states.get(data_id).cloned() {
                                 Some(s) => s,
                                 None => {
-                                    return Ok(());
+                                    // E14 语义修正（原 `return Ok(())` 类型不匹配）：
+                                    // states 缺失 data_id 视为已销毁（幂等销毁语义），留审计痕迹走 Retained 报告路径
+                                    return Ok(LifecycleResult::Destroyed {
+                                        destroy_audit_id: format!("missing-{data_id}"),
+                                    });
                                 }
                             }
                         };
