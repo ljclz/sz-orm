@@ -34,6 +34,11 @@
   - **信息只从状态行搬运，不新造**；标题=「最后已知状态」，**停更即断档信号**（定时哨兵兜底刷新）。
 
 ## 交接段（换线时由离线会话写）
+### 窗口执行依赖注记（2026-12-15 03:2x 中央巡检窗口触发令）
+- **cron paused 无法自醒**：automation-867c47b9 paused（宿主侧置回 enabled 才复活），E5 错峰窗口（02:00~05:00）执行依赖**中央巡检窗口轮触发**（sess_9e1c4298 已于 03:17 触发 run7）——下轮 6:17 若 run7 未成巡检继续触发。
+- E5 断点驱动：`python ci/state/e5-publisher.py 6`（从批 6 core 起，ALREADY 跳过，词表 [92]/stream error/framing layer+120s 退避在案）。
+- 历史教训：等时钟窗口无定时器=「定时依赖」变体（E52 族），窗口期须中央巡检或所有者显式触发。
+
 
 - **2026-12-13 07:49 让位交接段（sess_0a6a0ccf → 原总控 sess_da332199，所有者裁定「不该存在的续任会话」让位）**——本会话（01:10~03:0x）做过什么/提交号：①commit **6ca2f891**（已推送 Gitee origin/main，34 门 ACCEPT）：接管对账批——E5 冻结执行确认+F12 登记（前任 E5 句柄 00:29 实传 sz-orm-adaptive/sz-orm-ai-designer 两包 11.0.0，71 包 API 全量核实内容=HEAD 哈希一致，非 dry-run 系真实上传，publish-log.jsonl 入库）+ L2 runner 孤儿 worktree rmdir 自愈补丁（poll_runner.py）+ E7/E14 断档半成品盘点入账本 + claim-gate v0.10/patrol-check.py 代入库 + ghp_ token 泄漏轮换呈报；②commit **1abcf940**（**未推送**——dispatch-ledger.state 收 gitignore+base 前移小件）：等原总控裁定随批推送或重做；③在途推送 push-takeover2.log=/d/tmp/（6ca2f891 ACCEPT 已落库）。**未竟项**：①1abcf940 未推送；②E7/E14 断档 WIP 半成品留树无主（pool.rs TDD 测试先行/json_query+query-builder panic→assert，已 fmt --fix 过门，等重派或废弃）；③e6-shard-g 留树的 E6 报告 §八增补未提交（收口批归位后随批）；④docs/legion/role-memory-哨兵.md/哨兵巡检提示词.md 脏区系 12-10 哨兵线遗留未提交；⑤L2 runner 02:10 回执 FAIL 系并发 cargo 假红定性已登记，后续轮按 F11 规则观察；⑥F12 处置（已发 2 包维持/yank）待所有者；⑦ghp_ token 轮换待所有者。**所有者裁定：E5 发布批暂不发布（dry-run 也不派）**——任何人不得开 publish。本会话未提交改动=零（工作区剩余脏区均属他线，清单见 6ca2f891 提交信息与通信板 02:27 行）。
 
