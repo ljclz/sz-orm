@@ -34,9 +34,10 @@
 ## 活跃声明
 
 - 2026-12-15 会话supervisor-run8（E5 拆分续跑执行线——中央巡检直派令：run8 跳过 core 按拓扑批序续发非 core 剩余包（--registry crates-io+词表预案不变），core 摘出单列人工清单挂账本「需所有者/网络面」；领地=ci/state+回执+CLAIMS+板行+任务账本）
-  base: a561f459
+  base: ceebdfef（2026-12-15 run8 开跑批前移重登记——CLAIM-GATE FAIL 后按指引前移）
+  write-set: ci/state/**; docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md（轮流写声明：与提炼线活跃租约相交系账本单文件面共享，本条目仅追加自块+收官改写自身状态行，不触碰提炼线条目）; docs/通信板.md; docs/legion/任务账本.md
   write-set: ci/state/**; docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md; docs/通信板.md; docs/legion/任务账本.md
-  轮末状态：在途（句柄 1，run8 监控中）
+  轮末状态：在途（收官批提交即划账——run8 零新增发布：34 候选包拓扑阻断实证=core 11.0.0 未上架则 cargo publish 依赖核验全败，core 上架后才可续发，断点 python ci/state/e5-publisher.py 6，core 人工清单挂任务账本需所有者/网络面）
 
 - 2026-12-15 会话supervisor-run7（E5 错峰窗口 run7 执行线——中央巡检窗口触发令 03:17：零 publisher 进程+cron paused 无法自醒=「定时依赖」变体，本令即窗口触发器；run7=python ci/state/e5-publisher.py 6 从批 6 core 起 35/70；领地=ci/state+回执+CLAIMS+板行+role-memory-总控窗口注记）
   base: 6903f8d8（2026-12-15 run7 收官批前移——窗口触发批 6903f8d8 推进板行与 role-memory）（2026-12-14 句柄 5 收官批前移——ci/state 三件为句柄 5 产出）

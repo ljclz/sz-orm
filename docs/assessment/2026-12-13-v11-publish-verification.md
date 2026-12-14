@@ -148,3 +148,33 @@
 2. 断点续跑不变：`python ci/state/e5-publisher.py 6`（core ALREADY 跳过逻辑在案，但 core 未上架批 7~12 依赖无法解析）。
 3. 凭据修复注记：temp CARGO_HOME 凭据由本句柄从 `~/.cargo/credentials.toml` 复制落盘（03:22 实锚）——后续派发若 temp 目录被清理需重新复制，建议总控在派发提示词中登记此依赖。
 4. 本句柄证据链：`ci/state/e5-publisher-run7.log`（a0 凭据错+a1/a2）+ `ci/state/e5-core-manual-h7.log`（a3 全输出含 [92] 全文）+ `ci/state/e5-verify-run7-partial.json`（API 终态）。
+4. 本句柄证据链：`ci/state/e5-publisher-run7.log`（a0 凭据错+a1/a2）+ `ci/state/e5-core-manual-h7.log`（a3 全输出含 [92] 全文）+ `ci/state/e5-verify-run7-partial.json`（API 终态）。
+
+---
+
+# 追加段：run8 拆分续跑（跳 core 发非 core）依赖验证零新增 + 批 7+ 阻塞机理实证（2026-12-15 06:2x~06:5x）
+
+> 执行者：E5-publish-resume run8（中央巡检直派令：跳过 core 按拓扑批序续发非 core 剩余包）
+> 时间窗：2026-12-15 06:20 ~ 06:5x
+> 预检结论先行：**非 core 剩余 36 包（跳 js/python）零新增发布——全部 34 个批 7+ 候选包的 `cargo publish` 依赖核验阶段即失败，根因=发布依赖验证要求依赖 crate 的 11.0.0 版本已上架 crates.io，而 sz-orm-core 11.0.0 未上架（10.13.5），拓扑级联阻断整条链**
+
+## 十四、run8 预检与阻塞实证
+
+1. **预检 API 核实（crates.io API，python json 解析，06:2x）**：批 1~5 已发 34 包全部 max_version=11.0.0（快照 `ci/state/e5-verify-run8-batch1to5.json`，34/34 命中）；sz-orm-core max_version=10.13.5（`ci/state/e5-verify-run8-core.json`）；sz-orm-js/sz-orm-python 0.1.0 独立线跳过。与 run7 终态 §十二 完全一致，零漂移。
+2. **tuna 镜像绕行**：默认 `~/.cargo/config.toml` 有 `replace-with = "tuna"`，直接 publish 报 "location searched: `tuna` index"。按句柄 7 凭据修复先例新建干净 CARGO_HOME（`/tmp/cargo-home-r8`，仅 `[registries.crates-io] protocol = "sparse"` + 复制 credentials.toml，不动 workspace 文件）绕行成功——错误形态随即切换为 crates.io 真索引（见下条），证明通道本身可通。
+3. **阻塞机理实证（批 7 首包 sz-orm-actix 起，逐包 `cargo publish` 实测）**：
+   ```
+   error: failed to prepare local package for uploading
+   Caused by:
+     failed to select a version for the requirement `sz-orm-core = "^11.0.0"`
+     candidate versions found which didn't match: 10.13.5, 10.13.4, 10.13.3, ...
+     location searched: crates.io index
+   ```
+   cargo publish 在打包核验阶段对**全部 path+version 双重声明的依赖**做 crates.io 索引解析（path 依赖在发布时自动转为版本依赖），任何 11.0.0 依赖未上架即失败。`--no-verify`/`--no-default-features` 均不能绕过（解析发生在核验之前）。
+4. **34 包全量阻塞扫描（cargo publish 逐包实测 + Cargo.toml 依赖图）**：
+   - **直接依赖 sz-orm-core 11.0.0（14 包）**：actix/ai/ai-migration/axum/parallel/stream/nl-query/wasm/agent/fusion/dtx/governance/batch/cli——全部同报 `sz-orm-core = "^11.0.0"` 解析失败。
+   - **级联依赖族（20 包）**：observability（core 必需）/mssql/oracle/query-builder/sqlx/swagger/designer（core 必需，designer 为 optional 声明但 cargo publish 仍解析）→ diagnosis/vector/model-ops/nl-query/agent/advisor/multimodal（依赖 sz-orm-ai，而 ai 依赖 core）→ lc（依赖 designer）/mig（依赖 dtx+fusion）/mcp（依赖 nl-query）/bench（依赖 observability）/cabi（依赖 core）→ cpp/go/java（依赖 cabi）→ batch/mig → cli（依赖 advisor+batch+observability+sqlx）。
+   - **零包可发**：不存在依赖闭包完全落在已上架 34 包内的候选——实测 designer/oracle/query-builder/vector/lc/diagnosis/observability/mssql/sqlx/swagger 九个最小候选逐一尝试全部失败（首 blocker 见 `ci/state/e5-run8-blocker-sweep.md` 口径：14 包报 core、5 包报 ai、designer 报 core、lc 报 designer、mcp 报 nl-query、mig 报 dtx、cpp/go/java 报 cabi、cli 报 advisor）。
+5. **结论**：直派令「跳过 core 发非 core」的拓扑前提不成立——批 7+ 的发布依赖核验要求批 6 core 11.0.0 已上架，core 单点阻断是**拓扑硬阻断**（cargo 机制层面），非网络面可绕。run8 新增发布数=0，累计维持 34/70+跳过 2+待发 35（含 core）。
+6. **run8 侧证据链**：干净 CARGO_HOME `/tmp/cargo-home-r8`（仅 sparse 协议+凭据，反证非镜像/凭据问题）；34 包 API 快照 `ci/state/e5-verify-run8-batch1to5.json` + `ci/state/e5-verify-run8-core.json`；阻塞扫描口径见本节第 4 条（全部 `cargo publish -p <crate> --allow-dirty --registry crates-io [--no-verify]` 实测退出码 101）。
+7. **交接升级项（并入 §十三-1 升级呈报）**：core 11.0.0 上架是后续 36 包发布的唯一前置（cargo 依赖核验硬要求），人工直发 core（换网络出口/VPN/工单路径，见任务账本 E5 core 人工清单）成功后，批 7~12 恢复可由驱动按拓扑序自动续发（断点 `python ci/state/e5-publisher.py 6`）。
