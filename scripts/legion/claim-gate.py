@@ -62,6 +62,30 @@ def _git(*args: str, cwd: str = None) -> str:
     return r.stdout.decode("utf-8", "replace")
 
 
+def _strip_trailing_note(seg: str) -> str:
+    """F-010（2026-12-14 发现清单）：剥离模式段尾部的中文括号注记（全角（…），
+    顺带覆盖半角 (…) 尾注）。R-1 线实测：write-set 写成
+    `server/config/console.php（stock:batch-reconcile 一行注册）` 时注记混入
+    fnmatch 模式 → precommit 误红越界拒（被迫 --no-verify 留痕）。
+    只剥尾部成对包裹的注记（从段首/剥离后尾部的「（」或「(」起到段尾闭合括号），
+    不动模式中间内容——注记不构成尾部完整包裹（如中文文件名中段括号）时原样保留。
+    负面清单 `!` 前缀在段首不受影响；剥离后剩余部分再 rstrip 防注记前空格残留。"""
+    for close, open_ch in (("）", "（"), (")", "(")):
+        if seg.endswith(close):
+            # 从段尾找与末尾闭合括号配对的最外层开括号：一旦配对完成即停
+            depth = 0
+            for i in range(len(seg) - 1, -1, -1):
+                c = seg[i]
+                if c == close:
+                    depth += 1
+                elif c == open_ch:
+                    depth -= 1
+                    if depth == 0:
+                        return seg[:i].rstrip()
+            break
+    return seg
+
+
 def parse_claims(claims_path: str) -> list:
     """解析 CLAIMS.md → [{session, base, write_set[], done, raw}]（活跃区，新条目在前）。"""
     text = Path(claims_path).read_text(encoding="utf-8", errors="replace")
@@ -90,7 +114,8 @@ def parse_claims(claims_path: str) -> list:
             for seg in re.split(r"[;；\n]", ws.group(1)):
                 seg = seg.strip()
                 if seg and not seg.startswith(("（", "(")):
-                    paths.append(seg)
+                    # F-010：剥离模式段尾部中文/半角括号注记后再入模式集
+                    paths.append(_strip_trailing_note(seg))
         entries.append({
             "session": head.group(2),
             "base": base.group(1) if base else None,

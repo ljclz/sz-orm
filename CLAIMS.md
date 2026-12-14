@@ -1,5 +1,9 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-14 会话Legion提炼线（sess_bd154bc9）·F-010 回灌重铺批（母仓 bf4ce46 授权：claim-gate 注记剥离+test 30 案随 kit 同字节）:
+  base: 4d73cd17d8a8
+  write-set: CLAIMS.md; scripts/legion/claim-gate.py; scripts/legion/test-claim-gate.py
+  轮末状态：在途
 - 2026-12-13 会话E14-cleanup-batch1·句柄2（P2——unwrap 基线治理首批：cfg(test) 感知扫描实证 baseline CRITICAL 406 全在 #[cfg(test)] 模块内（生产 CRITICAL=0），真实生产面=锁中毒/边界 unwrap 226 处→PoisonError::into_inner/let-else/match 机械安全替换 15 文件；验收=core lib 2935/graphql 68/audit 77/crypto 142 全绿+基线 HIGH 15272→15046 下降+--diff-ref HEAD exit 0+fmt 全过；三参 max_turns=35/idle_timeout=45min/budget=软警告）
   base: c51a908a（夜工令回执批 993cd1ce 后，E7-prepared-fallback2 收官 d905bfc 系 pool.rs 另线已划账不涉本租约）
   write-set: packages/**/src/**; scripts/unwrap-baseline.json; CLAIMS.md; docs/通信板.md
