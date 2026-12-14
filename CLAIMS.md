@@ -13,15 +13,15 @@
   轮末状态：收官（收官（d905bfc 实现入库：stash 半成品恢复+TDD 22 全绿+双面端到端真 SQLite 1/1+core lib 2935 防交叉回归+fmt/clippy 零警告；租约划账，未推送归总控线））
 - 2026-12-13 会话Legion提炼线（sess_bd154bc9）v1.15 反哺批（母仓反哺——水位线 v1.15 对照锚+派发记账钩子 v0.6〔E54 契约漂移根修版〕+matcher 增 SendToSession+test-dispatch-ledger 红绿 21 案+变异 7/7 实证+claim-gate E64 F-016 回灌版；本仓提交权=提炼线反哺租约，所有者重信清单随批呈母仓）:
   write-set: AGENTS.md; scripts/legion/posttooluse-dispatch-ledger.py; scripts/legion/test-dispatch-ledger.py; scripts/legion/claim-gate.py; .zcode/config.json; CLAIMS.md
-  base: 7536ee26（2026-12-14 持续轮转批全量账本维护前移）
+  base: de5b7265（2026-12-14 三步自查批前移）
   轮末状态：在途（提交即划账）
 - 2026-12-13 会话Legion提炼线（sess_bd154bc9）水位线 v1.16 对照锚批（#115 收敛批下发，单件 AGENTS.md）:
   write-set: AGENTS.md; CLAIMS.md
-  base: 7536ee26（2026-12-14 持续轮转批全量账本维护前移）
+  base: de5b7265（2026-12-14 三步自查批前移）
   轮末状态：在途（提交即划账）
 - 2026-12-13 会话Legion提炼线（sess_bd154bc9）A2 派发账意图四元组批（ASI03 intent binding——钩子 v0.8：subject/audience/purpose/session 四元组入账；脚本字节变更=工作区信任失效，重信一次点击随所有者下次开该仓会话）:
     write-set: docs/通信板.md; CLAIMS.md; docs/legion/任务账本.md; docs/legion/发现清单.md
-  base: 7536ee26（2026-12-14 持续轮转批前移——提炼线 stale 租约随账本维护前移）
+  base: de5b7265（2026-12-14 三步自查批前移）
   轮末状态：在途（提交即划账）
 ## 活跃声明
 
