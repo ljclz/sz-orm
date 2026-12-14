@@ -37,9 +37,10 @@ def publish(name):
             return ('already', out)
         if '429' in out or 'too many requests' in out.lower():
             time.sleep(90); continue
-        # network-ish error: retry
-        if any(k in out.lower() for k in ['timeout','timed out','connection','network','[28]']):
-            time.sleep(45); continue
+        # network-ish error: retry ([92] HTTP/2 STREAM_CLOSED observed 3x on crates.io
+        # upload channel during 17:11~18:16 peak; handle6 retry wordlist per handle5 handoff)
+        if any(k in out.lower() for k in ['timeout','timed out','connection','network','[28]','[92]','stream error','stream closed','framing layer']):
+            time.sleep(120); continue
         return ('failed', out)
     return ('failed3x', out)
 

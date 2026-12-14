@@ -1,5 +1,9 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-14 会话E5-publish-resume-h6（句柄 5 收官重派·错峰重试——core 批 6 单包重试+批 7~12 若 core 成功则续跑；预案=[92]/stream 词表+120s 退避+429 sleep 90×3+3 败停手）
+  base: 01f8f994（2026-12-14 句柄 5 验收批前移）
+  write-set: ci/state/e5-publisher.py; ci/state/e5-publish-results.json; ci/state/e5-core-manual-h6.log; ci/state/e5-publisher-run6.log; docs/assessment/2026-12-13-v11-publish-verification.md; CLAIMS.md; docs/通信板.md
+  轮末状态：在途
 - 2026-12-14 会话Legion提炼线（sess_bd154bc9）·F-010 回灌重铺批（母仓 bf4ce46 授权：claim-gate 注记剥离+test 30 案随 kit 同字节）:
   base: 21a10871（2026-12-14 句柄 5 收官批全量账本维护前移）
   write-set: CLAIMS.md; scripts/legion/claim-gate.py; scripts/legion/test-claim-gate.py
