@@ -967,7 +967,7 @@ pub fn derive_entity_impl(input: DeriveInput) -> TokenStream2 {
         };
         let col_attr = parse_column_attr(&field.attrs);
         if col_attr.primary_key {
-            pk_field_ident = field.ident.as_ref().map(|i| i.clone());
+            pk_field_ident = field.ident.clone();
             pk_field_col_name = Some(col_attr.name.clone().unwrap_or(field_name));
             pk_field_ty = Some(field.ty.clone());
         }

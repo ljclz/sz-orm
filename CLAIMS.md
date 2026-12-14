@@ -33,6 +33,11 @@
   轮末状态：在途（提交即划账）
 ## 活跃声明
 
+- 2026-12-14 会话supervisor-clippyfix（E14 收官第二处遗留 G3 真红代修——macros/derive.rs:970 useless_asref（as_ref().map(clone) 冗余），总控按 clippy suggestion 代修为 field.ident.clone()；领地=macros 单文件）
+  base: cb04bba4（2026-12-14 句柄 6 回执批前移）
+  write-set: packages/sz-orm-macros/src/derive.rs; CLAIMS.md; docs/通信板.md
+  轮末状态：在途（单文件代修）
+
 - 2026-12-14 会话supervisor-docfix2（E14 收官遗留 G10 真红代修——E14 治理批 610a36cd 机械替换在 gdpr_ccpa.rs:675 引入 E0308（return Ok(()) 类型不匹配，验收漏跑 audit 包 --all-features 编译面），总控代修为幂等销毁语义 LifecycleResult::Destroyed{missing-<id>}；语义修正非纯格式）
   base: 439cfe3c（2026-12-14 直派令批前移）
   write-set: packages/sz-orm-audit/src/gdpr_ccpa.rs; CLAIMS.md; docs/通信板.md
