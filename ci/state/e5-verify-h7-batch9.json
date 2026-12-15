@@ -1,0 +1,9 @@
+{
+ "sz-orm-advisor": "11.0.0",
+ "sz-orm-agent": "11.0.0",
+ "sz-orm-cabi": "11.0.0",
+ "sz-orm-fusion": "11.0.0",
+ "sz-orm-mcp": "11.0.0",
+ "sz-orm-multimodal": "11.0.0",
+ "sz-orm-swagger": "11.0.0"
+}

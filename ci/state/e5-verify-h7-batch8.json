@@ -1,0 +1,9 @@
+{
+ "sz-orm-diagnosis": "11.0.0",
+ "sz-orm-lc": "11.0.0",
+ "sz-orm-model-ops": "11.0.0",
+ "sz-orm-nl-query": "11.0.0",
+ "sz-orm-sqlx": "11.0.0",
+ "sz-orm-vector": "11.0.0",
+ "sz-orm-wasm": "11.0.0"
+}

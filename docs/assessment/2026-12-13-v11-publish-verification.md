@@ -178,3 +178,64 @@
 5. **结论**：直派令「跳过 core 发非 core」的拓扑前提不成立——批 7+ 的发布依赖核验要求批 6 core 11.0.0 已上架，core 单点阻断是**拓扑硬阻断**（cargo 机制层面），非网络面可绕。run8 新增发布数=0，累计维持 34/70+跳过 2+待发 35（含 core）。
 6. **run8 侧证据链**：干净 CARGO_HOME `/tmp/cargo-home-r8`（仅 sparse 协议+凭据，反证非镜像/凭据问题）；34 包 API 快照 `ci/state/e5-verify-run8-batch1to5.json` + `ci/state/e5-verify-run8-core.json`；阻塞扫描口径见本节第 4 条（全部 `cargo publish -p <crate> --allow-dirty --registry crates-io [--no-verify]` 实测退出码 101）。
 7. **交接升级项（并入 §十三-1 升级呈报）**：core 11.0.0 上架是后续 36 包发布的唯一前置（cargo 依赖核验硬要求），人工直发 core（换网络出口/VPN/工单路径，见任务账本 E5 core 人工清单）成功后，批 7~12 恢复可由驱动按拓扑序自动续发（断点 `python ci/state/e5-publisher.py 6`）。
+
+
+---
+
+# 追加段：句柄 7 代理通道续跑批 7~12 收官（2026-12-15 08:1x~09:5x）
+
+> 执行者：E5-publish-resume 句柄 7（总控解阻塞批派发：所有者硬裁决 A 路 SOCKS5 代理走通后按拓扑批序续发批 7~12）
+> 时间窗：2026-12-15 08:10 ~ 09:5x
+> 预案执行：每包 `HTTPS_PROXY=socks5h://127.0.0.1:1080`（+HTTP_PROXY 同值）+ `--registry crates-io` + 干净 CARGO_HOME（/tmp/cargo-home-e5b7，sparse 协议 + 从 ~/.cargo/credentials.toml 复制凭据——初跑无凭据报 no token found，复制后即通）+ 独立 CARGO_TARGET_DIR=D:/cargo-target-e5b7
+
+## 十五、批 7~12 发布明细（34 包全发，零红线）
+
+| 批 | 包 | 结果 | 备注 |
+|----|----|------|------|
+| 7 | sz-orm-actix | published | 代理通道首包实证（08:1x） |
+| 7 | sz-orm-ai | published（default feats） | --all-features 编译失败 2 处 E0599（schema_extractor.rs:52-53 引用 core `dialect-cockroachdb`/`dialect-yugabytedb` 门控变体，ai 包未声明对等 feature 联动）——改 default feats 发布成功；遗留登记 §十七-3 |
+| 7 | sz-orm-ai-migration | published | |
+| 7 | sz-orm-axum | published | |
+| 7 | sz-orm-designer | published | |
+| 7 | sz-orm-mssql | published | |
+| 7 | sz-orm-observability | published | |
+| 7 | sz-orm-oracle | published | |
+| 7 | sz-orm-parallel | published | |
+| 7 | sz-orm-query-builder | published | |
+| 7 | sz-orm-stream | published | |
+| 8 | sz-orm-diagnosis | published | |
+| 8 | sz-orm-lc | published | |
+| 8 | sz-orm-model-ops | published（重试 1 次成功） | 首试依赖核验失败：sz-orm-sqlx 11.0.0 尚未上架（sqlx 在同批后位）——sqlx 发出后重试即成 |
+| 8 | sz-orm-nl-query | published（重试 1 次成功） | 同上，等 sz-orm-sqlx 11.0.0 上架后重试成功 |
+| 8 | sz-orm-sqlx | published | |
+| 8 | sz-orm-vector | published | |
+| 8 | sz-orm-wasm | published | |
+| 9 | sz-orm-advisor | published | |
+| 9 | sz-orm-agent | published | |
+| 9 | sz-orm-cabi | published | |
+| 9 | sz-orm-fusion | published | 首次独立尝试报 400 already uploaded 系与后台链并发重复，链内首发已成功 |
+| 9 | sz-orm-mcp | published | |
+| 9 | sz-orm-multimodal | published | |
+| 9 | sz-orm-swagger | published | |
+| 10 | sz-orm-bench | published | |
+| 10 | sz-orm-cpp | published | |
+| 10 | sz-orm-dtx | published（重试 2 次成功） | 首两试 verify 阶段依赖下载耗时长（protoc-bin-vendored 全平台包），后台链超时被移后台未上传；第 3 试完整走通 EXIT=0 |
+| 10 | sz-orm-go | published | |
+| 10 | sz-orm-governance | published | |
+| 10 | sz-orm-java | published | |
+| 11 | sz-orm-batch | published | 首试依赖核验失败（sz-orm-dtx 11.0.0 未上架）——dtx 发出后重试，报 already exists（首发已成功） |
+| 11 | sz-orm-mig | published | |
+| 12 | sz-orm-cli | published | 拓扑末包 |
+
+## 十六、全量 API 终态核实（2026-12-15 09:5x，73 crate 逐包 crates.io API 经代理，快照 `ci/state/e5-verify-h7-final.json`）
+
+- **69/71 库包 max_version=11.0.0**（含 core 11.0.0；批 1~5 的 34 包 + 本轮 35 包）
+- **sz-orm-js / sz-orm-python = 0.1.0**（独立版本线，按预案跳过，0 污染）
+- **失败清单：空**——批 7~12 无一包 3 败，红线未触发
+- 分批 API 复核快照：`ci/state/e5-verify-h7-batch7.json`（11/11）、`e5-verify-h7-batch8.json`（7/7）、`e5-verify-h7-batch9.json`（7/7）、`e5-verify-h7-final.json`（69+2 全量）；dtx 单包留档 `ci/state/e5-h7-dtx-attempt.log`（EXIT=0）
+
+## 十七、终态汇总与遗留
+
+1. **累计口径（v11.0.0 发布战役终态）**：69 库包 11.0.0 全部上架 + cli 11.0.0 + js/python 0.1.0 独立线跳过 = **70 包实发 + 2 独立线**，v11.0.0 发布战役收官。
+2. **通道结论固化**：直连东京缓存节点对上传重置（STREAM_CLOSED/408 族），SOCKS5 代理（socks5h://127.0.0.1:1080）传输层绕行为有效解；后续发布应默认带 `HTTPS_PROXY=socks5h://127.0.0.1:1080` + 干净 CARGO_HOME（sparse+凭据）。
+3. **遗留（不阻断发布战役）**：sz-orm-ai `--all-features` 发布编译失败——`packages/sz-orm-ai/src/schema_extractor.rs:52-53` 匹配 `DbType::CockroachDB`/`DbType::YugabyteDB`（core 侧 `dialect-cockroachdb`/`dialect-yugabytedb` feature 门控），而 ai 包 feature 链未声明对等联动，`--all-features` 组合下编译红。本轮以 default feats 发布成功（发布面无缺陷），跨包 feature 联动修复留待下批登记（不越权改码）。

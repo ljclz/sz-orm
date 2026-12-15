@@ -1,0 +1,13 @@
+{
+ "sz-orm-actix": "11.0.0",
+ "sz-orm-ai": "11.0.0",
+ "sz-orm-ai-migration": "11.0.0",
+ "sz-orm-axum": "11.0.0",
+ "sz-orm-designer": "11.0.0",
+ "sz-orm-mssql": "11.0.0",
+ "sz-orm-observability": "11.0.0",
+ "sz-orm-oracle": "11.0.0",
+ "sz-orm-parallel": "11.0.0",
+ "sz-orm-query-builder": "11.0.0",
+ "sz-orm-stream": "11.0.0"
+}
