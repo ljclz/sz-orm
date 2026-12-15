@@ -1,6 +1,6 @@
 # sz-orm 项目 AI 工作指南
 
-> **Legion 水位线：v1.16（2026-12-13 收敛批 #115 决策分级宪法包——主干宪法增「代理决策分级宪法」节〔四支柱：L0 自动/L1 代理+决策账本/L2 双签/L3 所有者〕+决策账本建档+decision-log.py 查询面+断言㊲；口径权威源=Legion 仓 AGENTS 水位线行；v1.15=自用定位修复批+提炼线 E54/E55 批〔钩子 v0.6+matcher 增 SendToSession+claim-gate E64/F-017 版已装机〕）**
+> **Legion 水位线：v1.17（2026-12-13 收敛批 #115 决策分级宪法包——主干宪法增「代理决策分级宪法」节〔四支柱：L0 自动/L1 代理+决策账本/L2 双签/L3 所有者〕+决策账本建档+decision-log.py 查询面+断言㊲；口径权威源=Legion 仓 AGENTS 水位线行；v1.15=自用定位修复批+提炼线 E54/E55 批〔钩子 v0.6+matcher 增 SendToSession+claim-gate E64/F-017 版已装机〕）**
 > **编制态：作战期（2026-12-12 反哺对齐批廿九补登——本仓活跃 E6 变异测试等多批并行，属作战期）**
 
 - 版本：11.0.0（workspace.package.version 集中管理）
@@ -242,3 +242,4 @@ cargo build --features sz-orm-macros/db-verify
 - **续任门禁（2026-12-13 所有者令「加入硬纪律」；00:42 宿主重启事故立，E52/候选 #105）**：①**投递被拒≠会话死亡**——宿主重启后尚未加载的冷会话收 `SendToSession` 回 `admission=rejected, reason=proto.sessionNotFound`（同一调用方对照实验实锚：热会话 accepted/冷会话 rejected）；被拒先 `ListSessions` 核在册——**在册即未死**，处置=`OpenSession` 加载后重投（间隔≥60s，至多 2 次）；②**仅 `ListSessions` 不在册才允许 `CreateSession` 续任**，且续任后立即 `RenameSession` 并归档旧会话——**硬禁对在册总控新建会话**（实锚：4 次投递被拒→误建 HarUI/sz-orm/dbsyncer 续任→双总控双写）；③宿主重启后首轮必跑 `python -I -X utf8 scripts/legion/host-epoch.py check`——RESTARTED 即执行复活序列（kit `templates/crash-recovery-sop.md` 步骤 0：逐仓唤醒→通知「在途子代理句柄全部改判断档、按账本重派、红线五类只上报」→`ack`）；durable cron 只复活绑定它的那个会话，未绑 cron 的仓靠中央巡检第 0 步（5 轮/日）——**所有者 12-13 裁定不装高频复活 tick**；断言㉘；
 
 > **L2 runner 自愈补丁（2026-12-13 02:2x 接管对账批）**：宿主重启杀 verify 中途轮会残留**未注册孤儿 `ci/worktree` 目录**——`git worktree remove --force` 报 not-a-working-tree 但目录还在，后续 `worktree add` 永远 "already exists"，runner 每 5min rc=1 无回执（01:04~01:44 连续 9 轮实证）。`scripts/ci/poll_runner.py` verify() 已加自愈：remove 失败且目录仍存在 → `rmdir /s /q` 后重 add；02:10 验证轮全链跑通出回执。另登记：**L2 验证轮 FAIL 判读先跑净树 worktree 复验**——fmt 关与主树并发 cargo 操作有资源竞争假红族（F7/F11 同源），runner 验证窗口与主树 cargo 重活互斥为宜。
+- **节拍载体硬条款（#125，2026-12-15 所有者亲批「同意」，载体缺位型停摆族根治——market E74 实锚：D2/D4 交付后 8 行 scheduled 等不存在的轮 4.7h）**：A 梯仓（9 仓口径=A 梯 8 仓+dbsyncer）**必须持有自有派发节拍载体**（节拍轮/处置型哨兵任一，间隔 ≤90min 或经所有者裁定的降频档）；缺载体仓=收敛批内补装或挂宿主侧操作单（宿主侧置 enabled 类一键项挂所有者待办总账）；载体在位但「scheduled 等不存在的轮」=伪节拍（等同停摆，patrol 第 24 查等待环族）；新仓装机默认含节拍+飞轮两段（kit 盘点/哨兵轮模板已配套——K16 同源）；现况实锚：market 90min 双职轮/szrsql 90min/hdy 60min 处置型/链管 45min 总线+2h 节拍/技居蟹 45min（直派授权已装）/pjdb 45min 均有载体；**遗留两条=sz-orm 零活体 cron（867c47b9 paused，宿主侧置 enabled=所有者一键项已挂待办总账）+AgriFlow 零 cron（上岗批在途，其总控补装）**；
