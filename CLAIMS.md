@@ -1,5 +1,9 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-15 会话Legion提炼线（sess_bd154bc9）·v1.17 病根修复批条款反哺（投影视图§一⑤+#128 文件≠派发+直派熔断三参——工作总结线反哺登记悬空补登重投二选一之①执行）:
+  base: 4c6026d40a24
+  write-set: CLAIMS.md; AGENTS.md
+  轮末状态：在途
 - 2026-12-15 会话Legion提炼线（sess_bd154bc9）·v1.17 反哺硬同步批（#125 节拍载体宪法：AGENTS 水位线 v1.17+节拍硬条款注入）:
   base: 4b1548bf194c
   write-set: CLAIMS.md; AGENTS.md
