@@ -40,6 +40,12 @@
   base: 5e854b81（2026-12-14 催办回执批前移——句柄 6 回执批 cb04bba4 链推进）
   轮末状态：在途（提交即划账）
 ## 活跃声明
+
+- 2026-12-15 会话supervisor-aifix（宿主重启复活首轮——ai feature 联动修复落库（E5 发布遗留：schema_extractor 引用 core 门控变体，ai-schema-extract 转发 dialect-cockroachdb/dialect-yugabytedb）+crates.io 终态复核 70/70 实证）
+  base: b571a28e
+  write-set: packages/sz-orm-ai/Cargo.toml; CLAIMS.md; docs/通信板.md
+  轮末状态：在途（单文件修复）
+
 - 2026-12-15 会话E5-publish-resume-h7（批 7~12 代理通道续跑收官——core 解阻塞后 35 包续发；预案=每包 socks5h 代理+干净 CARGO_HOME 补凭据+--registry crates-io+429 sleep 90x3+单包 3 败停手）
   base: 75c0b140（2026-12-15 提炼线 v1.17 反哺批后 HEAD 前移重登记；轮流写声明：CLAIMS.md/通信板.md 系账本单文件面共享，本条目仅追加自块+收官状态行，不触碰提炼线条目）
   write-set: docs/assessment/2026-12-13-v11-publish-verification.md; ci/state/e5-verify-h7-batch7.json; ci/state/e5-verify-h7-batch8.json; ci/state/e5-verify-h7-batch9.json; ci/state/e5-verify-h7-final.json; CLAIMS.md; docs/通信板.md

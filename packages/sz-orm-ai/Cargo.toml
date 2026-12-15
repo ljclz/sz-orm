@@ -27,7 +27,10 @@ multi-llm = ["dep:reqwest", "dep:base64", "dep:tracing"]
 # v4.0.0 M2：AI 自动调优闭环（Detect→Advise→Apply→Verify，复用既有优化器）
 ai-auto-tuning = ["llm-optimizer", "ai-index-advisor", "ai-rewrite-advisor"]
 # v5.1.0：NL2SQL Schema 自动提取（需传入 Connection，未启用时零编译开销）
-ai-schema-extract = ["dep:sz-orm-core"]
+# feature 联动（2026-12-15 E5 发布遗留修复）：schema_extractor match 臂引用 core 的
+# CockroachDB/YugabyteDB 门控变体（dialect-cockroachdb/dialect-yugabytedb）——
+# 不转发则 --all-features 下变体不存在编译失败（E5 发布批 7 实锚）
+ai-schema-extract = ["dep:sz-orm-core", "sz-orm-core/dialect-cockroachdb", "sz-orm-core/dialect-yugabytedb"]
 # v5.1.0：LLM 安全审计（规则引擎未识别时调用 LLM 二次判断）
 ai-security-audit = ["multi-llm"]
 # v5.1.0 P2：语义查询路由（SQL/向量/图谱/Agent/混合）
