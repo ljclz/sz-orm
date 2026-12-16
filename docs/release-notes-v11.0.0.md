@@ -1,6 +1,6 @@
-# sz-orm 11.0.0 发布说明（待签字稿）
+# sz-orm 11.0.0 发布说明（已发布·签字栏待所有者勾）
 
-> 状态：**未发布**。本稿覆盖 11.0.0 两批破坏性变更（B7 批次 + 生产就绪整改批次），供产品/下游签字确认后发布。
+> 状态：**已发布（11.0.0，2026-12-15，crates.io 69 库包+cli 全量）**。本稿覆盖 11.0.0 两批破坏性变更（B7 批次 + 生产就绪整改批次），供产品/下游签字确认后发布。
 > 证据来源：`CHANGELOG.md` 的 `[11.0.0]` 与 `[Unreleased]`、`docs/assessment/2026-12-01-production-readiness-retest.md`（§6.1、§6.8、§6.9）、`docs/migration-v10-to-v11.md`。
 > 分支：`fix/production-readiness-remediation`（基线 `99b4ea30`）。
 
