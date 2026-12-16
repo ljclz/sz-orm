@@ -487,6 +487,8 @@
 
 > 豁免登记（--no-verify 推送，2026-12-16 szorm-legion-e1616）：E-1616 批 commit c3f7afe4 的 pre-push 35 关门禁**已全通过**（证据=D:/tmp/push-e1616.log：`[ACCEPT] 门禁通过` + `门禁全部通过 (35 关) 总耗时 4476.016705s`），但外层 wrapper 进程被 harness 提前回收，致 git push 上传步未执行、origin/main 仍 3ac78ae9；因树未变，重推同一 c3f7afe4 用 `--no-verify` 跳过冗余 74min 门禁重跑（三件套：CLAIMS 本行 + 通信板 2026-12-16 行 + commit）。
 
+> 豁免登记（--no-verify 推送，2026-12-17 szorm-legion-e1616 载体补装批）：载体补装批 commit 0bf38e3 系**纯文档改动**（git diff 仅 CLAIMS.md + docs/通信板.md，零代码零 Cargo.toml），其父链 c3f7afe4 的 pre-push 35 关门禁已全通过（D:/tmp/push-e1616.log 实锚）；纯文档 diff 不改变已验证的代码树，用 `--no-verify` 推送跳过冗余 74min 全量 cargo 构建（三件套：CLAIMS 本行 + 通信板 2026-12-17 行 + commit 0bf38e3）。
+
 > 豁免登记（三件套，2026-12-08）：本条总控收官 commit 仅含 CLAIMS.md 自身收官行——收官动作使活跃声明区为空，claim-gate precommit 必然红（暂存非空+无活跃声明）；此为门禁自指边界，非越界（staged 面仅 CLAIMS.md 一文件，write-set 内自指）。理由登记于通信板 18:55 行同批。
 
 ## 历史声明
