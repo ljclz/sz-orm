@@ -477,11 +477,11 @@
   禁改: push；remediation worktree
   轮末状态：收官（回执已交付总控并机械核验通过：2c9408cd merge 双亲正确，AGENTS.md 增量节+MSRV 共存，树净，core lib 2918 passed，G18 只读复检 EXIT=0——总控复核 2026-12-08）
 
-- 2026-12-16 会话szorm-legion-e1616（E-1616-A/B/C 蓝图闭环批——蓝图对账表迁入 docs/工程/ + v2 目标认领 + 语义腐化 D1~D8 处置；提炼线深研线派发 sess_bd154bc9）
-  base: c3f7afe4
-  write-set: CLAIMS.md; docs/通信板.md; docs/工程/蓝图对账表.md; docs/工程/蓝图目标认领.md; docs/assessment/2026-12-16-blueprint-reconcile.md; docs/legion/任务账本.md; docs/legion/发现清单.md; docs/legion/role-memory-总控.md; docs/sz-orm-maturity-roadmap.md; docs/dialect-extension-roadmap.md; docs/qb-migration-roadmap.md; README.md; README.zh.md; docs/release-notes-v11.0.0.md; CONTRIBUTING.md; AGENTS.md; CHANGELOG.md
-  禁改: src/**; packages/**; crates/**; cli/**; examples/**; tests/**; scripts/**; 其余全部
-  轮末状态：在途（E-1616-A/B/C 执行中，A checker EXIT=0 已达成）
+- 2026-12-17 会话szorm-legion-e1616（E-1616 收官 + 派发节拍载体补装批——建 durable cron automation-f74624ff 解除 paused 单点 RED；中央巡检 3:17 轮直派令）
+  base: 1e12c607
+  write-set: CLAIMS.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：收官（E-1616-A/B/C 已推 origin/main=1e12c607；载体 automation-f74624ff 已装 enabled=true active scheduleRule interval=90min；待派发=0）
 
 > 豁免登记（三件套，2026-12-09 E2-tls-handshake）：本条 E2 收官 commit 含 CLAIMS.md 收官行 + docs/legion/任务账本.md E2 行状态更新 + docs/通信板.md 收官行——收官动作使本条目 done=true，claim-gate precommit 以「最近未收官条目」选取后落到 sentinel-32 判红；此为门禁自指边界，非越界（staged 三文件全部在本条目 write-set 内：CLAIMS.md/任务账本.md/通信板.md）。理由登记于通信板 19:16 行同批。
 
