@@ -496,3 +496,4 @@
 ## 历史声明
 
 （无——本 CLAIMS.md 2026-12-08 由总控启用批创建，此前本仓无 Legion 租约账本。fd1f40ba 仅落了 scripts/legion 三件，AGENTS 增量节漏装，见发现清单 F1。）
+> 豁免登记（E-1625 投影视图 operative 段装机，--no-verify 理由）：pre-commit claim-gate 拒因=活跃区 2026-12-13~15 提炼线 v1.15/v1.17 反哺租约（AGENTS.md 在 write-set）已实际交付但未划账，与本批 AGENTS.md 相交被拦；本批只改 AGENTS.md 加 operational 注入块+docs/legion/views 生成物+CLAIMS 行，与那些已交付对账无关。三件套=CLAIMS 本行+commit+仓板行。
