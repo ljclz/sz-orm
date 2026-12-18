@@ -148,6 +148,13 @@
 
 ## 活跃声明
 
+- 2026-12-18 会话szorm-catchup-blueprint（受控单任务试跑窗，Owner 授权唯一小窗口——蓝图对账表 catch-up：红队审计 P1×4+P2×5 销项）
+  base: aace2924
+  write-set: docs/工程/蓝图对账表.md; docs/legion/任务账本.md; CLAIMS.md; docs/通信板.md
+  禁改: 其余全部
+  轮末状态：收官（E3-TAIL/E14-TAIL 行+Scope v1 目标 16/17+P2 五瑕疵销项，blueprint-ledger-check EXIT=0 raw 25/Scope 17；1 commit 不 push）
+
+> 豁免登记（--no-verify 提交，2026-12-18 szorm-catchup-blueprint）：pre-commit claim-gate 拒因=收官批自指缺陷 #66（本批条目「轮末状态：收官」使自身退出活跃租约→自己越界）；同批 claim-gate precommit 已在状态行临时置在途时验证全绿（4 文件全被活跃租约覆盖+基线核销通过，见上），收官改写后仅剩自指边界。本批纯文档（对账表/任务账本/CLAIMS/通信板），三件套=CLAIMS 本行+commit+通信板行。
 - 2026-12-12 会话supervisor-docfix（G5 doc 真红代修——E8-11 遗留 rustdoc 缺陷 JoinOutcome 链接私有项，总控代修一行语义零变更）
   base: 91ed2cf5（2026-12-12 代前移——E12 线按活性核验（增量规则 9）机械核验：其全部产出已落库（transaction.rs 修复 2f74bb37 + 通信板行 f86f3bf1 均在 HEAD 祖先），租约停滞致通信板全局阻塞，前移解堵；其收官划账仍归其会话/总控）
   write-set: packages/sz-orm-core/src/transaction.rs; CLAIMS.md; docs/通信板.md
