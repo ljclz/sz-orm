@@ -1,5 +1,11 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-24 会话szorm-blueprint-readonly（断电抢救批——所有者亲令「提交推送到仓库+清理构建产物+生成打包文件转移新机器」；只读复核线+审计回执两文档落库推送+打包；通信板被提炼线活跃租约占用，按 #34 避让不写板行，本 CLAIMS 条目即登记面）:
+  base: 7c93dcb5
+  write-set: docs/assessment/2026-12-17-blueprint-reconciliation-readonly-review.md; docs/assessment/2026-12-18-blueprint-ledger-redteam-audit.md; CLAIMS.md
+  禁改: 其余全部（含 docs/通信板.md——提炼线活跃租约领地）
+  轮末状态：在途（抢救批：commit+push+清理+打包）
+
 - 2026-12-15 会话Legion提炼线（sess_bd154bc9）·v1.17 病根修复批条款反哺（投影视图§一⑤+#128 文件≠派发+直派熔断三参——工作总结线反哺登记悬空补登重投二选一之①执行）:
   base: 4c6026d40a24
   write-set: CLAIMS.md; AGENTS.md
