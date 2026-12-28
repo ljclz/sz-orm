@@ -9,6 +9,13 @@ pub struct PrometheusExporter {
     histograms: Mutex<HashMap<String, (String, Vec<f64>)>>,
 }
 
+/// E14-TAIL 批1：锁中毒恢复——poison 时仍取回内部数据继续导出，
+/// 观测面不得因某次 panic 累积而整体不可用。
+fn lock_guard<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    lock.lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 impl PrometheusExporter {
     pub fn new() -> Self {
         Self {
@@ -19,40 +26,31 @@ impl PrometheusExporter {
     }
 
     pub fn register_counter(&self, name: &str, help: &str) {
-        self.counters
-            .lock()
-            .unwrap()
-            .insert(name.to_string(), (help.to_string(), 0.0));
+        lock_guard(&self.counters).insert(name.to_string(), (help.to_string(), 0.0));
     }
 
     pub fn inc_counter(&self, name: &str, delta: f64) {
-        if let Some(entry) = self.counters.lock().unwrap().get_mut(name) {
+        if let Some(entry) = lock_guard(&self.counters).get_mut(name) {
             entry.1 += delta;
         }
     }
 
     pub fn register_gauge(&self, name: &str, help: &str) {
-        self.gauges
-            .lock()
-            .unwrap()
-            .insert(name.to_string(), (help.to_string(), 0.0));
+        lock_guard(&self.gauges).insert(name.to_string(), (help.to_string(), 0.0));
     }
 
     pub fn set_gauge(&self, name: &str, value: f64) {
-        if let Some(entry) = self.gauges.lock().unwrap().get_mut(name) {
+        if let Some(entry) = lock_guard(&self.gauges).get_mut(name) {
             entry.1 = value;
         }
     }
 
     pub fn register_histogram(&self, name: &str, help: &str) {
-        self.histograms
-            .lock()
-            .unwrap()
-            .insert(name.to_string(), (help.to_string(), Vec::new()));
+        lock_guard(&self.histograms).insert(name.to_string(), (help.to_string(), Vec::new()));
     }
 
     pub fn observe_histogram(&self, name: &str, value: f64) {
-        if let Some(entry) = self.histograms.lock().unwrap().get_mut(name) {
+        if let Some(entry) = lock_guard(&self.histograms).get_mut(name) {
             entry.1.push(value);
         }
     }
@@ -60,19 +58,19 @@ impl PrometheusExporter {
     pub fn export(&self) -> String {
         let mut output = String::new();
 
-        for (name, (help, value)) in self.counters.lock().unwrap().iter() {
+        for (name, (help, value)) in lock_guard(&self.counters).iter() {
             output.push_str(&format!("# HELP {} {}\n", name, help));
             output.push_str(&format!("# TYPE {} counter\n", name));
             output.push_str(&format!("{} {}\n", name, value));
         }
 
-        for (name, (help, value)) in self.gauges.lock().unwrap().iter() {
+        for (name, (help, value)) in lock_guard(&self.gauges).iter() {
             output.push_str(&format!("# HELP {} {}\n", name, help));
             output.push_str(&format!("# TYPE {} gauge\n", name));
             output.push_str(&format!("{} {}\n", name, value));
         }
 
-        for (name, (help, observations)) in self.histograms.lock().unwrap().iter() {
+        for (name, (help, observations)) in lock_guard(&self.histograms).iter() {
             output.push_str(&format!("# HELP {} {}\n", name, help));
             output.push_str(&format!("# TYPE {} histogram\n", name));
             let count = observations.len();

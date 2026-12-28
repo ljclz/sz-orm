@@ -10,6 +10,13 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::Mutex;
 
+/// E14-TAIL 批1：锁中毒恢复——审计安全面在 poison 后仍取回数据继续校验，
+/// 不得因一次 panic 累积而整体拒绝服务。
+fn lock_poison_free<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    lock.lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 use serde::{Deserialize, Serialize};
 
 /// 验证错误
@@ -205,13 +212,13 @@ impl DeviceVerifier {
 
     /// 注册设备
     pub fn register_device(&self, fingerprint: DeviceFingerprint) {
-        let mut devices = self.registered_devices.lock().unwrap();
+        let mut devices = lock_poison_free(&self.registered_devices);
         devices.insert(fingerprint.device_id.clone(), fingerprint);
     }
 
     /// 验证设备
     pub fn verify(&self, fingerprint: &DeviceFingerprint) -> Option<DenyReason> {
-        let devices = self.registered_devices.lock().unwrap();
+        let devices = lock_poison_free(&self.registered_devices);
         let registered = devices.get(&fingerprint.device_id);
 
         if registered.is_none() {
@@ -300,20 +307,20 @@ impl DynamicPermission {
 
     /// 授权权限
     pub fn grant(&self, identity: impl Into<String>, permissions: Vec<String>) {
-        let mut perms = self.permissions.lock().unwrap();
+        let mut perms = lock_poison_free(&self.permissions);
         perms.insert(identity.into(), permissions);
     }
 
     /// 申诉通过后加入白名单
     pub fn appeal_approve(&self, identity: impl Into<String>, permissions: Vec<String>) {
-        let mut whitelist = self.appeal_whitelist.lock().unwrap();
+        let mut whitelist = lock_poison_free(&self.appeal_whitelist);
         whitelist.insert(identity.into(), permissions);
     }
 
     /// 验证权限
     pub fn verify(&self, identity: &str, requested_permission: &str) -> Option<DenyReason> {
-        let perms = self.permissions.lock().unwrap();
-        let whitelist = self.appeal_whitelist.lock().unwrap();
+        let perms = lock_poison_free(&self.permissions);
+        let whitelist = lock_poison_free(&self.appeal_whitelist);
 
         let has_permission = perms
             .get(identity)

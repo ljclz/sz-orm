@@ -122,8 +122,9 @@ impl DesensitizeRule {
                     "****".to_string()
                 } else {
                     let chars: Vec<char> = value.chars().collect();
-                    let first = chars.first().unwrap();
-                    let last = chars.last().unwrap();
+                    // len() 是字节数，chars 非空由 len > 2 保证（UTF-8 至少 1 字节/字符）
+                    let first = chars.first().copied().unwrap_or('*');
+                    let last = chars.last().copied().unwrap_or('*');
                     format!("{}****{}", first, last)
                 }
             }
@@ -168,20 +169,26 @@ impl MessageTracingInterceptor {
                 ctx.attributes.insert(rule.field_name.clone(), masked);
             }
         }
-        self.traces.write().unwrap().push(ctx);
+        self.traces
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push(ctx);
         true
     }
 
     /// 获取追踪记录数
     pub fn trace_count(&self) -> usize {
-        self.traces.read().unwrap().len()
+        self.traces
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .len()
     }
 
     /// 按 trace_id 查询追踪
     pub fn find_by_trace_id(&self, trace_id: &str) -> Vec<TraceContext> {
         self.traces
             .read()
-            .unwrap()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .iter()
             .filter(|t| t.trace_id == trace_id)
             .cloned()

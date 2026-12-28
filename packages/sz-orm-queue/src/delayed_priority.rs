@@ -426,7 +426,10 @@ impl DelayScheduler {
     }
 
     pub async fn publish_delayed(&self, msg: DelayedMessage) -> Result<(), MqError> {
-        let mut delayed = self.delayed_messages.write().unwrap();
+        let mut delayed = self
+            .delayed_messages
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         delayed.entry(msg.deliver_at).or_default().push(msg);
         Ok(())
     }
@@ -440,7 +443,10 @@ impl DelayScheduler {
                 "scheduled message must have cron or interval".to_string(),
             ));
         }
-        let mut scheduled = self.scheduled.write().unwrap();
+        let mut scheduled = self
+            .scheduled
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         scheduled.push(msg);
         Ok(())
     }
@@ -452,7 +458,10 @@ impl DelayScheduler {
         let now = now_ms();
         let mut delivered_count = 0usize;
         {
-            let mut delayed = self.delayed_messages.write().unwrap();
+            let mut delayed = self
+                .delayed_messages
+                .write()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             let ready_keys: Vec<i64> = delayed.keys().filter(|&&k| k <= now).cloned().collect();
             for key in ready_keys {
                 if let Some(msgs) = delayed.remove(&key) {
@@ -463,9 +472,15 @@ impl DelayScheduler {
             }
         }
         {
-            let scheduled = self.scheduled.read().unwrap();
+            let scheduled = self
+                .scheduled
+                .read()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             if !scheduled.is_empty() {
-                let mut delayed = self.delayed_messages.write().unwrap();
+                let mut delayed = self
+                    .delayed_messages
+                    .write()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
                 for sm in scheduled.iter() {
                     match sm.next_deliver_ms(now) {
                         Ok(next_ms) => {
@@ -529,7 +544,7 @@ impl DelayScheduler {
     pub fn pending_delayed_count(&self) -> usize {
         self.delayed_messages
             .read()
-            .unwrap()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .values()
             .map(|v| v.len())
             .sum()

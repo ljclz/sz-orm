@@ -170,7 +170,10 @@ impl Queryable for Value {
                 actual: values.len(),
             });
         }
-        Ok(values.into_iter().next().unwrap()) // SAFETY: 前置 len == 1 校验保证 next() 返回 Some
+        Ok(values
+            .into_iter()
+            .next()
+            .expect("前置 len == 1 校验保证 next() 返回 Some"))
     }
 }
 
@@ -184,7 +187,12 @@ impl Queryable for (Value, Value) {
             });
         }
         let mut iter = values.into_iter();
-        Ok((iter.next().unwrap(), iter.next().unwrap())) // SAFETY: 前置 len == 2 校验保证两次 next() 返回 Some
+        Ok((
+            iter.next()
+                .expect("前置 len == 2 校验保证第一次 next() 返回 Some"),
+            iter.next()
+                .expect("前置 len == 2 校验保证第二次 next() 返回 Some"),
+        ))
     }
 }
 
@@ -199,9 +207,9 @@ impl Queryable for (Value, Value, Value) {
         }
         let mut iter = values.into_iter();
         Ok((
-            iter.next().unwrap(), // SAFETY: 前置 len == 3 校验保证 next() 返回 Some
-            iter.next().unwrap(),
-            iter.next().unwrap(),
+            iter.next().expect("前置 len == 3 校验保证第一次 next() 返回 Some"),
+            iter.next().expect("前置 len == 3 校验保证第二次 next() 返回 Some"),
+            iter.next().expect("前置 len == 3 校验保证第三次 next() 返回 Some"),
         ))
     }
 }
@@ -322,7 +330,7 @@ impl Query {
             0 => Err(crate::DbError::NotFound(
                 "fetch_one: no rows returned".into(),
             )),
-            1 => Ok(rows.into_iter().next().unwrap()), // SAFETY: 前置 len == 1 校验保证 next() 返回 Some
+            1 => Ok(rows.into_iter().next().expect("前置 len == 1 校验保证 next() 返回 Some")),
             n => Err(crate::DbError::QueryError(format!(
                 "fetch_one expected 1 row, got {}",
                 n

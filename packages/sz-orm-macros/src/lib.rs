@@ -131,7 +131,9 @@ pub fn diagnostic_error(input: TokenStream) -> TokenStream {
         _ => {
             return "compile_error!(\"diagnostic_error! requires string literal arguments\")"
                 .parse()
-                .unwrap()
+                .unwrap_or_else(|_| {
+                    proc_macro::TokenStream::new() // 兜底：诊断字符串本身不可解析时输出空流
+                })
         }
     };
 
@@ -155,7 +157,7 @@ pub fn diagnostic_error(input: TokenStream) -> TokenStream {
     err.parse().unwrap_or_else(|_| {
         "compile_error!(\"internal error in diagnostic macro\")"
             .parse()
-            .unwrap()
+            .unwrap_or_else(|_| proc_macro::TokenStream::new())
     })
 }
 
@@ -482,15 +484,24 @@ pub fn query(input: TokenStream) -> TokenStream {
                 match tok {
                     TokenTree::Punct(p) if p.as_char() == ',' => break,
                     TokenTree::Punct(p) if p.as_char() == ':' => {
-                        ty_tokens.push(tokens.next().unwrap());
+                        // peek() 已确认存在，unwrap_or_else 兜底防中毒态误穿透
+                        if let Some(tok) = tokens.next() {
+                            ty_tokens.push(tok);
+                        }
                         // 消耗 `:`
                         if let Some(TokenTree::Punct(p2)) = tokens.peek() {
                             if p2.as_char() == ':' {
-                                ty_tokens.push(tokens.next().unwrap());
+                                if let Some(tok) = tokens.next() {
+                                    ty_tokens.push(tok);
+                                }
                             }
                         }
                     }
-                    _ => ty_tokens.push(tokens.next().unwrap()),
+                    _ => {
+                        if let Some(tok) = tokens.next() {
+                            ty_tokens.push(tok);
+                        }
+                    }
                 }
             }
             // 确认下一个 token 是逗号（类型参数分隔符）

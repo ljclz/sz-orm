@@ -16,6 +16,18 @@ use crate::exporter::{DesignerExporter, ExportFormat};
 
 type SharedState = Arc<RwLock<SchemaDesigner>>;
 
+/// E14-TAIL 批1：读写锁中毒恢复——poison 时仍取回内部数据，
+/// Web UI 面不得因某次 handler panic 累积而整体 500。
+fn read_state<T>(lock: &RwLock<T>) -> std::sync::RwLockReadGuard<'_, T> {
+    lock.read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn write_state<T>(lock: &RwLock<T>) -> std::sync::RwLockWriteGuard<'_, T> {
+    lock.write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 pub struct SchemaDesignerWebUI {
     designer: SharedState,
     port: u16,
@@ -63,7 +75,7 @@ async fn root_handler() -> Html<&'static str> {
 }
 
 async fn get_design(State(state): State<SharedState>) -> Json<SchemaDesign> {
-    let designer = state.read().unwrap();
+    let designer = read_state(&state);
     Json(designer.design.clone())
 }
 
@@ -71,7 +83,7 @@ async fn add_table(
     State(state): State<SharedState>,
     Json(table): Json<DesignTable>,
 ) -> Result<Json<SchemaDesign>, (axum::http::StatusCode, String)> {
-    let mut designer = state.write().unwrap();
+    let mut designer = write_state(&state);
     designer
         .add_table(table)
         .map_err(|e| (axum::http::StatusCode::BAD_REQUEST, e.to_string()))?;
@@ -82,7 +94,7 @@ async fn add_relation(
     State(state): State<SharedState>,
     Json(rel): Json<DesignRelation>,
 ) -> Result<Json<SchemaDesign>, (axum::http::StatusCode, String)> {
-    let mut designer = state.write().unwrap();
+    let mut designer = write_state(&state);
     designer
         .add_relation(rel)
         .map_err(|e| (axum::http::StatusCode::BAD_REQUEST, e.to_string()))?;
@@ -167,7 +179,7 @@ async fn add_table_simple(
     let columns =
         parse_simple_columns(&req.columns).map_err(|e| (axum::http::StatusCode::BAD_REQUEST, e))?;
     let table = DesignTable::new(&req.name, columns);
-    let mut designer = state.write().unwrap();
+    let mut designer = write_state(&state);
     designer
         .add_table(table)
         .map_err(|e| (axum::http::StatusCode::BAD_REQUEST, e.to_string()))?;
@@ -197,7 +209,7 @@ async fn add_relation_simple(
         to_column: req.to_column,
         cardinality,
     };
-    let mut designer = state.write().unwrap();
+    let mut designer = write_state(&state);
     designer
         .add_relation(rel)
         .map_err(|e| (axum::http::StatusCode::BAD_REQUEST, e.to_string()))?;
@@ -207,7 +219,7 @@ async fn add_relation_simple(
 async fn preview_ddl(
     State(state): State<SharedState>,
 ) -> Result<Json<Vec<String>>, (axum::http::StatusCode, String)> {
-    let designer = state.read().unwrap();
+    let designer = read_state(&state);
     let ddl = designer
         .preview_ddl()
         .map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
@@ -223,7 +235,7 @@ async fn export_handler(
     State(state): State<SharedState>,
     Query(params): Query<ExportQueryParams>,
 ) -> Result<Vec<u8>, (axum::http::StatusCode, String)> {
-    let designer = state.read().unwrap();
+    let designer = read_state(&state);
     let format = match params.format.as_deref() {
         Some("svg") => ExportFormat::ErSvg,
         Some("json") => ExportFormat::JsonDesign,

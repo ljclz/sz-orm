@@ -99,6 +99,13 @@ struct StoredInstance {
 }
 
 impl SagaStore {
+    /// E14-TAIL 批1：锁中毒恢复——Saga 状态面 poison 后仍取回数据继续推进。
+    fn lock_instances(&self) -> std::sync::MutexGuard<'_, HashMap<String, StoredInstance>> {
+        self.instances
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     pub fn new() -> Self {
         Self {
             instances: Mutex::new(HashMap::new()),
@@ -106,7 +113,7 @@ impl SagaStore {
     }
 
     pub fn create(&self, saga_id: &str) {
-        let mut instances = self.instances.lock().unwrap();
+        let mut instances = self.lock_instances();
         instances.insert(
             saga_id.to_string(),
             StoredInstance {
@@ -118,14 +125,14 @@ impl SagaStore {
     }
 
     pub fn mark_step_complete(&self, saga_id: &str, step: StepIndex) {
-        let mut instances = self.instances.lock().unwrap();
+        let mut instances = self.lock_instances();
         if let Some(inst) = instances.get_mut(saga_id) {
             inst.completed_steps.push(step);
         }
     }
 
     pub fn mark_failed(&self, saga_id: &str, step: StepIndex) {
-        let mut instances = self.instances.lock().unwrap();
+        let mut instances = self.lock_instances();
         if let Some(inst) = instances.get_mut(saga_id) {
             inst.failed_step = Some(step);
             inst.status = SagaStatus::Failed;
@@ -133,19 +140,19 @@ impl SagaStore {
     }
 
     pub fn update_status(&self, saga_id: &str, status: SagaStatus) {
-        let mut instances = self.instances.lock().unwrap();
+        let mut instances = self.lock_instances();
         if let Some(inst) = instances.get_mut(saga_id) {
             inst.status = status;
         }
     }
 
     pub fn get_status(&self, saga_id: &str) -> Option<SagaStatus> {
-        let instances = self.instances.lock().unwrap();
+        let instances = self.lock_instances();
         instances.get(saga_id).map(|i| i.status.clone())
     }
 
     pub fn get_completed_steps(&self, saga_id: &str) -> Vec<StepIndex> {
-        let instances = self.instances.lock().unwrap();
+        let instances = self.lock_instances();
         instances
             .get(saga_id)
             .map(|i| i.completed_steps.clone())

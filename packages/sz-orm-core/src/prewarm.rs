@@ -376,7 +376,10 @@ impl ColdStartOptimizer {
 
     /// 记算 P95 延迟
     pub fn p95_latency(&self) -> Duration {
-        let samples = self.p95_samples.lock().unwrap();
+        let samples = self
+            .p95_samples
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if samples.is_empty() {
             return Duration::ZERO;
         }
@@ -389,7 +392,10 @@ impl ColdStartOptimizer {
 
     /// 记算并更新 P95 采样
     pub fn record_latency(&self, latency: Duration) {
-        let mut samples = self.p95_samples.lock().unwrap();
+        let mut samples = self
+            .p95_samples
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if samples.len() >= 100 {
             samples.remove(0);
         }
@@ -518,8 +524,12 @@ pub struct HistoryPrewarmDriver {
 
 impl std::fmt::Debug for HistoryPrewarmDriver {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let history = self
+            .history
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         f.debug_struct("HistoryPrewarmDriver")
-            .field("history", &self.history.lock().unwrap())
+            .field("history", &*history)
             .field("history_path", &self.history_path)
             .finish()
     }
@@ -545,7 +555,7 @@ impl HistoryPrewarmDriver {
         match std::fs::read_to_string(&self.history_path) {
             Ok(content) => match serde_json::from_str::<WarmupHistory>(&content) {
                 Ok(history) => {
-                    *self.history.lock().unwrap() = Some(history.clone());
+                    *self.history.lock().unwrap_or_else(|p| p.into_inner()) = Some(history.clone());
                     Some(history)
                 }
                 Err(e) => {
@@ -587,7 +597,7 @@ impl HistoryPrewarmDriver {
         std::fs::write(&self.history_path, content)
             .map_err(|e| format!("写入历史文件失败: {e}"))?;
 
-        *self.history.lock().unwrap() = Some(history.clone());
+        *self.history.lock().unwrap_or_else(|p| p.into_inner()) = Some(history.clone());
         Ok(())
     }
 
@@ -619,7 +629,10 @@ impl HistoryPrewarmDriver {
 
     /// 获取已加载的历史数据
     pub fn cached_history(&self) -> Option<WarmupHistory> {
-        self.history.lock().unwrap().clone()
+        self.history
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
     }
 }
 

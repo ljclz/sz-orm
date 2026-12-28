@@ -87,7 +87,7 @@ async fn introspect_mysql_existing_table_is_not_empty() {
 
     // 复用 sqlx 适配器连接（与生产同一条 Connection trait 通道）
     let factory = sz_orm_sqlx::SqlxMySqlConnectionFactory::new(Arc::new(
-        sz_orm_sqlx::MySqlPoolHandle::from_pool(pool),
+        sz_orm_sqlx::MySqlPoolHandle::from_pool(pool.clone()),
     ));
     let mut conn = factory.create().await.expect("factory create");
 
@@ -98,6 +98,12 @@ async fn introspect_mysql_existing_table_is_not_empty() {
         .expect("introspect must see the probe table");
     assert!(probe.get_column("id").is_some());
     assert!(probe.get_column("note").is_some());
+
+    // R4 探针表清理：可丢弃 DB 上不留残表
+    sqlx::query("DROP TABLE IF EXISTS sz_orm_introspect_probe")
+        .execute(&pool)
+        .await
+        .expect("drop probe table");
 }
 
 #[tokio::test]
@@ -113,7 +119,7 @@ async fn introspect_pg_existing_table_is_not_empty() {
         .expect("create probe table");
 
     let factory = sz_orm_sqlx::SqlxPgConnectionFactory::new(Arc::new(
-        sz_orm_sqlx::PgPoolHandle::from_pool(pool),
+        sz_orm_sqlx::PgPoolHandle::from_pool(pool.clone()),
     ));
     let mut conn = factory.create().await.expect("factory create");
 
@@ -132,6 +138,12 @@ async fn introspect_pg_existing_table_is_not_empty() {
     );
     let id = probe.get_column("id").expect("id column");
     assert!(id.primary_key, "PK column must be reported as primary key");
+
+    // R4 探针表清理：可丢弃 DB 上不留残表
+    sqlx::query("DROP TABLE IF EXISTS sz_orm_introspect_probe")
+        .execute(&pool)
+        .await
+        .expect("drop probe table");
 }
 
 // —— 最小 mock：仅用于验证失败关闭语义 ——
