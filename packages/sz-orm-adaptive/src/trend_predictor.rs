@@ -128,7 +128,10 @@ impl TrendPredictor {
             };
         }
 
-        let first_ts = data.first().expect("前置 len >= 2 校验保证 first() 返回 Some").timestamp as f64;
+        let first_ts = data
+            .first()
+            .expect("前置 len >= 2 校验保证 first() 返回 Some")
+            .timestamp as f64;
         let secs_per_day = 86400.0_f64;
 
         let x: Vec<f64> = data
@@ -190,7 +193,10 @@ impl TrendPredictor {
             smoothed = alpha * point.value + (1.0 - alpha) * smoothed;
         }
 
-        let current_value = data.last().expect("前置非空校验保证 last() 返回 Some").value;
+        let current_value = data
+            .last()
+            .expect("前置非空校验保证 last() 返回 Some")
+            .value;
         let trend = current_value - smoothed;
         let predicted_value = smoothed + trend * self.config.forecast_days as f64;
 
@@ -226,7 +232,10 @@ impl TrendPredictor {
         let recent: Vec<f64> = data.iter().rev().take(window).map(|d| d.value).collect();
         let ma = recent.iter().sum::<f64>() / recent.len() as f64;
 
-        let current_value = data.last().expect("前置非空校验保证 last() 返回 Some").value;
+        let current_value = data
+            .last()
+            .expect("前置非空校验保证 last() 返回 Some")
+            .value;
         let slope = if data.len() >= 2 {
             let prev = data[data.len() - 2].value;
             (current_value - prev) / 1.0
@@ -281,7 +290,10 @@ impl TrendPredictor {
         if days == 0 || days > 365 * 10 {
             return (None, None);
         }
-        let last_ts = data.last().expect("调用方保证 data 非空（current_value 分支已返回）").timestamp;
+        let last_ts = data
+            .last()
+            .expect("调用方保证 data 非空（current_value 分支已返回）")
+            .timestamp;
         let intervention_ts = last_ts + days as u64 * 86400;
         (Some(days), Some(intervention_ts))
     }

@@ -12,8 +12,7 @@ pub struct PrometheusExporter {
 /// E14-TAIL 批1：锁中毒恢复——poison 时仍取回内部数据继续导出，
 /// 观测面不得因某次线程崩溃累积而整体不可用。
 fn lock_guard<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    lock.lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 impl PrometheusExporter {

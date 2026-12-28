@@ -258,7 +258,10 @@ impl<T: Clone + Send + Sync + 'static> ProcessL1Cache<T> {
         }
         let key = self.build_key(table, &pk);
         let now = Self::now_ms();
-        let mut inner = self.inner.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut inner = self
+            .inner
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if inner.entries.contains_key(&key) {
             inner.lru_order.retain(|k| k != &key);
         }
@@ -292,7 +295,10 @@ impl<T: Clone + Send + Sync + 'static> ProcessL1Cache<T> {
     /// 失效单条目
     pub async fn invalidate(&self, table: &str, pk: &Value) {
         let key = self.build_key(table, pk);
-        let mut inner = self.inner.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut inner = self
+            .inner
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         inner.entries.remove(&key);
         inner.lru_order.retain(|k| k != &key);
         self.stats
@@ -307,7 +313,10 @@ impl<T: Clone + Send + Sync + 'static> ProcessL1Cache<T> {
 
     /// 失效整表
     pub async fn invalidate_table(&self, table: &str) {
-        let mut inner = self.inner.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut inner = self
+            .inner
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let keys_to_remove: Vec<CacheKey> = inner
             .entries
             .keys()
@@ -351,7 +360,11 @@ impl<T: Clone + Send + Sync + 'static> ProcessL1Cache<T> {
 
     /// 当前条目数
     pub fn len(&self) -> usize {
-        self.inner.read().unwrap_or_else(|poisoned| poisoned.into_inner()).entries.len()
+        self.inner
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .entries
+            .len()
     }
 
     /// 是否为空

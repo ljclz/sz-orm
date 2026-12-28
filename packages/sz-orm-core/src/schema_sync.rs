@@ -1962,7 +1962,9 @@ mod tests {
             Box::pin(async { Ok(()) })
         }
 
-        fn commit<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = Result<(), DbError>> + Send + 'a>> {
+        fn commit<'a>(
+            &'a mut self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), DbError>> + Send + 'a>> {
             Box::pin(async { Ok(()) })
         }
 
@@ -1980,7 +1982,9 @@ mod tests {
             Box::pin(async { true })
         }
 
-        fn close<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = Result<(), DbError>> + Send + 'a>> {
+        fn close<'a>(
+            &'a mut self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), DbError>> + Send + 'a>> {
             Box::pin(async { Ok(()) })
         }
 
@@ -2041,7 +2045,10 @@ mod tests {
         );
         let mut bytes_row: Row = HashMap::new();
         bytes_row.insert("dflt_value".to_string(), Value::Bytes(b"0".to_vec()));
-        assert_eq!(metadata_default(&bytes_row, &["dflt_value"]), Some("0".to_string()));
+        assert_eq!(
+            metadata_default(&bytes_row, &["dflt_value"]),
+            Some("0".to_string())
+        );
         assert_eq!(metadata_default(&HashMap::new(), &["dflt_value"]), None);
     }
 
@@ -2078,8 +2085,14 @@ mod tests {
         assert!(id.primary_key, "PRAGMA pk=1 must be primary key");
         assert!(!id.nullable, "PK column is implicitly non-nullable");
         let email = tables[0].get_column("email").expect("email");
-        assert!(!email.primary_key, "pk=0 must not be PK（> 被 >= 替换后 0 误判为 PK）");
-        assert!(!email.nullable, "notnull=1 must be non-nullable（! 被删除后误判 nullable）");
+        assert!(
+            !email.primary_key,
+            "pk=0 must not be PK（> 被 >= 替换后 0 误判为 PK）"
+        );
+        assert!(
+            !email.nullable,
+            "notnull=1 must be non-nullable（! 被删除后误判 nullable）"
+        );
         let note = tables[0].get_column("note").expect("note");
         assert!(!note.primary_key);
         assert!(note.nullable, "notnull=0 && pk=0 must be nullable");
@@ -2091,7 +2104,10 @@ mod tests {
         let mut row: Row = HashMap::new();
         row.insert("table_name".to_string(), Value::String("users".to_string()));
         row.insert("column_name".to_string(), Value::String("id".to_string()));
-        row.insert("column_type".to_string(), Value::String("bigint".to_string()));
+        row.insert(
+            "column_type".to_string(),
+            Value::String("bigint".to_string()),
+        );
         row.insert("is_nullable".to_string(), Value::String("NO".to_string()));
         row.insert("column_key".to_string(), Value::String("PRI".to_string()));
         let mut conn = CannedRowsMockConn {
@@ -2112,9 +2128,15 @@ mod tests {
     #[tokio::test]
     async fn test_introspect_pg_canned_rows_pk_bool_and_type_len() {
         let mut row: Row = HashMap::new();
-        row.insert("table_name".to_string(), Value::String("orders".to_string()));
+        row.insert(
+            "table_name".to_string(),
+            Value::String("orders".to_string()),
+        );
         row.insert("column_name".to_string(), Value::String("id".to_string()));
-        row.insert("data_type".to_string(), Value::String("character varying".to_string()));
+        row.insert(
+            "data_type".to_string(),
+            Value::String("character varying".to_string()),
+        );
         row.insert("character_maximum_length".to_string(), Value::I64(64));
         row.insert("is_nullable".to_string(), Value::String("NO".to_string()));
         row.insert("is_pk".to_string(), Value::Bool(true));
@@ -2137,21 +2159,25 @@ mod tests {
         let mut varchar_row: Row = HashMap::new();
         varchar_row.insert("table_name".to_string(), Value::String("t".to_string()));
         varchar_row.insert("column_name".to_string(), Value::String("a".to_string()));
-        varchar_row.insert("data_type".to_string(), Value::String("varchar".to_string()));
+        varchar_row.insert(
+            "data_type".to_string(),
+            Value::String("varchar".to_string()),
+        );
         varchar_row.insert("character_maximum_length".to_string(), Value::I64(64));
         varchar_row.insert("is_nullable".to_string(), Value::String("YES".to_string()));
-        let tables =
-            group_metadata_rows(vec![varchar_row], &["column_name"]).expect("varchar row");
+        let tables = group_metadata_rows(vec![varchar_row], &["column_name"]).expect("varchar row");
         assert_eq!(tables[0].get_column("a").unwrap().sql_type, "varchar(64)");
 
         let mut decimal_row: Row = HashMap::new();
         decimal_row.insert("table_name".to_string(), Value::String("t".to_string()));
         decimal_row.insert("column_name".to_string(), Value::String("b".to_string()));
-        decimal_row.insert("data_type".to_string(), Value::String("decimal(10,2)".to_string()));
+        decimal_row.insert(
+            "data_type".to_string(),
+            Value::String("decimal(10,2)".to_string()),
+        );
         decimal_row.insert("character_maximum_length".to_string(), Value::I64(64));
         decimal_row.insert("is_nullable".to_string(), Value::String("YES".to_string()));
-        let tables =
-            group_metadata_rows(vec![decimal_row], &["column_name"]).expect("decimal row");
+        let tables = group_metadata_rows(vec![decimal_row], &["column_name"]).expect("decimal row");
         // 非字符类型且已带括号：不得二次包裹
         assert_eq!(tables[0].get_column("b").unwrap().sql_type, "decimal(10,2)");
     }
@@ -2164,7 +2190,10 @@ mod tests {
             row.insert("table_name".to_string(), Value::String("t".to_string()));
             row.insert("column_name".to_string(), Value::String("c".to_string()));
             row.insert("column_type".to_string(), Value::String("int".to_string()));
-            row.insert("is_nullable".to_string(), Value::String(nullable.to_string()));
+            row.insert(
+                "is_nullable".to_string(),
+                Value::String(nullable.to_string()),
+            );
             if let Some(k) = key {
                 row.insert("column_key".to_string(), Value::String(k.to_string()));
             }
@@ -2172,13 +2201,22 @@ mod tests {
         };
         // YES + 非 PK → nullable
         let t = group_metadata_rows(vec![mk("YES", Some("MUL"))], &["column_name"]).unwrap();
-        assert!(t[0].get_column("c").unwrap().nullable, "YES+MUL must be nullable");
+        assert!(
+            t[0].get_column("c").unwrap().nullable,
+            "YES+MUL must be nullable"
+        );
         // NO → 不可空（|| 变异下会误判可空）
         let t = group_metadata_rows(vec![mk("NO", Some("MUL"))], &["column_name"]).unwrap();
-        assert!(!t[0].get_column("c").unwrap().nullable, "NO must not be nullable");
+        assert!(
+            !t[0].get_column("c").unwrap().nullable,
+            "NO must not be nullable"
+        );
         // YES + PRI 主键 → 不可空（|| 变异下会误判可空）
         let t = group_metadata_rows(vec![mk("YES", Some("PRI"))], &["column_name"]).unwrap();
-        assert!(!t[0].get_column("c").unwrap().nullable, "YES+PRI must not be nullable");
+        assert!(
+            !t[0].get_column("c").unwrap().nullable,
+            "YES+PRI must not be nullable"
+        );
         // PG 布尔臂：IS_PK Bool(false) → nullable；I64(0) → nullable
         let mut pg_row = mk("YES", None);
         pg_row.insert("is_pk".to_string(), Value::Bool(false));

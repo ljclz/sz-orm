@@ -19,8 +19,7 @@ type SharedState = Arc<RwLock<SchemaDesigner>>;
 /// E14-TAIL 批1：读写锁中毒恢复——poison 时仍取回内部数据，
 /// Web UI 面不得因某次 handler 崩溃累积而整体 500。
 fn read_state<T>(lock: &RwLock<T>) -> std::sync::RwLockReadGuard<'_, T> {
-    lock.read()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    lock.read().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn write_state<T>(lock: &RwLock<T>) -> std::sync::RwLockWriteGuard<'_, T> {

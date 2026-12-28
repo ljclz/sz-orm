@@ -133,7 +133,7 @@ pub fn diagnostic_error(input: TokenStream) -> TokenStream {
                 .parse()
                 .unwrap_or_else(|_| {
                     proc_macro::TokenStream::new() // 兜底：诊断字符串本身不可解析时输出空流
-                })
+                });
         }
     };
 
