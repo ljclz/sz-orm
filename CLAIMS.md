@@ -506,6 +506,11 @@
 
 > 豁免登记（三件套，2026-12-08）：本条总控收官 commit 仅含 CLAIMS.md 自身收官行——收官动作使活跃声明区为空，claim-gate precommit 必然红（暂存非空+无活跃声明）；此为门禁自指边界，非越界（staged 面仅 CLAIMS.md 一文件，write-set 内自指）。理由登记于通信板 18:55 行同批。
 
+- 2026-12-28 会话szorm-migration-verify（新机迁移验证夜批——A 包自主可跑子集：视图重生成/R4 探针表清理/E14-TAIL unwrap 批1 治理/E6-TAIL 两臂变异重跑/R2 实跑；所有者「迁移前中断任务是否可继续+夜间跑长程」解读为对自主可跑项解禁，B/C 系统面动作未做）
+  base: 109e5616581fecd8ba37b2c784cedc2200fb4c8e（迁移验证 PASS 终态）
+  write-set: CLAIMS.md; docs/legion/views/*; docs/assessment/*; docs/audit/*; packages/sz-orm-core/tests/schema_sync_introspection.rs; packages/sz-orm-observability/src/prometheus_exporter.rs; packages/sz-orm-core/src/{queryable,prewarm,saga,process_l1_cache}.rs; packages/sz-orm-designer/src/web_ui.rs; packages/sz-orm-adaptive/src/trend_predictor.rs; packages/sz-orm-audit/src/zero_trust_access.rs; packages/sz-orm-macros/src/lib.rs; packages/sz-orm-queue/src/{delayed_priority,message_tracing}.rs
+  轮末状态：在途（E6-TAIL pool 臂变异测试进行中，schema_sync 臂待错峰重跑；批 1 治理已落盘待编译验证）
+
 ## 历史声明
 
 （无——本 CLAIMS.md 2026-12-08 由总控启用批创建，此前本仓无 Legion 租约账本。fd1f40ba 仅落了 scripts/legion 三件，AGENTS 增量节漏装，见发现清单 F1。）
