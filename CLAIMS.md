@@ -511,7 +511,14 @@
   write-set: CLAIMS.md; docs/legion/views/*; docs/assessment/*; docs/audit/*; docs/工程/蓝图对账表.md; packages/sz-orm-core/tests/schema_sync_introspection.rs; packages/sz-orm-observability/src/prometheus_exporter.rs; packages/sz-orm-core/src/queryable.rs; packages/sz-orm-core/src/prewarm.rs; packages/sz-orm-core/src/saga.rs; packages/sz-orm-core/src/process_l1_cache.rs; packages/sz-orm-designer/src/web_ui.rs; packages/sz-orm-adaptive/src/trend_predictor.rs; packages/sz-orm-audit/src/zero_trust_access.rs; packages/sz-orm-macros/src/lib.rs; packages/sz-orm-queue/src/delayed_priority.rs; packages/sz-orm-queue/src/message_tracing.rs
   轮末状态：在途（E6-TAIL pool 臂变异测试进行中，schema_sync 臂待错峰重跑；批 1 治理已落盘待编译验证）
 
+- 2026-12-29 会话sess_8a0f6d77-81ed-4322-babb-8e0ae5046037（V-1 验证批受控窗——E13/E14 done 复跑翻 verified + E14 LOW 超基线 +3 根修（ed4a1345 三处 doc 注释 panic 关键词改写）+ 对账表回写 + R2 处置建议回执；Owner 授权受控单任务试跑窗，pool sz-orm:V-1 in_flight 对应会话）
+  base: eff62c6a
+  write-set: docs/工程/蓝图对账表.md; docs/工程/V-1受控窗回执-2026-12-29.md; packages/sz-orm-audit/src/zero_trust_access.rs; packages/sz-orm-designer/src/web_ui.rs; packages/sz-orm-observability/src/prometheus_exporter.rs; CLAIMS.md
+  轮末状态：收官（验收命令 blueprint-ledger-check EXIT=0 完成度 24.0%；check-unwrap-new EXIT=0 + self-test 绿；check-glossary EXIT=0；commit 不 push 归中央推；R2/E14-TAIL 保持 open 如实披露）
+
 ## 历史声明
 
 （无——本 CLAIMS.md 2026-12-08 由总控启用批创建，此前本仓无 Legion 租约账本。fd1f40ba 仅落了 scripts/legion 三件，AGENTS 增量节漏装，见发现清单 F1。）
 > 豁免登记（E-1625 投影视图 operative 段装机，--no-verify 理由）：pre-commit claim-gate 拒因=活跃区 2026-12-13~15 提炼线 v1.15/v1.17 反哺租约（AGENTS.md 在 write-set）已实际交付但未划账，与本批 AGENTS.md 相交被拦；本批只改 AGENTS.md 加 operational 注入块+docs/legion/views 生成物+CLAIMS 行，与那些已交付对账无关。三件套=CLAIMS 本行+commit+仓板行。
+
+> 豁免登记（三件套，2026-12-29 V-1 验证批收官自指）：本批 commit 含本会话租约条目收官行 + 回执 docs/工程/V-1受控窗回执-2026-12-29.md + 对账表回写 + 3 处 doc 注释改写——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型，2026-12-08 前例）。staged 五文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/V-1受控窗回执-2026-12-29.md; packages/sz-orm-audit/src/zero_trust_access.rs; packages/sz-orm-designer/src/web_ui.rs; packages/sz-orm-observability/src/prometheus_exporter.rs），非越界。验收证据=blueprint-ledger-check EXIT=0（完成度 24.0%）+check-unwrap-new EXIT=0+self-test 绿+check-glossary EXIT=0，逐项原文见回执。

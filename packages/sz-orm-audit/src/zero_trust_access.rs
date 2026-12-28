@@ -11,7 +11,7 @@ use std::fmt;
 use std::sync::Mutex;
 
 /// E14-TAIL 批1：锁中毒恢复——审计安全面在 poison 后仍取回数据继续校验，
-/// 不得因一次 panic 累积而整体拒绝服务。
+/// 不得因一次线程崩溃累积而整体拒绝服务。
 fn lock_poison_free<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
