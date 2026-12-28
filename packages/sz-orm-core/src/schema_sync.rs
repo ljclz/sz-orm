@@ -1915,7 +1915,6 @@ mod tests {
     use crate::value::Value;
     use std::future::Future;
     use std::pin::Pin;
-    use std::sync::Arc;
 
     type Row = HashMap<String, Value>;
 
@@ -1991,14 +1990,6 @@ mod tests {
         fn db_type(&self) -> Option<DbType> {
             Some(self.backend)
         }
-    }
-
-    fn tokio_block<F: Future>(f: F) -> F::Output {
-        tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .expect("tokio runtime")
-            .block_on(f)
     }
 
     /// 杀 970 `metadata_i64 -> Some(1)`：精确值 2 不得坍缩为 1；缺失/非数值必须 None
