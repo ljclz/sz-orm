@@ -507,8 +507,8 @@
 > 豁免登记（三件套，2026-12-08）：本条总控收官 commit 仅含 CLAIMS.md 自身收官行——收官动作使活跃声明区为空，claim-gate precommit 必然红（暂存非空+无活跃声明）；此为门禁自指边界，非越界（staged 面仅 CLAIMS.md 一文件，write-set 内自指）。理由登记于通信板 18:55 行同批。
 
 - 2026-12-28 会话szorm-migration-verify（新机迁移验证夜批——A 包自主可跑子集：视图重生成/R4 探针表清理/E14-TAIL unwrap 批1 治理/E6-TAIL 两臂变异重跑/R2 实跑；所有者「迁移前中断任务是否可继续+夜间跑长程」解读为对自主可跑项解禁，B/C 系统面动作未做）
-  base: ed4a1345（本会话批1 提交后前移；前值 fa82405f→109e5616 逐批前移）
-  write-set: CLAIMS.md; docs/legion/views/*; docs/assessment/*; docs/audit/*; docs/工程/蓝图对账表.md; packages/sz-orm-core/tests/schema_sync_introspection.rs; packages/sz-orm-observability/src/prometheus_exporter.rs; packages/sz-orm-core/src/queryable.rs; packages/sz-orm-core/src/prewarm.rs; packages/sz-orm-core/src/saga.rs; packages/sz-orm-core/src/process_l1_cache.rs; packages/sz-orm-designer/src/web_ui.rs; packages/sz-orm-adaptive/src/trend_predictor.rs; packages/sz-orm-audit/src/zero_trust_access.rs; packages/sz-orm-macros/src/lib.rs; packages/sz-orm-queue/src/delayed_priority.rs; packages/sz-orm-queue/src/message_tracing.rs
+  base: f006151b（V-1 并行窗两 commit 后前移；前值链 eff62c6→ed4a1345→fa82405f→109e5616）
+  write-set: CLAIMS.md; docs/legion/views/*; docs/assessment/*; docs/audit/*; docs/工程/蓝图对账表.md; packages/sz-orm-core/tests/schema_sync_introspection.rs; packages/sz-orm-observability/src/prometheus_exporter.rs; packages/sz-orm-core/src/queryable.rs; packages/sz-orm-core/src/prewarm.rs; packages/sz-orm-core/src/saga.rs; packages/sz-orm-core/src/process_l1_cache.rs; packages/sz-orm-designer/src/web_ui.rs; packages/sz-orm-adaptive/src/trend_predictor.rs; packages/sz-orm-audit/src/zero_trust_access.rs; packages/sz-orm-macros/src/lib.rs; packages/sz-orm-queue/src/delayed_priority.rs; packages/sz-orm-queue/src/message_tracing.rs; packages/sz-orm-core/src/schema_sync.rs
   轮末状态：在途（E6-TAIL pool 臂变异测试进行中，schema_sync 臂待错峰重跑；批 1 治理已落盘待编译验证）
 
 - 2026-12-29 会话sess_8a0f6d77-81ed-4322-babb-8e0ae5046037（V-1 验证批受控窗——E13/E14 done 复跑翻 verified + E14 LOW 超基线 +3 根修（ed4a1345 三处 doc 注释 panic 关键词改写）+ 对账表回写 + R2 处置建议回执；Owner 授权受控单任务试跑窗，pool sz-orm:V-1 in_flight 对应会话）

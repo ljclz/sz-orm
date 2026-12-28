@@ -1907,4 +1907,286 @@ mod tests {
         assert!(id.primary_key, "COLUMN_KEY=PRI must mark the column as PK");
         assert!(!id.nullable, "IS_NULLABLE=NO must not be nullable");
     }
+
+    // ===== E6-TAIL 夜批（2026-12-29）：missed 13 条杀灭测试 =====
+    // 变异重跑（verify-tail-schema_sync-r2）暴露 metadata_* 辅助与后端内省臂
+    // 无直接断言面，13 条变异体存活。以下逐条定向杀灭（行为级，非配置断言）。
+
+    use crate::value::Value;
+    use std::future::Future;
+    use std::pin::Pin;
+    use std::sync::Arc;
+
+    type Row = HashMap<String, Value>;
+
+    /// 按 SQL 形态路由固定行集的 mock 连接
+    struct CannedRowsMockConn {
+        backend: DbType,
+        sqlite_master: Vec<Row>,
+        pragma: Vec<Row>,
+        info_schema: Vec<Row>,
+    }
+
+    impl Connection for CannedRowsMockConn {
+        fn execute<'a>(
+            &'a mut self,
+            _sql: &'a str,
+        ) -> Pin<Box<dyn Future<Output = Result<u64, DbError>> + Send + 'a>> {
+            Box::pin(async { Ok(0) })
+        }
+
+        fn query<'a>(
+            &'a mut self,
+            sql: &'a str,
+        ) -> Pin<Box<dyn Future<Output = Result<Vec<Row>, DbError>> + Send + 'a>> {
+            let sql = sql.to_string();
+            let master = self.sqlite_master.clone();
+            let pragma = self.pragma.clone();
+            let info = self.info_schema.clone();
+            Box::pin(async move {
+                if sql.starts_with("SELECT name FROM sqlite_master") {
+                    Ok(master)
+                } else if sql.starts_with("PRAGMA") {
+                    Ok(pragma)
+                } else if sql.contains("information_schema.columns") {
+                    Ok(info)
+                } else {
+                    Ok(Vec::new())
+                }
+            })
+        }
+
+        fn begin_transaction<'a>(
+            &'a mut self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), DbError>> + Send + 'a>> {
+            Box::pin(async { Ok(()) })
+        }
+
+        fn commit<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = Result<(), DbError>> + Send + 'a>> {
+            Box::pin(async { Ok(()) })
+        }
+
+        fn rollback<'a>(
+            &'a mut self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), DbError>> + Send + 'a>> {
+            Box::pin(async { Ok(()) })
+        }
+
+        fn is_connected(&self) -> bool {
+            true
+        }
+
+        fn ping<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+            Box::pin(async { true })
+        }
+
+        fn close<'a>(&'a mut self) -> Pin<Box<dyn Future<Output = Result<(), DbError>> + Send + 'a>> {
+            Box::pin(async { Ok(()) })
+        }
+
+        fn db_type(&self) -> Option<DbType> {
+            Some(self.backend)
+        }
+    }
+
+    fn tokio_block<F: Future>(f: F) -> F::Output {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("tokio runtime")
+            .block_on(f)
+    }
+
+    /// 杀 970 `metadata_i64 -> Some(1)`：精确值 2 不得坍缩为 1；缺失/非数值必须 None
+    #[test]
+    fn test_metadata_i64_exact_value_and_missing() {
+        let mut row: Row = HashMap::new();
+        row.insert("notnull".to_string(), Value::I64(2));
+        row.insert("NOTNULL".to_string(), Value::I64(5));
+        assert_eq!(metadata_i64(&row, &["notnull"]), Some(2));
+        assert_eq!(metadata_i64(&row, &["NOTNULL"]), Some(5));
+        assert_eq!(metadata_i64(&row, &["absent"]), None);
+        let mut bad: Row = HashMap::new();
+        bad.insert("pk".to_string(), Value::String("x".to_string()));
+        assert_eq!(metadata_i64(&bad, &["pk"]), None);
+    }
+
+    /// 杀 984 `metadata_bool -> Some(true)/Some(false)` 与 991 `!= → ==`
+    #[test]
+    fn test_metadata_bool_true_false_and_zero_semantics() {
+        let mut row: Row = HashMap::new();
+        row.insert("a".to_string(), Value::Bool(true));
+        row.insert("b".to_string(), Value::Bool(false));
+        row.insert("c".to_string(), Value::I64(7));
+        row.insert("d".to_string(), Value::I64(0));
+        assert_eq!(metadata_bool(&row, &["a"]), Some(true));
+        assert_eq!(metadata_bool(&row, &["b"]), Some(false));
+        // 非 0 即真：!=0 语义被 ==0 替换后 7 会误判为 false
+        assert_eq!(metadata_bool(&row, &["c"]), Some(true));
+        assert_eq!(metadata_bool(&row, &["d"]), Some(false));
+        assert_eq!(metadata_bool(&row, &["absent"]), None);
+    }
+
+    /// 杀 1003 `metadata_default -> None / Some(String::new())`
+    #[test]
+    fn test_metadata_default_string_bytes_and_missing() {
+        let mut row: Row = HashMap::new();
+        row.insert(
+            "dflt_value".to_string(),
+            Value::String("CURRENT_TIMESTAMP".to_string()),
+        );
+        assert_eq!(
+            metadata_default(&row, &["dflt_value"]),
+            Some("CURRENT_TIMESTAMP".to_string())
+        );
+        let mut bytes_row: Row = HashMap::new();
+        bytes_row.insert("dflt_value".to_string(), Value::Bytes(b"0".to_vec()));
+        assert_eq!(metadata_default(&bytes_row, &["dflt_value"]), Some("0".to_string()));
+        assert_eq!(metadata_default(&HashMap::new(), &["dflt_value"]), None);
+    }
+
+    /// 杀 1051 `> → >=`（sqlite pk 判定）与 1053 `delete !`（nullable 双否定）
+    #[tokio::test]
+    async fn test_introspect_sqlite_pk_notnull_nullable_matrix() {
+        let mut pk_col: Row = HashMap::new();
+        pk_col.insert("name".to_string(), Value::String("id".to_string()));
+        pk_col.insert("type".to_string(), Value::String("INTEGER".to_string()));
+        pk_col.insert("notnull".to_string(), Value::I64(0));
+        pk_col.insert("pk".to_string(), Value::I64(1));
+        let mut notnull_col: Row = HashMap::new();
+        notnull_col.insert("name".to_string(), Value::String("email".to_string()));
+        notnull_col.insert("type".to_string(), Value::String("TEXT".to_string()));
+        notnull_col.insert("notnull".to_string(), Value::I64(1));
+        notnull_col.insert("pk".to_string(), Value::I64(0));
+        let mut plain_col: Row = HashMap::new();
+        plain_col.insert("name".to_string(), Value::String("note".to_string()));
+        plain_col.insert("type".to_string(), Value::String("TEXT".to_string()));
+        plain_col.insert("notnull".to_string(), Value::I64(0));
+        plain_col.insert("pk".to_string(), Value::I64(0));
+        let mut master: Row = HashMap::new();
+        master.insert("name".to_string(), Value::String("t1".to_string()));
+
+        let mut conn = CannedRowsMockConn {
+            backend: DbType::Sqlite,
+            sqlite_master: vec![master],
+            pragma: vec![pk_col, notnull_col, plain_col],
+            info_schema: Vec::new(),
+        };
+        let tables = introspect(&mut conn).await.expect("introspect sqlite");
+        assert_eq!(tables.len(), 1);
+        let id = tables[0].get_column("id").expect("id");
+        assert!(id.primary_key, "PRAGMA pk=1 must be primary key");
+        assert!(!id.nullable, "PK column is implicitly non-nullable");
+        let email = tables[0].get_column("email").expect("email");
+        assert!(!email.primary_key, "pk=0 must not be PK（> 被 >= 替换后 0 误判为 PK）");
+        assert!(!email.nullable, "notnull=1 must be non-nullable（! 被删除后误判 nullable）");
+        let note = tables[0].get_column("note").expect("note");
+        assert!(!note.primary_key);
+        assert!(note.nullable, "notnull=0 && pk=0 must be nullable");
+    }
+
+    /// 杀 1064 `introspect_mysql -> Ok(vec![])`：MySQL information_schema 行必须成表
+    #[tokio::test]
+    async fn test_introspect_mysql_canned_rows_not_empty() {
+        let mut row: Row = HashMap::new();
+        row.insert("table_name".to_string(), Value::String("users".to_string()));
+        row.insert("column_name".to_string(), Value::String("id".to_string()));
+        row.insert("column_type".to_string(), Value::String("bigint".to_string()));
+        row.insert("is_nullable".to_string(), Value::String("NO".to_string()));
+        row.insert("column_key".to_string(), Value::String("PRI".to_string()));
+        let mut conn = CannedRowsMockConn {
+            backend: DbType::MySQL,
+            sqlite_master: Vec::new(),
+            pragma: Vec::new(),
+            info_schema: vec![row],
+        };
+        let tables = introspect(&mut conn).await.expect("introspect mysql");
+        assert_eq!(tables.len(), 1, "MySQL canned rows must produce one table");
+        assert_eq!(tables[0].name, "users");
+        let id = tables[0].get_column("id").expect("id");
+        assert!(id.primary_key);
+        assert!(!id.nullable);
+    }
+
+    /// 杀 1077 `introspect_pg -> Ok(vec![])`：PG is_pk 布尔臂 + char 长度拼接臂
+    #[tokio::test]
+    async fn test_introspect_pg_canned_rows_pk_bool_and_type_len() {
+        let mut row: Row = HashMap::new();
+        row.insert("table_name".to_string(), Value::String("orders".to_string()));
+        row.insert("column_name".to_string(), Value::String("id".to_string()));
+        row.insert("data_type".to_string(), Value::String("character varying".to_string()));
+        row.insert("character_maximum_length".to_string(), Value::I64(64));
+        row.insert("is_nullable".to_string(), Value::String("NO".to_string()));
+        row.insert("is_pk".to_string(), Value::Bool(true));
+        let mut conn = CannedRowsMockConn {
+            backend: DbType::PostgreSQL,
+            sqlite_master: Vec::new(),
+            pragma: Vec::new(),
+            info_schema: vec![row],
+        };
+        let tables = introspect(&mut conn).await.expect("introspect pg");
+        assert_eq!(tables.len(), 1, "PG canned rows must produce one table");
+        let id = tables[0].get_column("id").expect("id");
+        assert!(id.primary_key, "PG is_pk=Bool(true) must be PK");
+        assert_eq!(id.sql_type, "character varying(64)");
+    }
+
+    /// 杀 1121 `&& → ||` / `delete !`：char 长度拼接只对无括号字符类型生效
+    #[test]
+    fn test_group_rows_char_len_wrap_only_unparenthesized_char() {
+        let mut varchar_row: Row = HashMap::new();
+        varchar_row.insert("table_name".to_string(), Value::String("t".to_string()));
+        varchar_row.insert("column_name".to_string(), Value::String("a".to_string()));
+        varchar_row.insert("data_type".to_string(), Value::String("varchar".to_string()));
+        varchar_row.insert("character_maximum_length".to_string(), Value::I64(64));
+        varchar_row.insert("is_nullable".to_string(), Value::String("YES".to_string()));
+        let tables =
+            group_metadata_rows(vec![varchar_row], &["column_name"]).expect("varchar row");
+        assert_eq!(tables[0].get_column("a").unwrap().sql_type, "varchar(64)");
+
+        let mut decimal_row: Row = HashMap::new();
+        decimal_row.insert("table_name".to_string(), Value::String("t".to_string()));
+        decimal_row.insert("column_name".to_string(), Value::String("b".to_string()));
+        decimal_row.insert("data_type".to_string(), Value::String("decimal(10,2)".to_string()));
+        decimal_row.insert("character_maximum_length".to_string(), Value::I64(64));
+        decimal_row.insert("is_nullable".to_string(), Value::String("YES".to_string()));
+        let tables =
+            group_metadata_rows(vec![decimal_row], &["column_name"]).expect("decimal row");
+        // 非字符类型且已带括号：不得二次包裹
+        assert_eq!(tables[0].get_column("b").unwrap().sql_type, "decimal(10,2)");
+    }
+
+    /// 杀 1131 `&& → ||`：nullable = IS_NULLABLE=YES 且非主键，两者缺一不可
+    #[test]
+    fn test_group_rows_nullable_requires_yes_and_not_pk() {
+        let mk = |nullable: &str, key: Option<&str>| {
+            let mut row: Row = HashMap::new();
+            row.insert("table_name".to_string(), Value::String("t".to_string()));
+            row.insert("column_name".to_string(), Value::String("c".to_string()));
+            row.insert("column_type".to_string(), Value::String("int".to_string()));
+            row.insert("is_nullable".to_string(), Value::String(nullable.to_string()));
+            if let Some(k) = key {
+                row.insert("column_key".to_string(), Value::String(k.to_string()));
+            }
+            row
+        };
+        // YES + 非 PK → nullable
+        let t = group_metadata_rows(vec![mk("YES", Some("MUL"))], &["column_name"]).unwrap();
+        assert!(t[0].get_column("c").unwrap().nullable, "YES+MUL must be nullable");
+        // NO → 不可空（|| 变异下会误判可空）
+        let t = group_metadata_rows(vec![mk("NO", Some("MUL"))], &["column_name"]).unwrap();
+        assert!(!t[0].get_column("c").unwrap().nullable, "NO must not be nullable");
+        // YES + PRI 主键 → 不可空（|| 变异下会误判可空）
+        let t = group_metadata_rows(vec![mk("YES", Some("PRI"))], &["column_name"]).unwrap();
+        assert!(!t[0].get_column("c").unwrap().nullable, "YES+PRI must not be nullable");
+        // PG 布尔臂：IS_PK Bool(false) → nullable；I64(0) → nullable
+        let mut pg_row = mk("YES", None);
+        pg_row.insert("is_pk".to_string(), Value::Bool(false));
+        let t = group_metadata_rows(vec![pg_row], &["column_name"]).unwrap();
+        assert!(t[0].get_column("c").unwrap().nullable);
+        let mut pg_row0 = mk("YES", None);
+        pg_row0.insert("is_pk".to_string(), Value::I64(0));
+        let t = group_metadata_rows(vec![pg_row0], &["column_name"]).unwrap();
+        assert!(t[0].get_column("c").unwrap().nullable);
+    }
 }
