@@ -521,6 +521,11 @@
   write-set: docs/工程/蓝图对账表.md; docs/工程/V-1受控窗续窗回执-2026-12-29.md; CLAIMS.md; docs/通信板.md
   轮末状态：收官（复跑原文=blueprint-ledger-check EXIT=0 终轮 26 项/26.9%/verified+closed=7≥2 + check-glossary EXIT=0 2203 文件 + check-unwrap-new EXIT=0 五级全 PASS + self-test EXIT=0；R2/E14-TAIL 保持 open 如实披露不代翻；commit 不 push 归中央推；pool sz-orm:V-1 交阶段 3 触发器自动对账）
 
+- 2026-12-29 会话sess_79af770b-ff94-4ee4-8595-5e6ac2cabb35（C-1 受控窗收口批——V-1 续窗收口：核真续窗 4 件 staged 已由 f006151b 落库（任务书注记 1144b3c=母仓中央核对初核在先 2 分钟落库）+主验收命令 git diff --cached --stat EXIT=0+blueprint-ledger-check EXIT=0（26→27 项/26.9%→29.6%/verified+closed=7→8）+对账表补 C-1 行 closed+收口回执 docs/工程/V-1受控窗收口回执-2026-12-29.md；Owner 授权受控单任务试跑窗，不派发不建会话不装 cron）
+  base: cc5ee49a
+  write-set: docs/工程/蓝图对账表.md; docs/工程/V-1受控窗收口回执-2026-12-29.md; CLAIMS.md; docs/通信板.md
+  轮末状态：收官（判据两条均核真成立原文入回执；R2/E14-TAIL 保持 open 不代翻；commit 不 push 归中央推；pool sz-orm:C-1 交阶段 3 触发器自动对账）
+
 ## 历史声明
 
 （无——本 CLAIMS.md 2026-12-08 由总控启用批创建，此前本仓无 Legion 租约账本。fd1f40ba 仅落了 scripts/legion 三件，AGENTS 增量节漏装，见发现清单 F1。）
@@ -529,3 +534,5 @@
 > 豁免登记（三件套，2026-12-29 V-1 验证批收官自指）：本批 commit 含本会话租约条目收官行 + 回执 docs/工程/V-1受控窗回执-2026-12-29.md + 对账表回写 + 3 处 doc 注释改写——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型，2026-12-08 前例）。staged 五文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/V-1受控窗回执-2026-12-29.md; packages/sz-orm-audit/src/zero_trust_access.rs; packages/sz-orm-designer/src/web_ui.rs; packages/sz-orm-observability/src/prometheus_exporter.rs），非越界。验收证据=blueprint-ledger-check EXIT=0（完成度 24.0%）+check-unwrap-new EXIT=0+self-test 绿+check-glossary EXIT=0，逐项原文见回执。
 
 > 豁免登记（三件套，2026-12-29 V-1 续窗收官自指，同前条同型）：本批 commit 含本续窗租约条目（sess_56de6d59）收官行 + 回执 docs/工程/V-1受控窗续窗回执-2026-12-29.md + 对账表 V-1 行 closed 回写 + 通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型，前条 7095e1e2 同型先例）。staged 四文件全部在本续窗条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/V-1受控窗续窗回执-2026-12-29.md; CLAIMS.md; docs/通信板.md），非越界。验收证据=blueprint-ledger-check EXIT=0（终轮 26 项/26.9%/verified+closed=7≥2）+check-glossary EXIT=0（2203 文件）+check-unwrap-new EXIT=0（五级全 PASS）+self-test EXIT=0，逐项原文见续窗回执。
+
+> 豁免登记（三件套，2026-12-29 C-1 收口批收官自指，同前两条同型）：本批 commit 含本窗租约条目（sess_79af770b）收官行 + 回执 docs/工程/V-1受控窗收口回执-2026-12-29.md + 对账表 C-1 行 closed 回写 + 通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型，7095e1e2/f006151b 两先例）。staged 四文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/V-1受控窗收口回执-2026-12-29.md; CLAIMS.md; docs/通信板.md），非越界。验收证据=git diff --cached --stat EXIT=0+blueprint-ledger-check EXIT=0（27 项/29.6%/verified+closed=8）原文见收口回执。
