@@ -507,8 +507,8 @@
 > 豁免登记（三件套，2026-12-08）：本条总控收官 commit 仅含 CLAIMS.md 自身收官行——收官动作使活跃声明区为空，claim-gate precommit 必然红（暂存非空+无活跃声明）；此为门禁自指边界，非越界（staged 面仅 CLAIMS.md 一文件，write-set 内自指）。理由登记于通信板 18:55 行同批。
 
 - 2026-12-28 会话szorm-migration-verify（新机迁移验证夜批——A 包自主可跑子集：视图重生成/R4 探针表清理/E14-TAIL unwrap 批1 治理/E6-TAIL 两臂变异重跑/R2 实跑；所有者「迁移前中断任务是否可继续+夜间跑长程」解读为对自主可跑项解禁，B/C 系统面动作未做）
-  base: fa82405f（本会话首批——视图重生成+CLAIMS 租约登记；base 由 109e5616 前移）
-  write-set: CLAIMS.md; docs/legion/views/*; docs/assessment/*; docs/audit/*; packages/sz-orm-core/tests/schema_sync_introspection.rs; packages/sz-orm-observability/src/prometheus_exporter.rs; packages/sz-orm-core/src/queryable.rs; packages/sz-orm-core/src/prewarm.rs; packages/sz-orm-core/src/saga.rs; packages/sz-orm-core/src/process_l1_cache.rs; packages/sz-orm-designer/src/web_ui.rs; packages/sz-orm-adaptive/src/trend_predictor.rs; packages/sz-orm-audit/src/zero_trust_access.rs; packages/sz-orm-macros/src/lib.rs; packages/sz-orm-queue/src/delayed_priority.rs; packages/sz-orm-queue/src/message_tracing.rs
+  base: ed4a1345（本会话批1 提交后前移；前值 fa82405f→109e5616 逐批前移）
+  write-set: CLAIMS.md; docs/legion/views/*; docs/assessment/*; docs/audit/*; docs/工程/蓝图对账表.md; packages/sz-orm-core/tests/schema_sync_introspection.rs; packages/sz-orm-observability/src/prometheus_exporter.rs; packages/sz-orm-core/src/queryable.rs; packages/sz-orm-core/src/prewarm.rs; packages/sz-orm-core/src/saga.rs; packages/sz-orm-core/src/process_l1_cache.rs; packages/sz-orm-designer/src/web_ui.rs; packages/sz-orm-adaptive/src/trend_predictor.rs; packages/sz-orm-audit/src/zero_trust_access.rs; packages/sz-orm-macros/src/lib.rs; packages/sz-orm-queue/src/delayed_priority.rs; packages/sz-orm-queue/src/message_tracing.rs
   轮末状态：在途（E6-TAIL pool 臂变异测试进行中，schema_sync 臂待错峰重跑；批 1 治理已落盘待编译验证）
 
 ## 历史声明
