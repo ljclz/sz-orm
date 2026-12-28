@@ -27,11 +27,20 @@
 - 测试面约束（§8.4/§8.5 固化组合）：`-- --tests -- --test-threads=1 --skip test_singleflight_concurrent_load_once --skip sql_build_throughput_real`（cargo 级排 doctest + 二进制级 skip 单飞并发/时序敏感吞吐断言）
 - 数据源：`outcomes.json`（27/28 出结果时快照 9C+17U+0M；最终 28/28 以本文件提交时 outcomes.json 为准）
 
-## 三、schema_sync 臂处置（本轮 rc=4，环境型，待错峰重跑）
+## 三、schema_sync 臂处置（三轮链：环境假红两轮 → r3 独占窗口终态 → 杀灭测试补面）
 
-- 首跑 21:39 起跑，**基线编译阶段失败**（`ERROR cargo build failed in an unmutated tree`），错误族=E0463（can't find crate `sz_orm_core`/`sqlx`）+ E0786（invalid metadata）+ rlib 格式缺失 + link.exe 1102——与 §8.6 坑位 1/7 同族（高负载下元数据/链接器资源竞争），**非代码缺陷**：同 worktree 同配置 pool 臂（21:56 起跑）基线全绿即为对照佐证。
-- 归因：首跑窗口与 szrsql 仓并行测试线（54 个 rustc 进程）资源重叠。
-- 处置：**待 pool 臂结束后错峰重跑**（runner 复用，fresh target 硬纪律不变）；本文件提交时若重跑已完成则补终态表，否则留下一夜批（不阻塞 E6-TAIL pool 臂交付）。
+**r1（21:39）**：基线编译败（E0463/E0786/link 1102）——与 szrsql 仓并行测试线资源重叠，环境型，pool 臂同配置基线绿为对照佐证。
+**r2（23:05，错峰）**：基线绿，但 38 unviable 中混入环境型假 unviable（linker exec/archive/rmeta 写入失败族）——逐日志核验不可采信，弃用。
+**r3（23:46→06:41，独占窗口，7h）**：**39 件 = 11 caught + 13 missed + 14 unviable + 1 基线，rc=0**。
+
+- unviable 真伪逐日志分类：**11 条真编译错**（`TableDef: Default` 不满足 ×4、link 1102 内存不足 ×3、staticlib std ×1、其余编译族 ×3）+ **3 条环境型假 unviable**（cargo 查询缓存/临时目录写入失败）——假 unviable 属基线资源噪声，不影响 missed/caught 定性。
+- **missed 13 条**（tested 口径 11/24 = **45.8%**，低于 70% 门禁线）：`metadata_i64/metadata_bool/metadata_default` 三内省辅助无直接断言面（970/984/991/1003）+ `introspect_mysql/pg ->Ok(vec![])`（1064/1077）+ sqlite pk/notnull 臂（1051 `>→>=`、1053 delete !）+ `group_metadata_rows` char 拼接/nullable 逻辑（1121、1131）。
+- **处置（62bf438b）**：13 条逐条定向杀灭测试入库——metadata_* 直测（精确值/大小写/Bytes/缺失）、mock 连接打 mysql/pg 内省成表断言、sqlite pk/notnull/nullable 三列矩阵、char 长度拼接与 nullable 逻辑臂；schema_sync lib 50 passed（新增 8）。
+- **r4（待跑）**：杀灭测试入库后的 fresh target 重跑，验证 ≥70% 后本臂方可终态——结论留待 r4，本报告不预设。
+
+## 三·A、R2 关联披露
+
+R2（check-mutation-coverage.py 实跑）本夜两轮均基线红盘：`test_sqlite_concurrent_8tasks_10k_ops` 于高负载下 `database or disk is full (ext=13)`——资源竞争假红（与变异链同机并发），按 G7 时序敏感排除清单口径须独占窗口复跑；与 V-1 受控窗回执（sess_8a0f6d77）的「R2 保持 open+拆批处置」登记一致，排 r4 后。
 
 ## 四、方法学增量登记（对 §8.6 的补充）
 
