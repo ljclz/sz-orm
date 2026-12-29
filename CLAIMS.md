@@ -543,3 +543,10 @@
   轮末状态：收官（未达成如实回执——验收命令 blueprint-ledger-check EXIT=0 格式面+双臂探测证据原文入回执 docs/工程/E1受控窗回执-2026-12-30.md；E1 行 open 保持，pool sz-orm:E1 交阶段 3 触发器自动对账；commit 不 push 归中央推）
 
 > 豁免登记（三件套，2026-12-30 E1 受控窗收官自指，7095e1e2/f006151b/2afc2acf 三先例同型）：本批 commit 含本窗租约条目（sess_09001278）收官行 + 回执 docs/工程/E1受控窗回执-2026-12-30.md + 对账表 E1 行核真注记 + 通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型）。staged 四文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/E1受控窗回执-2026-12-30.md; CLAIMS.md; docs/通信板.md），非越界。验收证据=blueprint-ledger-check EXIT=0（27 项/29.6%，格式 OK）原文见回执。
+
+- 2026-12-30 会话sess_83d3e8a6-8afa-454e-b3ad-6468891b4afe（E4 受控窗收口批——E4 3 条依赖公告签字 done→closed：①所有者签字留痕=CHANGELOG.md Security 段「E4 依赖公告签字，2026-12-13 所有者授权」明记晨批授权确认接受风险 ②deny.toml 注释链闭环=0594/0620/0382 三条注释块+reason 齐备+CI --ignore 逐条对应 G26；release-notes 三签字栏已随 D2 修文不构成本窗缺口；起点态勘误：任务书写 open，实测 done（2026-12-16 建表即 done），已入对账表变更记录；同窗避让=E1 窗 sess_09001278 staged 4 件在途，等待其落库 851282e8 后才动三文件，两窗 commit 无交叉；Owner 授权受控单任务试跑窗，不派发不建会话不装 cron）
+  base: 851282e8
+  write-set: docs/工程/蓝图对账表.md; docs/工程/E4受控窗回执-2026-12-30.md; CLAIMS.md; docs/通信板.md
+  轮末状态：收官（验收命令 blueprint-ledger-check EXIT=0，27 项/33.3%/verified+closed=9，原文入回执 docs/工程/E4受控窗回执-2026-12-30.md；E4 行 closed，pool sz-orm:E4 交阶段 3 触发器自动对账；commit 不 push 归中央推）
+
+> 豁免登记（三件套，2026-12-30 E4 受控窗收官自指，7095e1e2/f006151b/851282e8 三先例同型）：本批 commit 含本窗租约条目（sess_83d3e8a6）收官行 + 回执 docs/工程/E4受控窗回执-2026-12-30.md + 对账表 E4 行 closed 回写 + 通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型）。staged 四文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/E4受控窗回执-2026-12-30.md; CLAIMS.md; docs/通信板.md），非越界。验收证据=blueprint-ledger-check EXIT=0（27 项/33.3%/verified+closed=9）原文见回执。
