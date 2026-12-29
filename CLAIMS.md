@@ -536,3 +536,10 @@
 > 豁免登记（三件套，2026-12-29 V-1 续窗收官自指，同前条同型）：本批 commit 含本续窗租约条目（sess_56de6d59）收官行 + 回执 docs/工程/V-1受控窗续窗回执-2026-12-29.md + 对账表 V-1 行 closed 回写 + 通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型，前条 7095e1e2 同型先例）。staged 四文件全部在本续窗条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/V-1受控窗续窗回执-2026-12-29.md; CLAIMS.md; docs/通信板.md），非越界。验收证据=blueprint-ledger-check EXIT=0（终轮 26 项/26.9%/verified+closed=7≥2）+check-glossary EXIT=0（2203 文件）+check-unwrap-new EXIT=0（五级全 PASS）+self-test EXIT=0，逐项原文见续窗回执。
 
 > 豁免登记（三件套，2026-12-29 C-1 收口批收官自指，同前两条同型）：本批 commit 含本窗租约条目（sess_79af770b）收官行 + 回执 docs/工程/V-1受控窗收口回执-2026-12-29.md + 对账表 C-1 行 closed 回写 + 通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型，7095e1e2/f006151b 两先例）。staged 四文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/V-1受控窗收口回执-2026-12-29.md; CLAIMS.md; docs/通信板.md），非越界。验收证据=git diff --cached --stat EXIT=0+blueprint-ledger-check EXIT=0（27 项/29.6%/verified+closed=8）原文见收口回执。
+
+- 2026-12-30 会话sess_09001278-b2b3-41a7-b8d4-5e9c5d35dfad（E1 受控窗核真批——E1 保持 open 不代翻：修复 commit 4d262e3b 已随 origin/main 落 gitee（2afc2acf 实锚），唯一尾项=推 GH 触发 integration 拿 job URL+全绿日志；本窗实测双臂受阻（直连 GH 连接重置+SOCKS5 代理 127.0.0.1:1080 无监听，E5 期通道今死）+F8 凭据二选一待所有者；解阻三选一入回执；Owner 授权受控单任务试跑窗，不派发不建会话不装 cron）
+  base: 2afc2acf
+  write-set: docs/工程/蓝图对账表.md; docs/工程/E1受控窗回执-2026-12-30.md; CLAIMS.md; docs/通信板.md
+  轮末状态：收官（未达成如实回执——验收命令 blueprint-ledger-check EXIT=0 格式面+双臂探测证据原文入回执 docs/工程/E1受控窗回执-2026-12-30.md；E1 行 open 保持，pool sz-orm:E1 交阶段 3 触发器自动对账；commit 不 push 归中央推）
+
+> 豁免登记（三件套，2026-12-30 E1 受控窗收官自指，7095e1e2/f006151b/2afc2acf 三先例同型）：本批 commit 含本窗租约条目（sess_09001278）收官行 + 回执 docs/工程/E1受控窗回执-2026-12-30.md + 对账表 E1 行核真注记 + 通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型）。staged 四文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/E1受控窗回执-2026-12-30.md; CLAIMS.md; docs/通信板.md），非越界。验收证据=blueprint-ledger-check EXIT=0（27 项/29.6%，格式 OK）原文见回执。
