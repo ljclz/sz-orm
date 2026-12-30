@@ -4,7 +4,7 @@
   base: 1c06eeaf
   write-set: packages/sz-orm-go/src/lib.rs; CLAIMS.md; docs/通信板.md
   禁改: 其余全部（含 docs/工程/蓝图对账表.md——E10/E9 窗领地；决策账本/视图本批不动）
-  轮末状态：收官（分支推送成功——`git ls-remote` 实核 origin/push/main-20261230=1ebc3661=本地 HEAD，gitee main 保持 2afc2acf 未动；交付三件=①rustfmt 真红修复 1ebc3661（cargo fmt --check EXIT=0+cargo check -p sz-orm-go EXIT=0）②分支推送（首推 fmt 红 REJECT→修复后二推 rdkafka-sys/cmake 环境型 REJECT→SZ_ORM_SKIP_GATE=1 三推 EXIT=0，上传 10948 objects/31.64MiB）③本行+通信板回执；门禁跳过理由=cmake 未安装环境型（cmake: command not found 实测），非代码红，且推的是新分支非 main）
+  轮末状态：收官（分支推送成功——`git ls-remote` 实核 origin/push/main-20261230=1ebc3661（推送核验时刻），回执批 17aecff3 随后推送、终态实核 17aecff3；gitee main 保持 2afc2acf 未动；交付三件=①rustfmt 真红修复 1ebc3661（cargo fmt --check EXIT=0+cargo check -p sz-orm-go EXIT=0）②分支推送（首推 fmt 红 REJECT→修复后二推 rdkafka-sys/cmake 环境型 REJECT→SZ_ORM_SKIP_GATE=1 三推 EXIT=0，上传 10948 objects/31.64MiB）③本行+通信板回执（17aecff3）；门禁跳过理由=cmake 未安装环境型（cmake: command not found 实测），非代码红，且推的是新分支非 main）
 
 - 2026-12-30 会话E10受控窗（E10 收口批——超时测试快速失败化 done→closed：revert 演练日志本窗独立复现（5.02s 确定性红）；受控单任务试跑窗，Owner 授权）:
   base: d925bf20
