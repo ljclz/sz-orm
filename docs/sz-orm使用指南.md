@@ -841,24 +841,24 @@ let sql = find_with_related_join(
     "user_id",           // 外键（在 profiles 中）
     "id",                // 主表主键
     true,                // LEFT JOIN
-)
-.where_eq("users.id", Value::I64(1))
-.build();
-// SELECT * FROM users LEFT JOIN profiles ON users.id = profiles.user_id WHERE `users`.`id` = ?
+).expect("valid identifiers").order_by("users.id").build();
+// SELECT * FROM users LEFT JOIN profiles ON users.id = profiles.user_id ORDER BY users.id
+// 注：本构造器不承载 WHERE，过滤条件由下方 subquery/eager 的 *_where 参数传入
 
 // 模式 2：Subquery（适合 1:N 关联，避免主表行膨胀）
 use sz_orm_core::find_with_related::find_with_related_subquery;
 let sql = find_with_related_subquery(
-    &*dialect, "users", "orders", "user_id", "id",
-).where_eq("users.id", Value::I64(1)).build();
+    &*dialect, "users", "orders", "user_id", "id", None,
+).expect("valid identifiers");
+// SELECT * FROM users WHERE id IN (SELECT user_id FROM orders)
 
 // 模式 3：Eager Load（生成两条 SQL：先主表，后关联表 WHERE IN）
 use sz_orm_core::find_with_related::find_with_related_eager_sql;
 let (main_sql, related_sql) = find_with_related_eager_sql(
-    &*dialect, "users", "orders", "user_id", "id",
-);
-// main_sql:    SELECT * FROM users WHERE ...
-// related_sql: SELECT * FROM orders WHERE user_id IN (?, ?, ?)
+    &*dialect, "users", "orders", "user_id", None,
+).expect("valid identifiers");
+// main_sql:    SELECT * FROM users
+// related_sql: SELECT * FROM orders WHERE user_id IN (?)
 ```
 
 #### 3.6.5 pgvector 向量数据库（sz-orm-vector 包）
@@ -1147,7 +1147,7 @@ assert!(!tracker.is_field_dirty("age"));
 
 // 仅 UPDATE 脏字段
 let dialect = get_dialect(DbType::PostgreSQL).unwrap();
-let sql = build_dynamic_update(&**dialect, "users", "id", Value::I64(1), &tracker).unwrap();
+let sql = build_dynamic_update(&*dialect, "users", "id", Value::I64(1), &tracker).unwrap();
 // → UPDATE "users" SET "name" = 'Bob' WHERE "id" = 1
 ```
 
@@ -1956,8 +1956,13 @@ SZ-ORM 提供两个查询构造器，适用于不同场景：
 - **最佳实践**：混合使用，各取所长
 
 ```rust
-// 标准 CRUD 用 QueryBuilder<M>
-let user = User::query(&pool).where_eq("id", 1).find_one().await?;
+// 标准 CRUD 用 QueryBuilder<M> 构造参数化 SQL，再由连接执行
+use sz_orm_core::{get_dialect, DbType, QueryBuilder, Value};
+let (sql, params) = QueryBuilder::<User>::new(get_dialect(DbType::PostgreSQL)?)
+    .table("users")
+    .where_eq("id", Value::I64(1))
+    .build_select_with_params();
+// 执行：let rows = conn.query_with_params(&sql, &params).await?;
 
 // 复杂报表用独立查询构建器（11.0.0 起门面 Query 已移除，直接用 SelectQuery::new()）
 use sz_orm_query_builder::SelectQuery;

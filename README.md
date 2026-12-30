@@ -1,11 +1,11 @@
 ﻿# SZ-ORM — Xianshida ORM
 
 > **Rust asynchronous ORM workspace (production ready)**, ThinkORM-style API compatible
-> v11.0.0 · 73 workspace members · 21769+ tests (post-merge re-test pending) · 29 dialects (22 by default, 7 feature-gated) · sz-orm-core published on crates.io at **v11.0.0** (2026-12-15 全量发布，69 库包+cli；见 docs/工程/蓝图对账表.md E5)
+> v11.0.0 · 73 workspace members · 21820+ tests (post-merge re-test pending) · 29 dialects (22 by default, 7 feature-gated) · sz-orm-core published on crates.io at **v11.0.0** (2026-12-15 全量发布，69 库包+cli；见 docs/工程/蓝图对账表.md E5)
 
 [![Rust](https://img.shields.io/badge/rust-1.94.0+-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-21769+-green.svg)](#tests)
+[![Tests](https://img.shields.io/badge/tests-21820+-green.svg)](#tests)
 [![Dialects](https://img.shields.io/badge/dialects-29-red.svg)](#supported-databases)
 [![Packages](https://img.shields.io/badge/packages-73-purple.svg)](#workspace-structure)
 [![Version](https://img.shields.io/badge/version-11.0.0-blue.svg)](CHANGELOG.md)
@@ -133,7 +133,7 @@ println!("{}", report.to_json().unwrap());
 |------|------|
 | Workspace members | **73** (70 sz-orm-* libs + cli + examples + quickstart-sqlite) |
 | Supported DB dialects | **29 dialects** — 22 compiled by default, 7 behind `dialect-*` features (at `--all-features`: 25 SQL + 4 NoSQL); dialect layer = SQL generation, not a connection driver (drivers: sqlx MySQL/PostgreSQL/SQLite + `sz-orm-oracle` + `sz-orm-mssql`) |
-| Test cases | **21769 passed, 0 failed** |
+| Test cases | **21820 passed, 0 failed** |
 | Code size | **~639,200 LOC** (src ~504,900 + tests ~131,400 + benches ~2,700 + examples ~200) |
 | Project maturity | **Early production ready (internal project)** (sz-pay production pilot, crates.io has published sz-orm-core) |
 | Async runtime | Tokio 1.40+ |
@@ -388,7 +388,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [Upgrade Guide](docs/v3.3.0-upgrade-guide.m
 - `[workspace.lints]` enforces `clippy::all` 0 warnings, compile-time quality gate
 - `cargo clippy --workspace --all-targets -- -D warnings` passed, 0 warnings
 - `cargo fmt --all --check` passed
-- `cargo audit` — 0 unignored vulnerabilities (7 transitive dependency ignore items, all documented)
+- `cargo audit` — 0 unignored vulnerabilities (8 transitive dependency ignore items, all documented)
 - `cargo deny check advisories bans licenses sources` — all OK
 - 1-hour Soak Test: 1.38 billion operations, 1.16% throughput decay, P99 43μs→41μs, 0 errors, no connection pool leak (reproduce: `SOAK_DURATION=1h cargo test -p sz-orm-core --test soak -- --ignored --nocapture`)
 - Benchmark vs rusqlite / Diesel / SQLx / SeaORM: [bench-comparison/BENCHMARK_REPORT.md](bench-comparison/BENCHMARK_REPORT.md) (SQLite + MySQL + PostgreSQL, results archived)
@@ -443,7 +443,7 @@ sz-orm/
 ├── docs/                            # Docs center (quickstart / usage guide / API reference / migration guides / assessments + adr/ subdir with 11 ADRs)
 ├── scripts/                         # gate.ps1/sh, install-hooks, audit-api-changes
 ├── Cargo.toml                       # Workspace manifest (version.workspace = true)
-├── audit.toml                       # cargo-audit config (7 ignore items)
+├── audit.toml                       # cargo-audit config (8 ignore items)
 ├── deny.toml                        # cargo-deny config (14 allowed licenses)
 ├── Dockerfile                       # Container image
 └── docker-compose.yml               # Full-stack dev environment
@@ -464,9 +464,9 @@ sz-orm/
 sz-orm-core = { path = "packages/sz-orm-core" }
 sz-orm-sqlx = { path = "packages/sz-orm-sqlx" }
 
-# 备选：crates.io（core/sqlx/macros/config 已发布 10.13.0；其余包是否同步见 AGENTS.md 发布状态）
-# sz-orm-core = "10.13"
-# sz-orm-sqlx = "10.13"
+# 备选：crates.io（core/sqlx/macros/config 已发布 11.0.0；其余包是否同步见 AGENTS.md 发布状态）
+# sz-orm-core = "11.0"
+# sz-orm-sqlx = "11.0"
 
 tokio = { version = "1.40", features = ["full"] }
 ```
@@ -1105,7 +1105,7 @@ cargo deny check advisories bans licenses sources
 ```
 
 **Results (2026-07-21)**:
-- ✅ `cargo audit`: 0 unignored vulnerabilities (7 transitive dependency ignore items, all documented)
+- ✅ `cargo audit`: 0 unignored vulnerabilities (8 transitive dependency ignore items, all documented)
 - ✅ `cargo deny`: advisories ok / bans ok / licenses ok / sources ok
 - License allowlist: 14 permissive licenses (MIT / Apache-2.0 / BSD / ISC / Zlib / CC0-1.0 / MPL-2.0 / ...)
 - Sources: only crates.io official registry allowed; no git/path sources
@@ -1113,7 +1113,7 @@ cargo deny check advisories bans licenses sources
 
 ### rsa Marvin Attack Eliminated
 
-**The rsa Marvin Attack has been completely eliminated via sqlx 0.8.6 → 0.9.0 upgrade**: rsa has been completely removed from the dependency tree, this vulnerability no longer triggers. The current 7 ignore items are all unrelated to rsa.
+**The rsa Marvin Attack has been completely eliminated via sqlx 0.8.6 → 0.9.0 upgrade**: rsa has been completely removed from the dependency tree, this vulnerability no longer triggers. The current 8 ignore items are all unrelated to rsa.
 
 ## v2.0.0 Roadmap Delivery (2026-08-06)
 

@@ -1,5 +1,7 @@
 # sz-orm-query-builder 选择指南
 
+> ⚠️ **2026-12-30 文档一致性修订（N5）**：本文早期示例使用了 11.0.0 已移除的 `User::query(&pool)` 门面与不存在的 `.find_all()/.find_one()/.insert()/.delete()`，以及 `SelectQuery::to_sql()/columns(array)/where_clause(3 参)/Order::Desc`、`InsertQuery::into()`、`UpdateQuery::set(vec)`、`DeleteQuery::from()` 等错误签名。本次已按现行 API（`QueryBuilder<M>` 生成 SQL + 连接执行；`SelectQuery/InsertQuery/UpdateQuery/DeleteQuery` 的 `build()/build(DbType)`）更正，方法与行为以 `docs/sz-ormAPI参考.md` 为准。
+>
 > 版本：v3.4.0  
 > 日期：2026-08-08  
 > 关联需求：REQ-AR-005  
@@ -82,13 +84,18 @@ SZ-ORM 提供两个查询构建器，适用于不同场景：
 - **团队协作**：类型安全降低出错概率
 
 ```rust
-// QueryBuilder<M> 示例
-let users: Vec<User> = User::query(&pool)
-    .where_eq("status", "active")
-    .order_by("created_at", Order::Desc)
+// QueryBuilder<M> 只生成 SQL（不执行），执行交给连接/驱动
+use sz_orm_core::{get_dialect, DbType, QueryBuilder, Value};
+let dialect = get_dialect(DbType::MySQL)?;
+let (sql, params) = QueryBuilder::<User>::new(dialect)
+    .table("users")
+    .select(vec!["id", "name", "status"])
+    .expect("valid columns")
+    .where_eq("status", Value::String("active".to_string()))
+    .order_by("created_at")
     .limit(10)
-    .find_all()
-    .await?;
+    .build_select_with_params();
+// 执行：let rows = conn.query_with_params(&sql, &params).await?;
 ```
 
 ### 4.2 推荐使用 `Query`
@@ -99,14 +106,16 @@ let users: Vec<User> = User::query(&pool)
 - **报表查询**：不需要 Model 绑定的聚合/统计查询
 
 ```rust
-// 独立构建器示例（11.0.0 起门面 Query 已移除，直接用 SelectQuery::new()）
+// 独立构建器（11.0.0 起门面 Query 已移除，直接用 SelectQuery::new()）
+use sz_orm_core::{DbType, Value};
+use sz_orm_query_builder::SelectQuery;
 let sql = SelectQuery::new()
-    .columns(["id", "name", "total"])
+    .columns(&["id", "name", "total"])
     .from("orders")
-    .join("users", "orders.user_id = users.id")
-    .where_clause("total", ">", 1000)
-    .order_by("total", Order::Desc)
-    .to_sql(MySql)?;
+    .inner_join("users", "orders.user_id = users.id")
+    .where_gt("total", Value::I64(1000))
+    .order_by("total", false)
+    .build(DbType::MySQL);
 // 可直接传给 sqlx 或其他驱动执行
 ```
 
@@ -131,8 +140,13 @@ let sql = SelectQuery::new()
 **最佳实践**：两者混合使用，各取所长。
 
 ```rust
-// 标准 CRUD 用 QueryBuilder<M>
-let user = User::query(&pool).where_eq("id", 1).find_one().await?;
+// 标准 CRUD 用 QueryBuilder<M> 生成 SQL
+use sz_orm_core::{get_dialect, DbType, QueryBuilder, Value};
+let (sql, params) = QueryBuilder::<User>::new(get_dialect(DbType::MySQL)?)
+    .table("users")
+    .where_eq("id", Value::I64(1))
+    .build_select_with_params();
+// 执行：let rows = conn.query_with_params(&sql, &params).await?;
 
 // 复杂报表用独立构建器
 let report_sql = SelectQuery::new()
@@ -140,8 +154,8 @@ let report_sql = SelectQuery::new()
     .column("COUNT(*)")
     .from("orders")
     .group_by("DATE(created_at)")
-    .to_sql(MySql)?;
-let rows = pool.query(&report_sql).await?;
+    .build(DbType::MySQL);
+// let rows = pool.query(&report_sql).await?;
 ```
 
 ## 6. 详细迁移指南（v10.9.0 深化）
@@ -160,37 +174,41 @@ let rows = pool.query(&report_sql).await?;
 
 ### 6.2 SELECT 迁移示例
 
-**迁移前（11.0.0 已移除）**：
+**迁移前（11.0.0 已移除门面 `Query`，但底层 `SelectQuery` 仍在）**：
 ```rust
+use sz_orm_core::{DbType, Value};
 use sz_orm_query_builder::SelectQuery;
 
 let sql = SelectQuery::new()
-    .columns(["id", "name", "status"])
+    .columns(&["id", "name", "status"])
     .from("users")
-    .where_clause("status", "=", "active")
-    .order_by("created_at", Order::Desc)
+    .where_eq("status", Value::String("active".to_string()))
+    .order_by("created_at", false)
     .limit(10)
-    .to_sql(MySql)?;
+    .build(DbType::MySQL);
 // sql: String，需手动传给驱动执行
 ```
 
 **迁移后（推荐）**：
 ```rust
-use sz_orm_core::QueryBuilder;
+use sz_orm_core::{get_dialect, DbType, QueryBuilder, Value};
 
-let users: Vec<User> = User::query(&pool)
-    .where_eq("status", "active")
-    .order_by("created_at", Order::Desc)
+let (sql, params) = QueryBuilder::<User>::new(get_dialect(DbType::MySQL)?)
+    .table("users")
+    .select(vec!["id", "name", "status"])
+    .expect("valid columns")
+    .where_eq("status", Value::String("active".to_string()))
+    .order_by("created_at")
     .limit(10)
-    .find_all()
-    .await?;
-// users: Vec<User>，自动反序列化，自动参数化，自动软删除过滤
+    .build_select_with_params();
+// 自动参数化；软删除/多租户过滤需在 Model/Scope 层接入后生效
+// 执行：let rows = conn.query_with_params(&sql, &params).await?;
 ```
 
 **行为差异**：
 | 维度 | `SelectQuery::new()` | `QueryBuilder<M>::select()` |
 |------|-------------------|---------------------------|
-| 返回类型 | `String`（SQL 字符串） | `Vec<M>`（反序列化模型） |
+| 返回类型 | `String`（SQL 字符串） | `(String, Vec<Value>)`（SQL + 参数） |
 | 参数化 | 手动 `bind()` | 自动参数化 |
 | 软删除 | 需手动添加 `deleted_at IS NULL` | 自动注入 |
 | 多租户 | 需手动添加 `tenant_id = ?` | 自动注入 |
@@ -199,65 +217,81 @@ let users: Vec<User> = User::query(&pool)
 
 ### 6.3 INSERT 迁移示例
 
-**迁移前（11.0.0 已移除）**：
+**迁移前（11.0.0 已移除门面 `Query`）**：
 ```rust
 use sz_orm_query_builder::InsertQuery;
 
 let sql = InsertQuery::new()
-    .into("users")
-    .values(vec![("name", "Alice"), ("status", "active")])
-    .to_sql(MySql)?;
+    .into_table("users")
+    .values(&[("name", "Alice"), ("status", "active")])
+    .build();
 ```
 
 **迁移后（推荐）**：
 ```rust
-use sz_orm_core::QueryBuilder;
+use sz_orm_core::{get_dialect, DbType, QueryBuilder, Value};
+use std::collections::HashMap;
 
-let user = User { name: "Alice".into(), status: "active".into(), ..Default::default() };
-let id: i64 = User::query(&pool).insert(&user).await?;
+let mut data = HashMap::new();
+data.insert("name".to_string(), Value::String("Alice".into()));
+data.insert("status".to_string(), Value::String("active".into()));
+let (sql, params) = QueryBuilder::<User>::new(get_dialect(DbType::MySQL)?)
+    .table("users")
+    .build_insert(&data);
+// 执行：let affected = conn.execute_with_params(&sql, &params).await?;
 ```
 
 ### 6.4 UPDATE 迁移示例
 
-**迁移前（11.0.0 已移除）**：
+**迁移前（11.0.0 已移除门面 `Query`）**：
 ```rust
+use sz_orm_core::Value;
 use sz_orm_query_builder::UpdateQuery;
 
 let sql = UpdateQuery::new()
     .table("users")
-    .set(vec![("status", "inactive")])
-    .where_clause("id", "=", 42)
-    .to_sql(MySql)?;
+    .sets(&[("status", "inactive")])
+    .where_eq("id", Value::I64(42))
+    .build();
 ```
 
 **迁移后（推荐）**：
 ```rust
-use sz_orm_core::QueryBuilder;
+use sz_orm_core::{get_dialect, DbType, QueryBuilder, Value};
+use std::collections::HashMap;
 
-let affected = User::query(&pool)
-    .where_eq("id", 42)
-    .update("status", "inactive")
-    .await?;
+let mut data = HashMap::new();
+data.insert("status".to_string(), Value::String("inactive".into()));
+let (sql, params) = QueryBuilder::<User>::new(get_dialect(DbType::MySQL)?)
+    .table("users")
+    .where_eq("id", Value::I64(42))
+    .build_update(&data);
+// 执行：let affected = conn.execute_with_params(&sql, &params).await?;
 ```
 
 ### 6.5 DELETE 迁移示例
 
-**迁移前（11.0.0 已移除）**：
+**迁移前（11.0.0 已移除门面 `Query`）**：
 ```rust
+use sz_orm_core::Value;
 use sz_orm_query_builder::DeleteQuery;
 
 let sql = DeleteQuery::new()
-    .from("users")
-    .where_clause("id", "=", 42)
-    .to_sql(MySql)?;
+    .from_table("users")
+    .where_eq("id", Value::I64(42))
+    .build();
 ```
 
 **迁移后（推荐）**：
 ```rust
-use sz_orm_core::QueryBuilder;
+use sz_orm_core::{get_dialect, DbType, QueryBuilder, Value};
 
-let deleted = User::query(&pool).where_eq("id", 42).delete().await?;
-// 软删除模式：自动设置 deleted_at = NOW()，而非物理删除
+let (sql, params) = QueryBuilder::<User>::new(get_dialect(DbType::MySQL)?)
+    .table("users")
+    .where_eq("id", Value::I64(42))
+    .build_delete();
+// 执行：let affected = conn.execute_with_params(&sql, &params).await?;
+// 软删除：需通过 SoftDelete/Scope 层接入，QueryBuilder 本身只生成 SQL
 ```
 
 ### 6.6 迁移步骤清单

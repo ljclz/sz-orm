@@ -52,9 +52,9 @@ pub trait ModelExt: Model {
 | 类别 | 方法签名 | 说明 |
 |------|---------|------|
 | 构造 | `new(dialect: Box<dyn Dialect>) -> Self` | 创建构建器 |
-| 表/列 | `table(impl Into<String>)` / `select(Vec<&str>)` | 指定表与查询列 |
-| 条件 | `where_cond(impl Into<String>)` | AND 条件 |
-| | `or_where(impl Into<String>)` | OR 条件 |
+| 表/列 | `table(impl Into<String>)` / `select(Vec<&str>) -> Result<Self, DbError>` | 指定表与查询列（`select` 校验列名后返回 `Result`，需 `.expect()` / `?` 解包） |
+| 条件 | `where_eq(field, Value)` / `where_ne(field, Value)` / `where_gt`/`where_ge`/`where_lt`/`where_le(field, Value)` | AND 条件（参数化绑定） |
+| | `or_where_eq(field, Value)` 等 | OR 条件（参数化绑定；v5.0.0 起 `where_cond` / `or_where` 字符串拼接 API 已移除） |
 | | `where_in(field, Vec<Value>)` / `where_not_in(field, Vec<Value>)` | IN / NOT IN |
 | | `where_between(field, Value, Value)` / `where_not_between(...)` | BETWEEN |
 | | `where_null(field)` / `where_not_null(field)` | NULL 判断 |
@@ -64,10 +64,10 @@ pub trait ModelExt: Model {
 | JOIN | `join_inner(table, left_col, right_col)` | INNER JOIN |
 | | `join_left(table, left_col, right_col)` | LEFT JOIN |
 | | `join_right(table, left_col, right_col)` | RIGHT JOIN |
-| 构建 | `build_select() -> String` | SELECT |
-| | `build_insert(&HashMap<String, Value>) -> String` | INSERT |
-| | `build_update(&HashMap<String, Value>) -> String` | UPDATE |
-| | `build_delete() -> String` | DELETE |
+| 构建 | `build_select() -> (String, Vec<Value>)` | SELECT + 参数 |
+| | `build_insert(&HashMap<String, Value>) -> (String, Vec<Value>)` | INSERT + 参数 |
+| | `build_update(&HashMap<String, Value>) -> (String, Vec<Value>)` | UPDATE + 参数 |
+| | `build_delete() -> (String, Vec<Value>)` | DELETE + 参数 |
 | 聚合 | `build_count()` / `build_exists()` | COUNT(*) / EXISTS |
 | | `build_max(field)` / `build_min(field)` / `build_sum(field)` / `build_avg(field)` | 聚合函数 |
 | 校验 | `validate() -> Result<(), Vec<SqlValidationError>>` | 校验 SELECT |
@@ -911,8 +911,8 @@ SeaORM 风格的关联查询 API。由于 QueryBuilder 主要生成 SQL（不直
 
 | 方法 | 签名 | 说明 |
 |------|------|------|
-| `new` | `(dialect: &'a dyn Dialect, main_table, related_table, foreign_key, primary_key, left_join: bool) -> Self` | 创建构造器 |
-| `where_cond` | `(self, cond: impl Into<String>) -> Self` | 追加 WHERE（AND 连接） |
+| `new` | `(dialect: &'a dyn Dialect, main_table, related_table, foreign_key, primary_key, left_join: bool) -> Result<Self, DbError>` | 创建构造器（标识符合法性校验，失败返回 `DbError`） |
+| — | 无 `where_cond` / `where_eq` 方法 | 本构造器不承载 WHERE；过滤条件经自由函数 `main_where` / `related_where` 参数传入 |
 | `order_by` | `(self, field: impl Into<String>) -> Self` | ORDER BY ASC |
 | `order_desc` | `(self, field: impl Into<String>) -> Self` | ORDER BY DESC |
 | `limit` | `(self, n: usize) -> Self` | LIMIT |
@@ -1309,7 +1309,7 @@ let (sql, binds) = parser.build_with_binds("find_users", &params).unwrap();
 
 | 类型 | 签名 | 说明 |
 |------|------|------|
-| `Db` | `new(db_type) / name(table) / select(cols) / where_cond(col, op, v) / or_where / where_in / where_not_in / where_between / where_null / where_not_null / order_by / order_desc / group_by / having / limit / offset / page(page, size) / join_inner / join_left / join_right / build_select() -> (String, Vec<Value>) / build_insert() / build_update() / build_delete() / build_count() / build_exists() / build_max(f) / build_min(f) / build_sum(f) / build_avg(f)` | 无需 Model 的快捷查询构造器 |
+| `Db` | `new(db_type) / name(table) / select(cols) / where_eq(col, Value) / or_where_eq(col, Value) / where_in / where_not_in / where_between / where_null / where_not_null / order_by / order_desc / group_by / having / limit / offset / page(page, size) / join_inner / join_left / join_right / build_select() -> (String, Vec<Value>) / build_insert() / build_update() / build_delete() / build_count() / build_exists() / build_max(f) / build_min(f) / build_sum(f) / build_avg(f)` | 无需 Model 的快捷查询构造器（v5.0.0 起无 `where_cond` / `or_where`，一律参数化） |
 
 #### 2.22.17 `sz_orm_core::repository` — DDD 仓储模式
 

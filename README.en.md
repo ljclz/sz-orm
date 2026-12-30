@@ -138,12 +138,12 @@ sz-orm/
 │   └── sz-orm-back/                 # Backup & restore
 │
 ├── cli/                             # CLI tool (sz-orm)
-├── examples/                        # 8 runnable examples
+├── examples/                        # 38 runnable examples
 ├── grafana/                         # Grafana dashboard JSON
-├── docs/                            # 14 documentation files
+├── docs/                            # Docs center (quickstart / usage guide / API reference / migration guides / assessments + adr/)
 ├── scripts/                         # gate.ps1/sh, install-hooks, audit-api-changes
 ├── Cargo.toml                       # Workspace manifest (version.workspace = true)
-├── audit.toml                       # cargo-audit config (7 ignored advisories)
+├── audit.toml                       # cargo-audit config (8 ignored advisories)
 ├── deny.toml                        # cargo-deny config (14 allow licenses)
 ├── Dockerfile                       # Container image
 └── docker-compose.yml               # Full-stack dev environment
@@ -156,12 +156,12 @@ sz-orm/
 ```toml
 [dependencies]
 # From crates.io (recommended, after publish)
-sz-orm-core = "1.0"
-sz-orm-sqlx = "1.0"
+sz-orm-core = "11.0"
+sz-orm-sqlx = "11.0"
 
 # Local development (path)
-# sz-orm-core = { version = "1.0", path = "packages/sz-orm-core" }
-# sz-orm-sqlx = { version = "1.0", path = "packages/sz-orm-sqlx" }
+# sz-orm-core = { version = "11.0", path = "packages/sz-orm-core" }
+# sz-orm-sqlx = { version = "11.0", path = "packages/sz-orm-sqlx" }
 
 tokio = { version = "1.40", features = ["full"] }
 ```
@@ -195,14 +195,16 @@ impl Model for User {
 use sz_orm_core::dialect::get_dialect;
 use sz_orm_core::{DbType, QueryBuilder, Value};
 
-let dialect = get_dialect(DbType::MySQL)?;
+let dialect = get_dialect(DbType::MySQL).expect("MySQL dialect available");
 let sql = QueryBuilder::<User>::new(dialect)
     .table("users")
     .select(vec!["id", "name", "email"])
-    .where_cond("status = 'active'")
+    .expect("valid columns")                 // select() returns Result
+    .where_eq("status", Value::String("active".to_string()))
     .order_by("created_at")
     .limit(10)
-    .build_select();
+    .sql();                                  // returns the SQL string (`?` placeholders)
+println!("{sql}");
 ```
 
 ### 4. Connect to a real database (sz-orm-sqlx)
@@ -283,8 +285,9 @@ has not yet been observed green from this machine (no .NET SDK available locally
 QueryBuilder::<M>::new(dialect)
     .table("users")
     .select(vec!["id", "name"])
-    .where_cond("status = 'active'")            // AND
-    .or_where("role = 'admin'")                  // OR
+    .expect("valid columns")                     // select() returns Result
+    .where_eq("status", Value::String("active".to_string()))   // AND
+    .or_where_eq("role", Value::String("admin".to_string()))   // OR
     .where_in("id", vec![Value::I64(1), Value::I64(2)])
     .where_between("age", Value::I64(18), Value::I64(30))
     .where_null("deleted_at")
@@ -571,7 +574,7 @@ sz-orm sql:validate "SELECT * FROM users"  # SQL validation
 
 ## Examples
 
-The `examples/` directory provides 8 runnable examples:
+The `examples/` directory provides 38 runnable examples (a representative subset is listed below; see `README.md` for the complete table):
 
 | Example | Description | Run |
 |---------|-------------|-----|
