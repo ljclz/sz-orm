@@ -1,5 +1,11 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-31 会话sess_217396ec-0277-43ea-9bd2-63ef52055d35（V-2.1 受控窗验证批二子批 1/2——余 done 项复核翻位+open 项处置：①E7 归属他窗零触碰——Owner 已重投独立 E7 窗 sess_332354fd（ListSessions 在册），翻位归属链归该窗，其死窗回执（sess_17eae8b8 untracked WIP）同样不触碰（红线④）②E12 独立复验不通过保持 done（红线⑥禁洗红）：`bash scripts/run-sz-orm-python-tests.sh` EXIT=127（PYTHONHOME auto-set=D:\tools\py312-venv→0xc0000135 STATUS_DLL_NOT_FOUND），与 V-2.2 窗三臂判定独立复现一致，BL-H7 维持（脚本 :34 取 sys.prefix）③open 10 项逐条增量核真全保持 open（E14-TAIL 锚文件不存在/真实产物在库 BL-H5 维持；R1 旧机路径在库 BL-H8 维持；其余阻塞面同 V-2.2 §四）④新增 V-2.1 行 closed（翻位净增 0 如实登记），本窗时点读数 34 项/64.7%/22→35 项/65.7%/23，并发 E7 窗落库后机器实算终值 35 项/68.6%/24（共享工作树时序差如实登记）⑤受控单任务试跑窗，Owner 授权，不派发不建会话不装 cron）:
+  base: cb21623f
+  write-set: docs/工程/蓝图对账表.md; docs/工程/V-2.1受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md
+  禁改: packages/**（本窗零代码改动）; scripts/**（BL-H7/BL-H8 修复归口专项批，本窗仅登记）; CHANGELOG.md; AGENTS.md; docs/工程/E7受控窗回执-2026-12-30.md（E7 死窗 WIP 领地）; docs/工程/N4受控窗回执-2026-12-30.md（N4 窗产物）; nul（仓库根空文件，非本窗产物）; packages/sz-orm-postgis/tests/、packages/sz-orm-timeseries/tests/（他窗 untracked WIP）; target-e8check/
+  轮末状态：收官（验收命令 blueprint-ledger-check EXIT=0（35 项/68.6%/verified+closed=24/格式 OK）原文入回执 docs/工程/V-2.1受控窗回执-2026-12-31.md；V-2.1 行 closed，pool sz-orm:V-2.1 交阶段 3 触发器自动对账；commit 不 push 归中央推）
+
 - 2026-12-31 会话sess_9eff6008-7e3a-4a77-8af9-8407f132459c（E8 受控窗收口批——事务 Drop join 上限+spawn 失败处理 done→closed：①判据两件核真——带超时 join 测试=transaction.rs 三态守卫 e8_join_with_timeout_returns_completed_for_fast_thread／returns_timed_out_for_hanging_thread／reports_panicked_without_repanicking + 端到端上限 e8_transaction_drop_returns_bounded_with_hanging_rollback_thread；spawn 失败路径=e8_drop_survives_spawn_failure_without_panicking（注入 failing_spawner 不 panic 连接随 Arc/Mutex drop 释放）+ e8_transaction_drop_does_not_propagate_rollback_panic ②收口复跑 `cargo test -p sz-orm-core --lib e8_` 6 passed／0 failed／2.01s EXIT=0 ③实现面语义与测试逐条对应（c7267f07 diff 核对：JoinOutcome 三态 transaction.rs:722／join_with_timeout 1ms 轮询 :738／RollbackSpawner 注入型 spawn 失败安全路径 :780-836／DROP_ROLLBACK_JOIN_TIMEOUT=5s :847）④起点态勘误：任务书写 open→closed，实测起点=done（2026-12-16 建表即 done），按现行五态收口 ⑤归属链：V-2.2 窗 sess_a1173b9f 登记的并发在制会话 sess_9eff6008 即本窗；Owner 授权，不派发不建会话不装 cron）:
   base: dfdb52e3
   write-set: docs/工程/蓝图对账表.md; docs/工程/E8受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md
@@ -625,4 +631,17 @@
 
 > 豁免登记（三件套，2026-12-30 READY-T1.1 受控窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad/N4 五先例同型）：本批 commit 含本窗租约条目（sess_0e2b8e89）收官行 + 回执 docs/工程/READY-T1.1受控窗回执-2026-12-30.md + 新建 docs/工程/产品就绪表.md + 对账表 READY-T1.1 行 closed 回写——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执/产品就绪表判越界（K1 收官连坐同型）。staged 四文件全部在本条目 write-set 内（docs/工程/产品就绪表.md; docs/工程/蓝图对账表.md; docs/工程/READY-T1.1受控窗回执-2026-12-30.md; CLAIMS.md），非越界。验收证据=blueprint-ledger-check EXIT=0（31 项/51.6%/verified+closed=16/格式 OK）原文见回执。并发登记：共享工作树，本批连带打包 N4 行（他窗 sess_050835d4 未提交 WIP）与 N4 租约条目（E10/N4 先例同型，历史证据零改写）。
 
+
+
+- 2026-12-31 会话sess_ed297deb-7760-4800-844e-e11ed085a614（E1.1 受控窗 子批 1/2 收口批——「缺陷修复 commit」判据三件实跑核真达成（4d262e3b 在库＋入 origin/main＋远端 gitee main=2afc2acf 同 SHA）；Owner 授权，不派发不建会话不装 cron）:
+  base: cb21623f
+  write-set: docs/工程/蓝图对账表.md; docs/工程/E1.1受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md
+  轮末状态：收官（E1.1 判据达成——对账表 E1 行内补登子批 closed 注记，E1 母行 open 维持、E1.2 维持 open 待所有者 F8 裁决；checker EXIT=0 34 项/64.7%/格式 OK；commit 不 push 归中央推；pool-claim.json 未改，触发器自动对账）
+
+> 豁免登记（三件套，2026-12-31 E1.1 受控窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad/N4 五先例同型）：本批 commit 含本窗租约条目（sess_ed297deb）收官行 + 回执 docs/工程/E1.1受控窗回执-2026-12-31.md + 对账表 E1 行注记补登——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型）。staged 四文件全部在本条目 write-set 内，非越界。验收证据=blueprint-ledger-check EXIT=0（34 项/64.7%/格式 OK）原文见回执。并发避让：E7/N4 回执、postgis/timeseries 两 wrapper_dispatch_test.rs、nul、target-e8check/ 他线 untracked 零触碰。
+
+- 2026-12-31 会话sess_332354fd-81dd-489b-a7d1-43cdd9cc6bf7（E7 受控窗 收口批——prepared 命中回落本地执行 done→closed：判据三件独立复跑核真（core lib prepared_cache_ 6 passed／wiring 端到端 1 passed 均 EXIT=0，wiring 套件 feature 门控如实披露）；Owner 授权，不派发不建会话不装 cron / base: cb21623f（E7 行收口批前批 cb21623f；E1.1 收口批 78641c0 等并发线随落库 / write-set: docs/工程/蓝图对账表.md; docs/工程/E7受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md
+  轮末状态：收官（E7 判据三件达成——对账表 E7 行 done→closed＋状态分布 35 项/68.6%＋变更记录行；blueprint-ledger-check EXIT=0；commit 不 push 归中央推；pool-claim.json 未改，触发器自动对账）
+
+> 豁免登记（三件套，2026-12-31 V-2.1 受控窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad/N4/READY-T1.1/E1.1 七先例同型）：本批 commit 含本窗租约条目（sess_217396ec）收官行 + 回执 docs/工程/V-2.1受控窗回执-2026-12-31.md + 对账表 V-2.1 行新增 closed/状态分布/变更记录——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型）。staged 六文件中本窗四件（docs/工程/蓝图对账表.md; docs/工程/V-2.1受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md）在本条目 write-set 内，非越界；另两件（docs/工程/E1.1受控窗回执-2026-12-31.md、docs/工程/E7受控窗回执-2026-12-31.md）分别属 E1.1 窗（sess_ed297deb，其 staged 件先行在暂存区）与 E7 窗（sess_332354fd，其回执落盘于本窗 staging 前）——共享工作树三窗并发，本窗 commit 连带打包两窗回执与其在 CLAIMS/通信板/对账表内的收官行，按 E10 窗 d925bf20/READY-T1.1 先例如实登记（内容零改写，历史证据零改写），非本窗越界代改。验收证据=blueprint-ledger-check EXIT=0（35 项/68.6%/verified+closed=24/格式 OK）原文见本窗回执。
 
