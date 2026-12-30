@@ -544,6 +544,14 @@
   write-set: docs/工程/蓝图对账表.md; docs/工程/V-1受控窗收口回执-2026-12-29.md; CLAIMS.md; docs/通信板.md
   轮末状态：收官（判据两条均核真成立原文入回执；R2/E14-TAIL 保持 open 不代翻；commit 不 push 归中央推；pool sz-orm:C-1 交阶段 3 触发器自动对账）
 
+- 2026-12-30 会话sess_396ba08f-5bab-44b7-a8a7-a3395b4b1070（E11 受控窗收口批——shutdown_with_timeout 剩余存活复核 done→closed：①2 条无泄漏守卫收口复跑全绿 `cargo test -p sz-orm-core --lib e11_` 2 passed／0 failed／0.14s EXIT=0（release 臂 pool.rs:5920＋持有者 Drop 臂 :5951——超时强制放弃后归还路径 close＋total_count 归零＋forced_close 计数保持，容量与物理连接双无泄漏）②实现面语义逐条对应=超时分支 fetch_add(remaining)＋告警（pool.rs:3072-3102）＋getter :3051-3053，交付锚 c7267f07 ③起点态勘误：任务书写 open→closed，实测起点=done（2026-12-16 建表即 done），按五态收口 closed（E4/E9/E10 窗同型注记）④blueprint-ledger-check EXIT=0（28 项/50.0%/verified+closed=14）；Owner 授权受控单任务试跑窗，不派发不建会话不装 cron）
+  base: abbbf587
+  write-set: docs/工程/蓝图对账表.md; docs/工程/E11受控窗回执-2026-12-30.md; CLAIMS.md; docs/通信板.md
+  轮末状态：收官（验收命令 blueprint-ledger-check EXIT=0，28 项/50.0%/verified+closed=14，原文入回执 docs/工程/E11受控窗回执-2026-12-30.md；E11 行 closed，pool sz-orm:E11 交阶段 3 触发器自动对账；commit 不 push 归中央推）
+
+> 豁免登记（三件套，2026-12-30 E11 受控窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad/ac706edb 五先例同型）：本批 commit 含本窗租约条目（sess_396ba08f）收官行 + 回执 docs/工程/E11受控窗回执-2026-12-30.md + 对账表 E11 行 closed 回写 + 通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型）。staged 四文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/E11受控窗回执-2026-12-30.md; CLAIMS.md; docs/通信板.md），非越界。验收证据=blueprint-ledger-check EXIT=0（28 项/50.0%/verified+closed=14）原文见回执。
+
+
 ## 历史声明
 
 （无——本 CLAIMS.md 2026-12-08 由总控启用批创建，此前本仓无 Legion 租约账本。fd1f40ba 仅落了 scripts/legion 三件，AGENTS 增量节漏装，见发现清单 F1。）
