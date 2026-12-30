@@ -1,5 +1,11 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-30 会话E9受控窗（E9 收口批——QueryTimeout 可重试标记收紧 done→closed：分类测试+文档两件核真；受控单任务试跑窗，Owner 授权）:
+  base: e1fa8990
+  write-set: docs/工程/蓝图对账表.md; docs/工程/E9受控窗回执-2026-12-30.md; CLAIMS.md; docs/通信板.md
+  禁改: packages/**（E10/N3 窗在制 WIP：sz-orm-core/src/pool.rs、sz-orm-go/src/lib.rs）; CHANGELOG.md; AGENTS.md; docs/工程/E7受控窗回执-2026-12-30.md（E7 窗领地）
+  轮末状态：在途（E9 收口批交付中——对账表行/回执/状态分布/变更记录四件已落，待 commit）
+
 - 2026-12-30 会话sz-orm-总账定位升级批（Owner 经会话选项确认：扩展现有蓝图对账表 + 决策账本入仓；零代码改动）:
   base: 7072c961
   write-set: docs/工程/蓝图对账表.md; docs/legion/决策账本.md; docs/legion/views/活动面.md; docs/legion/views/问题面.md; docs/legion/views/决策面.md; CLAIMS.md; docs/通信板.md
