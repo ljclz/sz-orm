@@ -4,7 +4,7 @@
   base: dfdb52e3
   write-set: docs/工程/蓝图对账表.md; docs/工程/E8受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md
   禁改: packages/**（transaction.rs 实现与测试面零触碰，仅读+复跑）; scripts/**; CHANGELOG.md; AGENTS.md; docs/工程/E7受控窗回执-2026-12-30.md（E7 窗领地）; docs/工程/N4受控窗回执-2026-12-30.md（N4 窗产物）; nul（仓库根空文件，非本窗产物）
-  轮末状态：收官（验收命令 blueprint-ledger-check EXIT=0（33 项/63.6%/verified+closed=21/格式 OK）原文入回执 docs/工程/E8受控窗回执-2026-12-31.md；E8 行 closed，pool sz-orm:E8 交阶段 3 触发器自动对账；commit 不 push 归中央推）
+  轮末状态：收官（验收命令 blueprint-ledger-check EXIT=0（33 项/63.6%/verified+closed=21/格式 OK）原文入回执 docs/工程/E8受控窗回执-2026-12-31.md（本批 commit b54cd741）；E8 行 closed，pool sz-orm:E8 交阶段 3 触发器自动对账；commit 不 push 归中央推）
 
 > 豁免登记（三件套，2026-12-31 E8 受控窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad/N4/READY-T1.1/V-2.2 七先例同型）：本批 commit 含本窗租约条目（sess_9eff6008）收官行 + 回执 docs/工程/E8受控窗回执-2026-12-31.md + 对账表 E8 行 closed 回写/状态分布/完成度口径/变更记录 E8 条——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型）。staged 四文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/E8受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md）。
 
