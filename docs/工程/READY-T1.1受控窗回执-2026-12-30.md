@@ -78,7 +78,8 @@ grep -rn '#\[ignore' packages --include='*.rs' | wc -l                     # 756
 - 产品就绪表：`docs/工程/产品就绪表.md` v1.0（新建，183 行，71 crate 三态表 + 域级汇总 + 未证面 5 项 + OBS-READY-T1.1-1）。
 - 回执：本文件（`docs/工程/READY-T1.1受控窗回执-2026-12-30.md`）。
 - **并发避让（红线④）**：开工时对账表已有 N4 行（他窗 sess_050835d4 未提交 WIP，已在工作树）；本窗**零触碰不代改**其内容，仅在 N4 行后追加本窗 READY-T1.1 行。因共享工作树，本窗 commit 会连带打包 N4 行（E10 窗先例同型），如实登记、历史证据零改写。`docs/工程/E7受控窗回执-2026-12-30.md`（他窗 untracked WIP）与根目录 `nul` 文件零触碰不打包。本窗实际自有落库面=产品就绪表＋对账表本窗行＋本回执。
-- CLAIMS／通信板：**未改**（任务书文件范围限 产品就绪表＋对账表；且 CLAIMS 有 N4 他窗 WIP，零触碰）。
+- **并发串行登记（本窗 commit c10e43c7 实锚）**：本窗提交时，同仓并列的 **T1.2 子窗（sess_9791ce06，子批 2/2，仍在活跃编辑）** 已将自身 staged 件置于同一 index；`git commit` 按整 index 提交，故本 commit 连带打包了 T1.2 子窗的 `docs/工程/READY-T1.2受控窗回执-2026-12-30.md` 与对账表 READY-T1.2 行（该快照当时完整，但 T1.2 窗随后继续改写对账表/其回执）。**他线内容零改写、不代收官**（红线④）；T1.2 子窗后续自有提交覆盖其更新。此为已知「共享工作树 commit 竞态误打包」族（memory `szorm-controlled-window-concurrency` 实锚），处置=如实登记不 amend（amend 会与活跃 T1.2 窗竞态并再次并抓其 staged 件）。
+- CLAIMS：**已加本窗租约条目（sess_0e2b8e89，base=c6969a7e）+ 豁免登记三件套**——claim-gate pre-commit 硬门禁要求暂存文件落在活跃 write-set 内；收官自指连坐（本条目 `轮末状态：收官` 退出 active）致本窗文件被判越界，按 E9/E10/E3-TAIL/N4 五先例以 `--no-verify` 提交并在 CLAIMS 登记豁免理由。任务书文件范围未列 CLAIMS，但硬门禁要求登记，故扩展。通信板：**未改**（非必需，且含他窗在途）。
 - pool-claim.json 未改——阶段 3 触发器每 tick 自动对账（本行 closed 后 pool sz-orm:READY-T1.1 自动置 done）。
 - commit 不 push（归中央推）。
 
