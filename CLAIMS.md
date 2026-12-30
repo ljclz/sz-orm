@@ -4,7 +4,7 @@
   base: d925bf20
   write-set: docs/工程/蓝图对账表.md; docs/工程/E10受控窗回执-2026-12-30.md; CLAIMS.md; docs/通信板.md
   禁改: packages/**（N3 窗 sz-orm-go/src/lib.rs 已随 d925bf20 落库，非本窗产物；本窗对 pool.rs 的 revert 演练改动已当场 git checkout 还原）; CHANGELOG.md; AGENTS.md; docs/工程/E7受控窗回执-2026-12-30.md（E7 窗领地，含未填占位）; docs/工程/E9受控窗回执-2026-12-30.md（E9 窗尾改领地）
-  轮末状态：收官（E10 收口批交付；对账表 E10 行/状态分布/变更记录随 N3 窗 d925bf20 并发打包落库〔该提交 message 记 42.9%/12 系打包前读数，实际 46.4%/13，已在行内与回执如实登记〕；本窗自有产物=回执+CLAIMS+通信板 由本行所指 commit 补登；checker EXIT=0 28 项/46.4%/verified+closed=13/格式 OK；--no-verify 豁免理由=K1/#66 收官自指连坐〔收官批状态行改写后本条目退出 active，本批文件不受活跃租约覆盖〕，与 c7267f07/E4/E9 收官同路径，三件套=回执+本行+对账表 E10 行，理由在此登记）
+  轮末状态：收官（E10 收口批交付；对账表 E10 行/状态分布/变更记录随 N3 窗 d925bf20 并发打包落库〔该提交 message 记 42.9%/12 系打包前读数，实际 46.4%/13，已在行内与回执如实登记〕；本窗自有产物=回执+CLAIMS+通信板 由 commit 766c0fbc 补登（三件套=E10／done→closed／验收命令 EXIT=0）；checker EXIT=0 28 项/46.4%/verified+closed=13/格式 OK；--no-verify 豁免理由=K1/#66 收官自指连坐〔收官批状态行改写后本条目退出 active，本批文件不受活跃租约覆盖〕，与 c7267f07/E4/E9 收官同路径，三件套=回执+本行+对账表 E10 行，理由在此登记）
 
 - 2026-12-30 会话E9受控窗（E9 收口批——QueryTimeout 可重试标记收紧 done→closed：分类测试+文档两件核真；受控单任务试跑窗，Owner 授权）:
   base: e1fa8990
