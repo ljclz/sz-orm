@@ -1380,7 +1380,8 @@ mod tests {
     fn test_go_count_returns_row_count_and_empty() {
         let pool = test_pool();
         assert!(!pool.is_null());
-        let create = CString::new("CREATE TABLE n3_count (id INTEGER PRIMARY KEY, v TEXT)").unwrap();
+        let create =
+            CString::new("CREATE TABLE n3_count (id INTEGER PRIMARY KEY, v TEXT)").unwrap();
         // SAFETY: pool/sql 有效
         let r = unsafe { sz_orm_go_execute(pool, create.as_ptr()) };
         // SAFETY: r 由 sz_orm_go_execute 分配
@@ -1456,7 +1457,8 @@ mod tests {
     fn test_go_query_one_returns_first_row_and_empty() {
         let pool = test_pool();
         assert!(!pool.is_null());
-        let create = CString::new("CREATE TABLE n3_qo (id INTEGER PRIMARY KEY, name TEXT)").unwrap();
+        let create =
+            CString::new("CREATE TABLE n3_qo (id INTEGER PRIMARY KEY, name TEXT)").unwrap();
         // SAFETY: pool/sql 有效
         let r = unsafe { sz_orm_go_execute(pool, create.as_ptr()) };
         // SAFETY: r 由 sz_orm_go_execute 分配

@@ -1,5 +1,11 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-30 会话sz-orm-推送对齐批（Owner 选项 A：本地线推新分支 push/main-20261230，gitee main 不动；含 pre-push 门禁[1] fmt 红修复）:
+  base: 1c06eeaf
+  write-set: packages/sz-orm-go/src/lib.rs; CLAIMS.md; docs/通信板.md
+  禁改: 其余全部（含 docs/工程/蓝图对账表.md——E10/E9 窗领地；决策账本/视图本批不动）
+  轮末状态：在途（rustfmt 修复 commit + 分支推送核验）
+
 - 2026-12-30 会话E10受控窗（E10 收口批——超时测试快速失败化 done→closed：revert 演练日志本窗独立复现（5.02s 确定性红）；受控单任务试跑窗，Owner 授权）:
   base: d925bf20
   write-set: docs/工程/蓝图对账表.md; docs/工程/E10受控窗回执-2026-12-30.md; CLAIMS.md; docs/通信板.md
