@@ -1,5 +1,11 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-30 会话sz-orm-总账定位升级批（Owner 经会话选项确认：扩展现有蓝图对账表 + 决策账本入仓；零代码改动）:
+  base: 7072c961
+  write-set: docs/工程/蓝图对账表.md; docs/legion/决策账本.md; docs/legion/views/活动面.md; docs/legion/views/问题面.md; docs/legion/views/决策面.md; CLAIMS.md; docs/通信板.md
+  禁改: raw 五态表条目行与 Scope v1 目标行（审计口径冻结）；packages/**; CHANGELOG.md; AGENTS.md
+  轮末状态：收官（06312eb7 入库；raw 五态表与 Scope v1 零改动；三视图已重生成；checker EXIT=0）
+
 - 2026-12-24 会话szorm-blueprint-readonly（断电抢救批——所有者亲令「提交推送到仓库+清理构建产物+生成打包文件转移新机器」；只读复核线+审计回执两文档落库推送+打包；通信板被提炼线活跃租约占用，按 #34 避让不写板行，本 CLAIMS 条目即登记面）:
   base: 7c93dcb5
   write-set: docs/assessment/2026-12-17-blueprint-reconciliation-readonly-review.md; docs/assessment/2026-12-18-blueprint-ledger-redteam-audit.md; CLAIMS.md
