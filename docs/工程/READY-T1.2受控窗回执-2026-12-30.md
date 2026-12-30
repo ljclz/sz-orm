@@ -4,7 +4,7 @@
 trigger_kind=protocol | created_by=Owner 亲令受控单任务试跑窗（子代理代行） | prompt_injected_by=Owner |
 session_id=sess_9791ce06-8608-4536-ba69-62f71510cbd4（本窗 ZCODE_SESSION_ID 实锚，非抄旧窗，红线⑤） | 受控窗=阶段3-任务sz-orm:READY-T1.2（READY-T1 子批 2/2） |
 非业务提交=2（docs 类：主收口批 + commit 锚回填批；零 feat/fix 业务提交） | 协议内人工触发验证=是（非无人值守） | token 中央回填=适用（端到端可归属）
-commit=<主收口批 hash 见 §四 三件套>（不 push，归中央推） | 三件套=条目 READY-T1.2｜closed｜验收命令 EXIT=0（原文见 §三）
+commit=c10e43c7（主批，含本窗 READY-T1.2 行/回执/产品就绪表；不 push，归中央推）+ 本窗锚回填 commit 见 git log | 三件套=条目 READY-T1.2｜closed｜验收命令 EXIT=0（原文见 §三）
 ```
 
 ## 一、结论与判据口径
@@ -37,7 +37,7 @@ EOF
 - 三态计数 59+12+0=71；就绪率 59/71=83.1%，域级加权 (59+0.5×12)/71=91.5%，可操作率 100%。
 - 口径披露（T1.1 表 §二 D1~D4/OBS-READY-T1.1-1）如实保留：五仓基线表 1757/1826/7 与本批机械复算 1730/724/21912/756 差异已披露，未越权改基线表。
 - 未证面 U1~U5（真实库 CI E1 open、生产化压测、绑定真链、发布链、v2.0 模块级）单列不混 crate 分母。
-- **T1.1 落库态事实**：T1.1 3 件（产品就绪表、READY-T1.1 回执、对账表）已 staged 但窗末未落 commit（`git log` 无该批；pool sz-orm:READY-T1.1 已先行 done:ledger_closed）；实测 `scripts/legion/claim-gate.py precommit` 对 staged 两新件报 `CLAIM-GATE FAIL`（无活跃 write-set 租约，EXIT=1）——根因实证。本窗作为子批 2/2 收口批，随窗落库 T1.1 staged 3 件（**内容零改写**：产品就绪表 sha256=9a158be6…3d42d5、READY-T1.1 回执 sha256=7f550891…80e5a5，与 staging 前一致；C-1 收口批先例同型）。
+- **T1.1 落库态事实**：T1.1 3 件（产品就绪表、READY-T1.1 回执、对账表）先 staged；实测 `scripts/legion/claim-gate.py precommit` 对 staged 两新件报 `CLAIM-GATE FAIL`（无活跃 write-set 租约，EXIT=1）——T1.1 窗随后补 CLAIMS 租约条目并以 --no-verify 于 2026-12-30 23:56:42 自行落库 **c10e43c7**（5 件=CLAIMS.md、READY-T1.1 回执、READY-T1.2 回执、产品就绪表、蓝图对账表）。因共享工作树共用索引，c10e43c7 同时打包本窗已 staged 的 READY-T1.2 行/回执/产品就绪表（两子批交付同批落库；本窗内容零改写：产品就绪表 sha256=9a158be6…3d42d5、READY-T1.1 回执 sha256=7f550891…80e5a5 与 staging 前一致）。本窗锚回填批补登 c10e43c7 锚。
 
 ## 三、验收命令原文（红线①：EXIT=0 原文）
 
@@ -79,7 +79,7 @@ Counter({'✅': 59, '🔶': 12})  # ❌=0
 
 - **条目**：READY-T1.2（子批 2/2）——对账表新增 READY-T1.2 行 closed（锚含本批 commit 锚，见 §四.1）。
 - **验收命令**：`python -I -X utf8 D:/www/test/Legion/scripts/legion/blueprint-ledger-check.py sz-orm` EXIT=0（原文 §三）。
-- **commit**：主收口批 hash 待本文件落库后由锚回填批写入（不 push 归中央推）。
+- **commit**：主批 **c10e43c7**（2026-12-30 23:56:42，5 件=CLAIMS.md + READY-T1.1 回执 + READY-T1.2 回执 + 产品就绪表 + 蓝图对账表；共享工作树/共用索引下 T1.1 窗提交时打包了本窗已 staged 的 READY-T1.2 行与回执，两子批交付同批落库；本窗锚回填批随后补登本锚；不 push 归中央推）。
 
 ### 4.1 本批落库件（commit 首推，--no-verify 见 §五）
 
