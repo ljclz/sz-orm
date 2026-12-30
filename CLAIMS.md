@@ -1,5 +1,13 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 
+- 2026-12-31 会话sess_a1173b9f-1508-4664-b093-7e7e7fc572cc（V-2.2 受控窗验证批二子批 2/2——余 done 项复核翻位+open 项处置：①E5-DOC／AI-FEAT 判据复跑成立翻 verified（E5-DOC=五处文档实锚+G33 EXIT=0；AI-FEAT=`cargo check -p sz-orm-ai --all-features` EXIT=0／5m31s）②E12 复核不通过保持 done（判据「免 PYTHONHOME 40 passed」三臂实测不成立：交付脚本 `run-sz-orm-python-tests.sh:34` 取 sys.prefix 致 venv 宿主 init_fs_encoding EXIT=101；改 base_prefix+DLL 同目录后 40 passed/0.07s，实质达成判据未达成）→ 登记 BL-H7③open 10 项逐条处置评估全保持 open（R4 非真库臂 EXIT=0 3 passed/2 ignored；R2/R3/E6-TAIL/E14-TAIL/E1/R5/ENT-REREVIEW/N4 各自阻塞面入回执 §四；新增 BL-H8 check-downstream-compat 旧机路径、BL-I4 任务书/pool command 路径不存在）④新增 V-2.2 行 closed，raw 读数 32 项/53.1%/17→33 项/60.6%/20；受控单任务试跑窗，Owner 授权，不派发不建会话不装 cron；E7（他线死窗 WIP 回执含占位）与 E8（并发在制 sess_9eff6008 running）按红线④零触碰不代改）
+  base: dfdb52e3
+  write-set: docs/工程/蓝图对账表.md; docs/工程/V-2.2受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md
+  禁改: packages/**（本窗零代码改动；R4 复跑纯只读）; scripts/**（BL-H7/BL-H8 修复归口专项批，本窗仅登记）; CHANGELOG.md; AGENTS.md; docs/工程/E7受控窗回执-2026-12-30.md（E7 窗领地，含未填占位）; docs/工程/N4受控窗回执-2026-12-30.md（N4 窗产物）; nul（仓库根空文件，非本窗产物）
+  轮末状态：收官（验收命令 blueprint-ledger-check EXIT=0（33 项/60.6%/verified+closed=20/格式 OK）原文入回执 docs/工程/V-2.2受控窗回执-2026-12-31.md；V-2.2 行 closed，pool sz-orm:V-2.2 交阶段 3 触发器自动对账；commit 不 push 归中央推）
+
+> 豁免登记（三件套，2026-12-31 V-2.2 受控窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad/N4/READY-T1.1 六先例同型）：本批 commit 含本窗租约条目（sess_a1173b9f）收官行 + 回执 docs/工程/V-2.2受控窗回执-2026-12-31.md + 对账表 E5-DOC/AI-FEAT 翻位、E12 注记、V-2.2 新行、状态分布、变更记录、§二 BL-H7/H8/I4、§三 追加 + 通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型）。staged 四文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/V-2.2受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md），非越界。验收证据=blueprint-ledger-check EXIT=0（33 项/60.6%/verified+closed=20/格式 OK）原文见回执 §二。
+
 - 2026-12-30 会话sz-orm-推送对齐批（Owner 选项 A：本地线推新分支 push/main-20261230，gitee main 不动；含 pre-push 门禁[1] fmt 红修复）:
   base: 1c06eeaf
   write-set: packages/sz-orm-go/src/lib.rs; CLAIMS.md; docs/通信板.md
