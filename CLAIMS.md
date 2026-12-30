@@ -589,3 +589,17 @@
   轮末状态：收官（验收命令 blueprint-ledger-check EXIT=0+test -f 报告 EXIT=0+audit-verify 11/0，原文入回执 docs/工程/E3-TAIL受控窗回执-2026-12-30.md；E3-TAIL 行 closed，pool sz-orm:E3-TAIL 交阶段 3 触发器自动对账；commit 不 push 归中央推）
 
 > 豁免登记（三件套，2026-12-30 E3-TAIL 受控窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad 四先例同型）：本批 commit 含本窗租约条目（sess_8efd6bec）收官行 + 回执 docs/工程/E3-TAIL受控窗回执-2026-12-30.md + 对账表 E3-TAIL 行 closed 回写 + 任务账本 E3 行挂账销项注记 + 通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型）。staged 九文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/E3-TAIL受控窗回执-2026-12-30.md; docs/assessment/e3-tail-release-baseline.md; docs/legion/任务账本.md; bench-results/ 三 JSON; CLAIMS.md; docs/通信板.md），非越界。验收证据=blueprint-ledger-check EXIT=0（27 项/37.0%/verified+closed=10）+audit-verify 11 通过 0 失败原文见回执。
+
+- 2026-12-30 会话sess_050835d4-b0fe-462f-b50b-a45541adfb62（N4 受控窗 clippy 清偿批——未达成如实回执：本窗实测全仓 clippy 警告=0（`--workspace --all-targets` 默认与 `-D warnings` 门禁双口径 EXIT=0／0 warning，日志 docs/工程/N4-clippy-gate-output-2026-12-30.log＋N4-clippy-default-output-2026-12-30.log；fresh 防缓存假绿三臂复核均 0 warning），清偿判据「≥10 条」在零警告基线下无对象可清偿=判据超出现实存量型未达成非执行不力；N4 行新增入表 open 保持不代翻（E1 窗先例同型），处置三选一（改判据零警告基线维持／canceled 撤项／改 pedantic 组清偿）留裁定；环境坑位=libduckdb C++ 全量重编 MSVC 环境型失败重试自愈未启用豁免；Owner 授权受控单任务试跑窗，不派发不建会话不装 cron）
+  base: c6969a7e
+  write-set: docs/工程/蓝图对账表.md; docs/工程/N4受控窗回执-2026-12-30.md; docs/工程/N4-clippy-gate-output-2026-12-30.log; docs/工程/N4-clippy-default-output-2026-12-30.log; CLAIMS.md; docs/通信板.md
+  轮末状态：收官（未达成如实回执——验收命令 blueprint-ledger-check EXIT=0 原文入回执 docs/工程/N4受控窗回执-2026-12-30.md；N4 行 open 保持，pool sz-orm:ORM-N4 行 open 触发器不会置 done；commit 不 push 归中央推）
+
+> 豁免登记（三件套，2026-12-30 N4 受控窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad 四先例同型）：本批 commit 含本窗租约条目（sess_050835d4）收官行 + 回执 docs/工程/N4受控窗回执-2026-12-30.md + 对账表 N4 行新增（open 保持）+ clippy 双口径日志两件 + 通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型）。staged 六文件全部在本条目 write-set 内，非越界。验收证据=blueprint-ledger-check EXIT=0（30 项/50.0%/verified+closed=15/格式 OK）+clippy 双口径 0 warning 原文见回执。
+
+- 2026-12-30 会话sess_0e2b8e89-f360-47e4-afa1-f3768e78791d（READY-T1.1 受控窗 产品就绪表建表批——库仓 71 crates crate 级三态基线（✅ 生产可用 59／🔶 最小锚定 12／❌ 未做 0，就绪率 83.1%）；Owner 授权，不派发不建会话不装 cron）:
+  base: c6969a7e
+  write-set: docs/工程/产品就绪表.md; docs/工程/蓝图对账表.md; docs/工程/READY-T1.1受控窗回执-2026-12-30.md; CLAIMS.md
+  轮末状态：收官（READY-T1.1 交付——产品就绪表 v1.0 新建（71 crates 逐个三态 + 三层分母同框 + 双读数 + 未证面 5 项）+ 对账表 READY-T1.1 行 closed 回写（状态分布 30/50.0%→31/51.6%）+ 回执三件；checker EXIT=0 31 项/51.6%/verified+closed=16/格式 OK；commit 不 push 归中央推）
+
+> 豁免登记（三件套，2026-12-30 READY-T1.1 受控窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad/N4 五先例同型）：本批 commit 含本窗租约条目（sess_0e2b8e89）收官行 + 回执 docs/工程/READY-T1.1受控窗回执-2026-12-30.md + 新建 docs/工程/产品就绪表.md + 对账表 READY-T1.1 行 closed 回写——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执/产品就绪表判越界（K1 收官连坐同型）。staged 四文件全部在本条目 write-set 内（docs/工程/产品就绪表.md; docs/工程/蓝图对账表.md; docs/工程/READY-T1.1受控窗回执-2026-12-30.md; CLAIMS.md），非越界。验收证据=blueprint-ledger-check EXIT=0（31 项/51.6%/verified+closed=16/格式 OK）原文见回执。并发登记：共享工作树，本批连带打包 N4 行（他窗 sess_050835d4 未提交 WIP）与 N4 租约条目（E10/N4 先例同型，历史证据零改写）。
