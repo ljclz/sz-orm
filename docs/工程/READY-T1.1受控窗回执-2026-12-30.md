@@ -55,6 +55,8 @@ $ cd D:/www/test/鲜视达/rust && python -I -X utf8 D:/www/test/Legion/scripts/
 EXIT=0
 ```
 
+**并发并发读数注记**：上「批后」31 项/51.6% 为本窗提交时点实测原文；因并列 T1.2 子窗（sess_9791ce06）随后同批新增 READY-T1.2 行（commit c10e43c7 并抓 + 6ac3bba0 补登），仓面最终读数为 **32 项/53.1%/verified+closed=17**（本窗复核复跑 EXIT=0）。二者差异纯由并发 T1.2 行所致，非本窗读数漂移。
+
 **环境口径登记（红线③）**：任务书验收命令参数为相对路径 `sz-orm`，**须从仓父目录 `D:/www/test/鲜视达/rust/` 执行**方可解析（仓根下执行报「未找到 蓝图对账表*.md」EXIT=1）。解释器固定 `python -I -X utf8`（python 3.x，路径同其它窗）。对照命令 `... blueprint-ledger-check.py "D:/www/test/鲜视达/rust/sz-orm"`（绝对路径，仓根执行）同读数 EXIT=0。
 
 **crate 级机械计数命令（可复跑）**：
