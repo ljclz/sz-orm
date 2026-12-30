@@ -577,6 +577,7 @@
 - 2026-12-31 会话sess_e9d336a3-a52e-4ba5-b17f-dfc5d3159173（V-2.2 续窗·结果对账收口批——前窗 sess_a1173b9f 交付完毕但 pool 误标 zombie:no_session>600s（状态机漂移非真死），本窗=结果对账续窗（V-1 续窗 sess_56de6d59 先例同型；Owner 授权重投，不派发/不建会话/不装 cron/不重做交付面）：①任务书四项后置必做逐项核真成立——验收命令 EXIT=0 原文（主窗回执 §二）／对账表 V-2.2 行 closed 带锚（d63febac+cccb6d7e）／回执含 session_id／两 commit 未推送归中央推 ②独立复核：E5-DOC 五锚实读命中＋G33 EXIT=0；AI-FEAT Cargo.toml:33 转发声明实锚；E12 臂②独立复现 STATUS_DLL_NOT_FOUND＋venv 布局实锚——不通过保持 done 维持，BL-H7/H8/I4 锚实读全中 ③主命令批后复跑 EXIT=0（33 项/63.6%/verified+closed=21，读数含并发 E8 窗在制收口）④红线④：E8 窗（sess_9eff6008 running）在树改动与 E7/N4 回执/nul 零触碰不打包。首收口尝试经 claim-gate 判续窗回执不在活跃 write-set（初登行内式未走结构化扩界）——本条即结构化扩界登记（base 前移 cccb6d7e）。
   base: cccb6d7e
   write-set: docs/工程/V-2.2续窗对账回执-2026-12-31.md; CLAIMS.md
+  轮末状态：在途（收口批=本回执单笔落库即收官，无其他在途）
 
 ## 历史声明
 
