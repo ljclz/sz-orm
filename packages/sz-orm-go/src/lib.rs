@@ -1373,4 +1373,191 @@ mod tests {
         // SAFETY: pool 有效
         unsafe { sz_orm_go_pool_free(pool) };
     }
+
+    // ===== N3 测试覆盖补测批 B（crates 组2）——此前未覆盖的转发 API 补测 =====
+
+    #[test]
+    fn test_go_count_returns_row_count_and_empty() {
+        let pool = test_pool();
+        assert!(!pool.is_null());
+        let create = CString::new("CREATE TABLE n3_count (id INTEGER PRIMARY KEY, v TEXT)").unwrap();
+        // SAFETY: pool/sql 有效
+        let r = unsafe { sz_orm_go_execute(pool, create.as_ptr()) };
+        // SAFETY: r 由 sz_orm_go_execute 分配
+        let r = unsafe { free_go_result(r) };
+        assert_eq!(r.success, 1, "CREATE should succeed");
+
+        let insert = CString::new("INSERT INTO n3_count (v) VALUES ('a'), ('b'), ('c')").unwrap();
+        // SAFETY: pool/sql 有效
+        let r = unsafe { sz_orm_go_execute(pool, insert.as_ptr()) };
+        // SAFETY: r 由 sz_orm_go_execute 分配
+        let r = unsafe { free_go_result(r) };
+        assert_eq!(r.rows_affected, 3, "three rows inserted");
+
+        let table = CString::new("n3_count").unwrap();
+        // SAFETY: pool/table 有效
+        let count = unsafe { sz_orm_go_count(pool, table.as_ptr()) };
+        assert_eq!(count, 3, "count should report 3 rows");
+
+        let create_empty = CString::new("CREATE TABLE n3_count_empty (id INTEGER)").unwrap();
+        // SAFETY: pool/sql 有效
+        let r = unsafe { sz_orm_go_execute(pool, create_empty.as_ptr()) };
+        // SAFETY: r 由 sz_orm_go_execute 分配
+        unsafe { sz_orm_go_result_free(r) };
+        let empty = CString::new("n3_count_empty").unwrap();
+        // SAFETY: pool/table 有效
+        let c0 = unsafe { sz_orm_go_count(pool, empty.as_ptr()) };
+        assert_eq!(c0, 0, "empty table should count 0 rows");
+
+        // SAFETY: pool 有效
+        unsafe { sz_orm_go_pool_free(pool) };
+    }
+
+    #[test]
+    fn test_go_count_null_returns_minus_one() {
+        // SAFETY: null 指针合法调用
+        let count = unsafe { sz_orm_go_count(std::ptr::null_mut(), std::ptr::null()) };
+        assert_eq!(count, -1, "null args should report -1");
+    }
+
+    #[test]
+    fn test_go_table_exists_true_and_false() {
+        let pool = test_pool();
+        assert!(!pool.is_null());
+        let create = CString::new("CREATE TABLE n3_exists (id INTEGER)").unwrap();
+        // SAFETY: pool/sql 有效
+        let r = unsafe { sz_orm_go_execute(pool, create.as_ptr()) };
+        // SAFETY: r 由 sz_orm_go_execute 分配
+        let r = unsafe { free_go_result(r) };
+        assert_eq!(r.success, 1);
+
+        let t = CString::new("n3_exists").unwrap();
+        // SAFETY: pool/table 有效
+        let exists = unsafe { sz_orm_go_table_exists(pool, t.as_ptr()) };
+        assert_eq!(exists, 1, "created table should exist");
+
+        let missing = CString::new("n3_missing_table").unwrap();
+        // SAFETY: pool/table 有效
+        let missing_exists = unsafe { sz_orm_go_table_exists(pool, missing.as_ptr()) };
+        assert_eq!(missing_exists, 0, "missing table should not exist");
+
+        // SAFETY: pool 有效
+        unsafe { sz_orm_go_pool_free(pool) };
+    }
+
+    #[test]
+    fn test_go_table_exists_null_returns_error() {
+        // SAFETY: null 指针合法调用
+        let exists = unsafe { sz_orm_go_table_exists(std::ptr::null_mut(), std::ptr::null()) };
+        assert_eq!(exists, -1, "null args should report error (-1)");
+    }
+
+    #[test]
+    fn test_go_query_one_returns_first_row_and_empty() {
+        let pool = test_pool();
+        assert!(!pool.is_null());
+        let create = CString::new("CREATE TABLE n3_qo (id INTEGER PRIMARY KEY, name TEXT)").unwrap();
+        // SAFETY: pool/sql 有效
+        let r = unsafe { sz_orm_go_execute(pool, create.as_ptr()) };
+        // SAFETY: r 由 sz_orm_go_execute 分配
+        unsafe { sz_orm_go_result_free(r) };
+        let insert = CString::new("INSERT INTO n3_qo (name) VALUES ('Alice'), ('Bob')").unwrap();
+        // SAFETY: pool/sql 有效
+        let r = unsafe { sz_orm_go_execute(pool, insert.as_ptr()) };
+        // SAFETY: r 由 sz_orm_go_execute 分配
+        unsafe { sz_orm_go_result_free(r) };
+
+        let q = CString::new("SELECT name FROM n3_qo ORDER BY id").unwrap();
+        // SAFETY: pool/sql 有效
+        let ptr = unsafe { sz_orm_go_query_one(pool, q.as_ptr()) };
+        assert!(!ptr.is_null(), "query_one should return a result");
+        // SAFETY: ptr 由 sz_orm_go_query_one 分配
+        let res = unsafe { Box::from_raw(ptr) };
+        assert_eq!(res.success, 1);
+        assert!(!res.json.is_null(), "first row should carry json");
+        // SAFETY: json 有效
+        let json = unsafe { CStr::from_ptr(res.json) }
+            .to_string_lossy()
+            .into_owned();
+        assert!(json.contains("Alice"), "first row should be Alice: {json}");
+        // SAFETY: res 配对释放
+        unsafe { sz_orm_go_query_result_free(Box::into_raw(res)) };
+
+        // 空结果集：success=1 且 json 为 null
+        let create_empty = CString::new("CREATE TABLE n3_qo_empty (id INTEGER)").unwrap();
+        // SAFETY: pool/sql 有效
+        let r = unsafe { sz_orm_go_execute(pool, create_empty.as_ptr()) };
+        // SAFETY: r 由 sz_orm_go_execute 分配
+        unsafe { sz_orm_go_result_free(r) };
+        let q_empty = CString::new("SELECT * FROM n3_qo_empty").unwrap();
+        // SAFETY: pool/sql 有效
+        let ptr = unsafe { sz_orm_go_query_one(pool, q_empty.as_ptr()) };
+        assert!(!ptr.is_null());
+        // SAFETY: ptr 由 sz_orm_go_query_one 分配
+        let res = unsafe { Box::from_raw(ptr) };
+        assert_eq!(res.success, 1);
+        assert!(res.json.is_null(), "empty result should have null json");
+        // SAFETY: res 配对释放
+        unsafe { sz_orm_go_query_result_free(Box::into_raw(res)) };
+
+        // SAFETY: pool 有效
+        unsafe { sz_orm_go_pool_free(pool) };
+    }
+
+    #[test]
+    fn test_go_query_one_null_returns_null() {
+        // SAFETY: null 指针合法调用
+        let ptr = unsafe { sz_orm_go_query_one(std::ptr::null_mut(), std::ptr::null()) };
+        assert!(ptr.is_null(), "null args should return null");
+    }
+
+    #[test]
+    fn test_go_execute_batch_multiple_statements() {
+        let pool = test_pool();
+        assert!(!pool.is_null());
+        let batch = CString::new(
+            "CREATE TABLE n3_batch (id INTEGER PRIMARY KEY, v TEXT);\
+             INSERT INTO n3_batch (v) VALUES ('a');\
+             INSERT INTO n3_batch (v) VALUES ('b');\
+             INSERT INTO n3_batch (v) VALUES ('c')",
+        )
+        .unwrap();
+        // SAFETY: pool/sql 有效（返回 QueryResultC 按值）
+        let r = unsafe { sz_orm_go_execute_batch(pool, batch.as_ptr()) };
+        assert_eq!(r.success, 1, "batch should succeed");
+        assert_eq!(r.rows_affected, 3, "batch should affect 3 rows");
+        // SAFETY: pool 有效
+        unsafe { sz_orm_go_pool_free(pool) };
+    }
+
+    #[test]
+    fn test_go_execute_batch_null_returns_error() {
+        // SAFETY: null 指针合法调用
+        let r = unsafe { sz_orm_go_execute_batch(std::ptr::null_mut(), std::ptr::null()) };
+        assert_eq!(r.success, 0, "null args should fail");
+        assert_eq!(r.error_code, SzOrmErrorCode::InvalidArgument.as_i32());
+    }
+
+    #[test]
+    fn test_go_error_description_codes() {
+        // SAFETY: 返回字符串需释放
+        let s = unsafe { sz_orm_go_error_description(SzOrmErrorCode::Ok.as_i32()) };
+        assert!(!s.is_null());
+        // SAFETY: s 有效
+        let desc = unsafe { CStr::from_ptr(s) }.to_string_lossy().into_owned();
+        assert_eq!(desc, "success");
+        // SAFETY: s 配对释放
+        unsafe { sz_orm_go_string_free(s) };
+
+        for code in 1..=9 {
+            // SAFETY: 返回字符串需释放
+            let s = unsafe { sz_orm_go_error_description(code) };
+            assert!(!s.is_null(), "code {code} should return non-null");
+            // SAFETY: s 有效
+            let desc = unsafe { CStr::from_ptr(s) }.to_string_lossy().into_owned();
+            assert!(!desc.is_empty(), "code {code} should have non-empty desc");
+            // SAFETY: s 配对释放
+            unsafe { sz_orm_go_string_free(s) };
+        }
+    }
 }
