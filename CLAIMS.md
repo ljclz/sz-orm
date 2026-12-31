@@ -1,6 +1,6 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
 - 2026-12-31 会话sz-orm-总控接手批（宿主重启复活批——host-epoch check=RESTARTED 09:24:45→ack 完成；四子代理限流死亡领地划归总控；unwrap 批2 收编+H5/D2 小件+死线租约断档登记）:
-  base: 5a9fda2a
+  base: 7a8b2e8d
   write-set: docs/工程/蓝图对账表.md; CLAIMS.md; docs/通信板.md; docs/sz-orm使用指南.md; docs/assessment/e14-tail-unwrap-存量治理批1.md; docs/assessment/2026-12-31-e14-tail-unwrap-batch2.md; packages/**/src/**; packages/sz-orm-core/tests/blackhat_sql_injection.rs; packages/sz-orm-core/tests/partial_model_test.rs; scripts/unwrap-baseline.json
   禁改: AGENTS.md（他窗半成品不代打包）；packages/sz-orm-core/src/migration.rs（B5 重派领地）；packages/sz-orm-postgis/tests/、packages/sz-orm-timeseries/tests/（N2 他窗 untracked）
   轮末状态：在途（批2 提交+对账表回写+死线重派评估）
@@ -659,3 +659,6 @@
   轮末状态：收官（E1.1 判据维持达成、零新增行零翻态；blueprint-ledger-check EXIT=0 35 项/68.6%/verified+closed=24/格式 OK；commit 不 push 归中央推；pool-claim.json 未改，触发器自动对账）
 
 > 豁免登记（三件套，2026-12-31 E1.1 结果对账窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad/N4/READY-T1.1/E1.1/R2 八先例同型）：本批 commit 含本窗租约条目（sess_632a14d2）收官行 + 回执 docs/工程/E1.1结果对账回执-2026-12-31.md + 对账表 §三 追加行 + 前窗回执锚回填——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执等本条目 write-set 内文件判越界（K1 收官连坐同型）。staged 六文件中本窗五件（docs/工程/蓝图对账表.md; docs/工程/E1.1结果对账回执-2026-12-31.md; docs/工程/E1.1受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md）在本条目 write-set 内（前窗 E1.1 受控窗回执属本条目继承的 E1.1 领地，锚回填为其落库尾项），非越界；另一件 docs/工程/R2受控窗回执-2026-12-31.md 属 R2 窗（sess_7fc98307，已收官且其 staged 件先行在暂存区）——共享工作树并发，本窗 commit 连带打包其收官交付与其在 CLAIMS/通信板/对账表内的收官行，按 E10 窗 d925bf20/READY-T1.1/E7 窗 3dfd8958 先例如实登记（内容零改写，历史证据零改写），非本窗越界代改。他线 untracked（E7/N4 回执、postgis/timeseries 两 wrapper_dispatch_test.rs、nul、target-e8check/）零触碰。验收证据=blueprint-ledger-check EXIT=0（35 项/68.6%/verified+closed=24/格式 OK）原文见本窗回执。
+
+
+- 2026-12-31 会话sess_fb819142-cf3c-4f57-a958-b5ade77cccd1（N4 受控窗 重投窗·pedantic 组清偿批——pool sz-orm:N4 zombie-restart 重投（宿主重启杀窗=供给侧故障非任务失败）；前窗 sess_050835d4 实测全仓 clippy 默认/门禁双口径 0 警告，判据「≥10 条」超出现实存量；本窗按前窗回执 §四 c) 路线执行：pedantic 组警告清单产出+非他线 WIP 文件内逐条清偿或标注误报理由，清偿/处置≥10；门禁口径 `cargo clippy --workspace --all-targets -- -D warnings` 独立复验落盘 docs/工程/N4-clippy-gate-output-2026-12-31.log；Owner 授权，不派发不建会话不装 cron / base: 5a9fda2a / write-set: docs/工程/蓝图对账表.md; docs/工程/N4受控窗回执-2026-12-31.md; docs/工程/N4-clippy-*.log(本窗); CLAIMS.md; docs/通信板.md; packages/**(pedantic 清偿涉及文件，待清单出来后逐文件补登)

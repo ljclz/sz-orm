@@ -1778,6 +1778,15 @@ baseline.save_to_file("baseline_v7.4.0.json")?;
 let loaded = RegressionBaseline::load_from_file("baseline_v7.4.0.json")?;
 ```
 
+##### 基线判读边界（防误用，引用 E3-TAIL 报告 4.4）
+
+正式基线的采集与判读须遵守四条边界（源：[docs/assessment/e3-tail-release-baseline.md §4.4](docs/assessment/e3-tail-release-baseline.md)，2026-12-29 release 空载基线 `e3tail-release-20261229-idle`）：
+
+1. **单机单后端口径**：基线 = SQLite 单机空载窗数据；MySQL/PG 联网后端绝对值受网络 RTT 与 server 状态主导，不适用本基线判退化。
+2. **跨机器绝对值无效**：基线绑定采集机器（Xeon E5-2640 v4 共享虚拟化宿主，env cpu_cores=40 口径）；换机器引用绝对值前必须先重采。
+3. **回归判定只认相对判据**：P95 退化 ≥10% 门禁（`--compare-baseline`），不认绝对值升降。
+4. **采集窗背景绑定基线名**：基线名内含采集窗背景（如 `-idle`）；若在重负载窗口跑 compare，须先复跑 baseline 或如实登记背景差异。
+
 #### SIMD 真实 DB 对比
 
 `SimdComparisonResult::run_real()` 在真实 DB 上执行 SIMD 向量化对比基准。

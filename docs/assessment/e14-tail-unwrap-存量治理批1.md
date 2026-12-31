@@ -2,6 +2,7 @@
 
 > 承接：蓝图对账表 E14-TAIL（unwrap 存量 HIGH 15046 分批治理）；`scripts/unwrap-baseline.json`（基线 2026-12-13，head c51a908a）
 > 会话：szorm-migration-verify（CLAIMS 租约在案）
+> **文件名注记（2026-12-31）**：本文件原名 `2026-12-28-e14-tail-unwrap-batch1.md`，今日 `git mv` 对齐对账表 E14-TAIL 行验收锚（V-1 批 :52 遗留项；改名即锚、内容未改，commit 5a9fda2a rename 100% 实锚）。
 
 ## 一、口径修正（本批重要发现）
 
