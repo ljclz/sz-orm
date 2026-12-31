@@ -74,10 +74,17 @@ jobs:
           --health-timeout=5s
           --health-retries=10
           --health-start-period=30s
+      # mosquitto 2.0 默认配置为 local-only mode；GH runner 上测试客户端经端口映射
+      #（docker-proxy）进来，源地址不是容器 loopback → CONNACK 静默不回（run 52980274423
+      # 实证：is_connected 5s 轮询全 false；本机裸 docker run 复现同型，显式 listener 后即绿）。
       mosquitto:
         image: eclipse-mosquitto:2.0
         ports:
           - 1883:1883
+        options: >-
+          --entrypoint sh
+          eclipse-mosquitto:2.0
+          -c "printf 'listener 1883 0.0.0.0\nallow_anonymous true\n' > /mosquitto/config/mosquitto.conf && exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf"
       # minio（S3）服务已于 2026-12-31 移出 services：官方 minio/minio 与 minio/mc 镜像
       # 已从 Docker Hub 整库下架（pull access denied: repository does not exist；上游社区版
       # 停发预构建镜像并归档），且官方镜像默认 CMD 无 server 参数也不会拉起服务。改为 job
