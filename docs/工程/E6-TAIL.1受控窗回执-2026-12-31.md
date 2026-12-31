@@ -9,7 +9,7 @@
 trigger_kind=protocol | created_by=Owner 亲办（受控窗直开） | prompt_injected_by=Owner |
 session_id=sess_592d267a-557c-47df-ae22-f0b32cc99815 | 受控窗=阶段3-E6-TAIL.1（子批 1/2） |
 非业务提交=0（本批纯 docs/账本面，无 biz=feat|fix|perf） | 协议内人工触发验证=是（非无人值守） | token 中央回填=适用（端到端可归属）
-commit=<本窗收口 commit>（不 push 归中央推） | 三件套=E6-TAIL.1 / commit / blueprint-ledger-check EXIT=0
+commit=48e7afc5（不 push 归中央推） | 三件套=E6-TAIL.1 / 48e7afc5 / blueprint-ledger-check EXIT=0
 ```
 
 ## 一、判据与达成判定
