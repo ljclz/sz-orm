@@ -3,7 +3,7 @@
   base: 7a8b2e8d
   write-set: docs/工程/蓝图对账表.md; CLAIMS.md; docs/通信板.md; docs/sz-orm使用指南.md; docs/assessment/e14-tail-unwrap-存量治理批1.md; docs/assessment/2026-12-31-e14-tail-unwrap-batch2.md; packages/**/src/**; packages/sz-orm-core/tests/blackhat_sql_injection.rs; packages/sz-orm-core/tests/partial_model_test.rs; scripts/unwrap-baseline.json
   禁改: AGENTS.md（他窗半成品不代打包）；packages/sz-orm-core/src/migration.rs（B5 重派领地）；packages/sz-orm-postgis/tests/、packages/sz-orm-timeseries/tests/（N2 他窗 untracked）
-  轮末状态：在途（批2 提交+对账表回写+死线重派评估）
+  轮末状态：收官（批2=7a8b2e8d+H5/D2=18bf6295 落库；BL-D1/C1/C2 排队候重派；对账表行回写避让他窗未落库 diff 延后；本轮 commit 不 push 归中央推）
 - 2026-12-31 会话sess_217396ec-0277-43ea-9bd2-63ef52055d35（V-2.1 受控窗验证批二子批 1/2——余 done 项复核翻位+open 项处置：①E7 归属他窗零触碰——Owner 已重投独立 E7 窗 sess_332354fd（ListSessions 在册），翻位归属链归该窗，其死窗回执（sess_17eae8b8 untracked WIP）同样不触碰（红线④）②E12 独立复验不通过保持 done（红线⑥禁洗红）：`bash scripts/run-sz-orm-python-tests.sh` EXIT=127（PYTHONHOME auto-set=D:\tools\py312-venv→0xc0000135 STATUS_DLL_NOT_FOUND），与 V-2.2 窗三臂判定独立复现一致，BL-H7 维持（脚本 :34 取 sys.prefix）③open 10 项逐条增量核真全保持 open（E14-TAIL 锚文件不存在/真实产物在库 BL-H5 维持；R1 旧机路径在库 BL-H8 维持；其余阻塞面同 V-2.2 §四）④新增 V-2.1 行 closed（翻位净增 0 如实登记），本窗时点读数 34 项/64.7%/22→35 项/65.7%/23，并发 E7 窗落库后机器实算终值 35 项/68.6%/24（共享工作树时序差如实登记）⑤受控单任务试跑窗，Owner 授权，不派发不建会话不装 cron）:
   base: cb21623f
   write-set: docs/工程/蓝图对账表.md; docs/工程/V-2.1受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md
