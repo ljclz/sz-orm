@@ -56,7 +56,7 @@ impl AlgorithmAgilitySwitcher {
     ///
     /// 步骤：白名单校验 → 兼容性校验 → 切换 → 记录审计。
     pub fn switch(&self, new_algorithm: PqcAlgorithm) -> Result<PqcAlgorithm, PqcExecError> {
-        let from_algorithm = self.current.lock().unwrap();
+        let from_algorithm = self.current.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if *from_algorithm == new_algorithm {
             return Err(PqcExecError::AlgorithmIncompatible(format!(
                 "新算法与当前算法相同: {}",
@@ -92,7 +92,7 @@ impl AlgorithmAgilitySwitcher {
             )));
         }
 
-        let mut current = self.current.lock().unwrap();
+        let mut current = self.current.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *current = new_algorithm;
         drop(current);
 
@@ -102,12 +102,12 @@ impl AlgorithmAgilitySwitcher {
 
     /// 当前算法
     pub fn current(&self) -> PqcAlgorithm {
-        *self.current.lock().unwrap()
+        *self.current.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// 获取审计日志
     pub fn audit_logs(&self) -> Vec<AgilityAuditLog> {
-        self.audit_logs.lock().unwrap().clone()
+        self.audit_logs.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     fn record_audit(&self, from: &str, to: &str, success: bool, reason: Option<String>) {
@@ -122,10 +122,9 @@ impl AlgorithmAgilitySwitcher {
             success,
             reason,
         };
-        self.audit_logs.lock().unwrap().push(log);
+        self.audit_logs.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(log);
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

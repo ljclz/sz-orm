@@ -77,22 +77,22 @@ impl EndToEndLineageTracker {
 
     /// 记录一条端到端血缘。
     pub fn track(&self, lineage: EndToEndLineage) {
-        let mut lineages = self.lineages.write().unwrap();
+        let mut lineages = self.lineages.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         let idx = lineages.len();
         let source = lineage.source.clone();
         let target = lineage.target.clone();
         lineages.push(lineage);
         drop(lineages);
 
-        let mut index = self.node_index.write().unwrap();
+        let mut index = self.node_index.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         index.entry(source).or_default().push(idx);
         index.entry(target).or_default().push(idx);
     }
 
     /// 查询涉及某节点的所有链路。
     pub fn query_by_node(&self, node: &str) -> Vec<EndToEndLineage> {
-        let lineages = self.lineages.read().unwrap();
-        let index = self.node_index.read().unwrap();
+        let lineages = self.lineages.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let index = self.node_index.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         match index.get(node) {
             Some(indices) => indices
                 .iter()
@@ -104,7 +104,7 @@ impl EndToEndLineageTracker {
 
     /// 验证所有链路的完整性。
     pub fn verify_completeness(&self) -> CompletenessResult {
-        let lineages = self.lineages.read().unwrap();
+        let lineages = self.lineages.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         let total = lineages.len();
         let complete = lineages.iter().filter(|l| l.is_complete()).count();
         let incomplete: Vec<String> = lineages
@@ -141,12 +141,12 @@ impl EndToEndLineageTracker {
 
     /// 返回所有链路。
     pub fn all_lineages(&self) -> Vec<EndToEndLineage> {
-        self.lineages.read().unwrap().clone()
+        self.lineages.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     /// 链路总数。
     pub fn len(&self) -> usize {
-        self.lineages.read().unwrap().len()
+        self.lineages.read().unwrap_or_else(std::sync::PoisonError::into_inner).len()
     }
 
     /// 是否为空。
@@ -367,7 +367,6 @@ fn current_timestamp() -> i64 {
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

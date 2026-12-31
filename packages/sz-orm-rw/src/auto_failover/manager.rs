@@ -137,7 +137,7 @@ impl AutoFailoverManager {
 
     /// 添加 slave
     pub fn add_slave(&self, name: &str, lag: Duration, row_count: u64) {
-        let mut slaves = self.slaves.write().expect("slaves lock poisoned");
+        let mut slaves = self.slaves.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         slaves.insert(
             name.to_string(),
             SlaveInfo {
@@ -151,7 +151,7 @@ impl AutoFailoverManager {
 
     /// 更新 slave 健康状态
     pub fn update_slave_health(&self, name: &str, healthy: bool, lag: Duration) {
-        let mut slaves = self.slaves.write().expect("slaves lock poisoned");
+        let mut slaves = self.slaves.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(slave) = slaves.get_mut(name) {
             slave.healthy = healthy;
             slave.lag = lag;
@@ -164,7 +164,7 @@ impl AutoFailoverManager {
             let mut count = self
                 .failure_count
                 .write()
-                .expect("failure_count lock poisoned");
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             *count += 1;
             *count >= self.config.failure_threshold
         };
@@ -180,7 +180,7 @@ impl AutoFailoverManager {
         let mut count = self
             .failure_count
             .write()
-            .expect("failure_count lock poisoned");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         *count = 0;
     }
 
@@ -193,7 +193,7 @@ impl AutoFailoverManager {
     /// 触发 failover
     fn trigger_failover(&self, operator: FailoverOperator) -> Option<FailoverResult> {
         let best_slave = self.select_best_slave()?;
-        let old_master = self.master.read().expect("master lock poisoned").clone();
+        let old_master = self.master.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
 
         let data_loss = self.assess_data_loss(&best_slave);
         if !data_loss.is_safe && data_loss.lag > self.config.lag_threshold {
@@ -207,7 +207,7 @@ impl AutoFailoverManager {
             detection_confirms: *self
                 .failure_count
                 .read()
-                .expect("failure_count lock poisoned"),
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
             promoted_slave: best_slave.name.clone(),
             old_master: old_master.clone(),
             data_loss_assessment: data_loss,
@@ -216,22 +216,22 @@ impl AutoFailoverManager {
         };
 
         {
-            let mut master = self.master.write().expect("master lock poisoned");
+            let mut master = self.master.write().unwrap_or_else(std::sync::PoisonError::into_inner);
             *master = best_slave.name.clone();
         }
         {
             let mut count = self
                 .failure_count
                 .write()
-                .expect("failure_count lock poisoned");
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             *count = 0;
         }
         {
-            let mut events = self.events.write().expect("events lock poisoned");
+            let mut events = self.events.write().unwrap_or_else(std::sync::PoisonError::into_inner);
             events.push(event.clone());
         }
         {
-            let mut sb = self.split_brain.write().expect("split_brain lock poisoned");
+            let mut sb = self.split_brain.write().unwrap_or_else(std::sync::PoisonError::into_inner);
             *sb = split_brain.clone();
         }
 
@@ -246,7 +246,7 @@ impl AutoFailoverManager {
 
     /// 选择最佳 slave（延迟最低 + 健康）
     fn select_best_slave(&self) -> Option<SlaveInfo> {
-        let slaves = self.slaves.read().expect("slaves lock poisoned");
+        let slaves = self.slaves.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         slaves
             .values()
             .filter(|s| s.healthy && s.lag <= self.config.lag_threshold)
@@ -267,7 +267,7 @@ impl AutoFailoverManager {
 
     /// 脑裂检测
     pub fn detect_split_brain(&self, old_master: &str, new_master: &str) -> SplitBrainStatus {
-        let slaves = self.slaves.read().expect("slaves lock poisoned");
+        let slaves = self.slaves.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         let old_master_still_healthy = slaves.values().any(|s| s.name == old_master && s.healthy);
 
         if old_master_still_healthy && old_master != new_master {
@@ -282,19 +282,19 @@ impl AutoFailoverManager {
 
     /// 获取当前主库
     pub fn current_master(&self) -> String {
-        self.master.read().expect("master lock poisoned").clone()
+        self.master.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     /// 获取 failover 历史
     pub fn events(&self) -> Vec<FailoverEvent> {
-        self.events.read().expect("events lock poisoned").clone()
+        self.events.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     /// 获取脑裂状态
     pub fn split_brain_status(&self) -> SplitBrainStatus {
         self.split_brain
             .read()
-            .expect("split_brain lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
@@ -328,7 +328,7 @@ impl AutoFailoverManager {
             self.split_brain_detector
                 .resolve_split_brain(old_master, &new_master, strategy);
         {
-            let mut sb = self.split_brain.write().expect("split_brain lock poisoned");
+            let mut sb = self.split_brain.write().unwrap_or_else(std::sync::PoisonError::into_inner);
             *sb = SplitBrainStatus::Resolved;
         }
         Some(alert)
@@ -349,7 +349,6 @@ impl AutoFailoverManager {
         &self.split_brain_detector
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

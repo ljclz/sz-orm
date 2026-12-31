@@ -358,13 +358,13 @@ impl AdaptiveParameterTuner {
 
     /// 获取调优统计快照
     pub fn stats(&self) -> TuningStats {
-        let guard = self.stats.lock().expect("stats mutex poisoned");
+        let guard = self.stats.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         guard.clone()
     }
 
     /// 获取调优历史快照
     pub fn history(&self) -> Vec<TuningEvent> {
-        let guard = self.history.lock().expect("history mutex poisoned");
+        let guard = self.history.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         guard.clone()
     }
 
@@ -447,11 +447,11 @@ impl AdaptiveParameterTuner {
 
     fn record_event(&self, event: &TuningEvent) {
         {
-            let mut stats = self.stats.lock().expect("stats mutex poisoned");
+            let mut stats = self.stats.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             stats.record(event);
         }
         {
-            let mut history = self.history.lock().expect("history mutex poisoned");
+            let mut history = self.history.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             if history.len() >= self.max_history {
                 history.remove(0);
             }
@@ -460,7 +460,7 @@ impl AdaptiveParameterTuner {
     }
 
     fn record_stats_only(&self, event: &TuningEvent) {
-        let mut stats = self.stats.lock().expect("stats mutex poisoned");
+        let mut stats = self.stats.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         stats.record(event);
     }
 }
@@ -913,7 +913,6 @@ impl TuningImpactEvaluator {
         }
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

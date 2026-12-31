@@ -1,20 +1,9 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
-
-- 2026-12-31 会话unwrap-batch2（BL-H1 unwrap 存量批2——Owner 授权派发）:
-  base: fa9067dc68559aa4c10177f28aa288f5b2866834
-  write-set: packages/**/src/**; scripts/unwrap-baseline.json; docs/assessment/2026-12-31-e14-tail-unwrap-batch2.md; CLAIMS.md; docs/通信板.md
-  禁改: packages/sz-orm-core/src/migration.rs（B5 变异批领地）; packages/**/tests/**（除非替换波及）; docs/工程/蓝图对账表.md
-  轮末状态：在途（unwrap 批2 执行中，目标 10~15 生产面文件机械安全替换）
-- 2026-12-31 会话ledger-smallfix（BL-H5 文件名对齐 + BL-D2 判读边界入指南——Owner 授权派发）:
-  base: fa9067dc68559aa4c10177f28aa288f5b2866834
-  write-set: docs/assessment/2026-12-28-e14-tail-unwrap-batch1.md; docs/assessment/e14-tail-unwrap-存量治理批1.md; packages/sz-orm-bench/README* 或 docs 内 bench 指南文件; CLAIMS.md; docs/通信板.md
-  禁改: packages/**/src/**; docs/工程/蓝图对账表.md（总控统一回写）; 其他 docs/assessment/*
-  轮末状态：在途（BL-H5+BL-D2 执行中）
-- 2026-12-31 会话sz-orm-总控派发批（Owner 令「多派子代理」——BL 排队项四线并行：B5 变异/红队收口/账面小件/unwrap 批2；派发记账=4 句柄，回写面集中总控）:
-  base: 4c346d0c
-  write-set: docs/工程/蓝图对账表.md; CLAIMS.md; docs/通信板.md
-  禁改: packages/**; docs/assessment/**（子代理领地；总控只在其收官后统一回写对账表行）
-  轮末状态：在途（句柄 4——g20-b5-mutation/deepdiff-closure/ledger-smallfix/unwrap-batch2，完成通知后逐线验收回写）
+- 2026-12-31 会话sz-orm-总控接手批（宿主重启复活批——host-epoch check=RESTARTED 09:24:45→ack 完成；四子代理限流死亡领地划归总控；unwrap 批2 收编+H5/D2 小件+死线租约断档登记）:
+  base: 5a9fda2a
+  write-set: docs/工程/蓝图对账表.md; CLAIMS.md; docs/通信板.md; docs/sz-orm使用指南.md; docs/assessment/e14-tail-unwrap-存量治理批1.md; docs/assessment/2026-12-31-e14-tail-unwrap-batch2.md; packages/**/src/**; packages/sz-orm-core/tests/blackhat_sql_injection.rs; packages/sz-orm-core/tests/partial_model_test.rs; scripts/unwrap-baseline.json
+  禁改: AGENTS.md（他窗半成品不代打包）；packages/sz-orm-core/src/migration.rs（B5 重派领地）；packages/sz-orm-postgis/tests/、packages/sz-orm-timeseries/tests/（N2 他窗 untracked）
+  轮末状态：在途（批2 提交+对账表回写+死线重派评估）
 - 2026-12-31 会话sess_217396ec-0277-43ea-9bd2-63ef52055d35（V-2.1 受控窗验证批二子批 1/2——余 done 项复核翻位+open 项处置：①E7 归属他窗零触碰——Owner 已重投独立 E7 窗 sess_332354fd（ListSessions 在册），翻位归属链归该窗，其死窗回执（sess_17eae8b8 untracked WIP）同样不触碰（红线④）②E12 独立复验不通过保持 done（红线⑥禁洗红）：`bash scripts/run-sz-orm-python-tests.sh` EXIT=127（PYTHONHOME auto-set=D:\tools\py312-venv→0xc0000135 STATUS_DLL_NOT_FOUND），与 V-2.2 窗三臂判定独立复现一致，BL-H7 维持（脚本 :34 取 sys.prefix）③open 10 项逐条增量核真全保持 open（E14-TAIL 锚文件不存在/真实产物在库 BL-H5 维持；R1 旧机路径在库 BL-H8 维持；其余阻塞面同 V-2.2 §四）④新增 V-2.1 行 closed（翻位净增 0 如实登记），本窗时点读数 34 项/64.7%/22→35 项/65.7%/23，并发 E7 窗落库后机器实算终值 35 项/68.6%/24（共享工作树时序差如实登记）⑤受控单任务试跑窗，Owner 授权，不派发不建会话不装 cron）:
   base: cb21623f
   write-set: docs/工程/蓝图对账表.md; docs/工程/V-2.1受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md

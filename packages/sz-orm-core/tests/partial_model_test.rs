@@ -43,8 +43,7 @@ fn test_select_only_basic() {
         .build_select();
     assert!(
         sql.contains("SELECT `id`, `name` FROM"),
-        "expected SELECT id, name FROM, got: {}",
-        sql
+        "expected SELECT id, name FROM, got: {sql}"
     );
     assert!(!sql.contains("*"), "should not contain SELECT *");
 }

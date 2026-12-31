@@ -48,11 +48,11 @@ impl HttpWebhookSink {
     }
 
     pub fn buffered_count(&self) -> usize {
-        self.buffer.read().expect("buffer lock poisoned").len()
+        self.buffer.read().unwrap_or_else(std::sync::PoisonError::into_inner).len()
     }
 
     pub fn drain_buffer(&self) -> Vec<ChangeEvent> {
-        let mut buffer = self.buffer.write().expect("buffer lock poisoned");
+        let mut buffer = self.buffer.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         std::mem::take(&mut *buffer)
     }
 }
@@ -61,7 +61,7 @@ impl HttpWebhookSink {
 impl DownstreamSink for HttpWebhookSink {
     async fn send(&self, event: &ChangeEvent) -> Result<(), CdcError> {
         let _ = (&self.url, &self.headers);
-        let mut buffer = self.buffer.write().expect("buffer lock poisoned");
+        let mut buffer = self.buffer.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         if buffer.len() < self.buffer_capacity {
             buffer.push(event.clone());
         }
@@ -92,7 +92,7 @@ impl KafkaSink {
     }
 
     pub fn sent_events(&self) -> Vec<ChangeEvent> {
-        self.sent.read().expect("sent lock poisoned").clone()
+        self.sent.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 }
 
@@ -101,7 +101,7 @@ impl DownstreamSink for KafkaSink {
     async fn send(&self, event: &ChangeEvent) -> Result<(), CdcError> {
         self.sent
             .write()
-            .expect("sent lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(event.clone());
         Ok(())
     }
@@ -126,11 +126,11 @@ impl InMemorySink {
     }
 
     pub fn events(&self) -> Vec<ChangeEvent> {
-        self.events.read().expect("events lock poisoned").clone()
+        self.events.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     pub fn count(&self) -> usize {
-        self.events.read().expect("events lock poisoned").len()
+        self.events.read().unwrap_or_else(std::sync::PoisonError::into_inner).len()
     }
 }
 
@@ -139,7 +139,7 @@ impl DownstreamSink for InMemorySink {
     async fn send(&self, event: &ChangeEvent) -> Result<(), CdcError> {
         self.events
             .write()
-            .expect("events lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(event.clone());
         Ok(())
     }
@@ -185,7 +185,6 @@ pub async fn distribute_to_all(
     }
     results
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

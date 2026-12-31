@@ -29,7 +29,7 @@ impl PqcDegradationManager {
     }
 
     pub fn degrade(&self, reason: &str, affected_scope: &str) -> Result<(), PqcError> {
-        *self.degraded.lock().unwrap() = true;
+        *self.degraded.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
 
         let log = DegradationAuditLog {
             timestamp: SystemTime::now()
@@ -41,24 +41,24 @@ impl PqcDegradationManager {
             tag: "PQC_DEGRADED".to_string(),
         };
 
-        self.logs.lock().unwrap().push(log);
+        self.logs.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(log);
         Ok(())
     }
 
     pub fn is_degraded(&self) -> bool {
-        *self.degraded.lock().unwrap()
+        *self.degraded.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     pub fn recover(&self) {
-        *self.degraded.lock().unwrap() = false;
+        *self.degraded.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = false;
     }
 
     pub fn get_logs(&self) -> Vec<DegradationAuditLog> {
-        self.logs.lock().unwrap().clone()
+        self.logs.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     pub fn log_count(&self) -> usize {
-        self.logs.lock().unwrap().len()
+        self.logs.lock().unwrap_or_else(std::sync::PoisonError::into_inner).len()
     }
 }
 
@@ -67,7 +67,6 @@ impl Default for PqcDegradationManager {
         Self::new()
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

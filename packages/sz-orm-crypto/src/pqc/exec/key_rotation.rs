@@ -65,15 +65,15 @@ impl KeyRotationManager {
     /// 生成新密钥 ID → 进入重叠期（≥24h）→ 切换 active → 标记旧密钥过期时间。
     /// 若 interrupted 标志为 true，返回 KeyRotationInterrupted 并回退。
     pub fn rotate(&self, new_key_id: &str) -> Result<RotationRecord, PqcExecError> {
-        if *self.interrupted.lock().unwrap() {
-            let old_id = self.active_key_id.lock().unwrap().clone();
+        if *self.interrupted.lock().unwrap_or_else(std::sync::PoisonError::into_inner) {
+            let old_id = self.active_key_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
             return Err(PqcExecError::KeyRotationInterrupted(format!(
                 "轮换中断，回退到旧密钥 {}",
                 old_id
             )));
         }
 
-        let old_key_id = self.active_key_id.lock().unwrap().clone();
+        let old_key_id = self.active_key_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
         if new_key_id == old_key_id {
             return Err(PqcExecError::KeyRotationInterrupted(format!(
                 "新密钥 ID 与旧密钥 ID 相同: {}",
@@ -93,38 +93,38 @@ impl KeyRotationManager {
         };
 
         {
-            let mut prev = self.previous_key_id.lock().unwrap();
+            let mut prev = self.previous_key_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             *prev = Some(old_key_id);
         }
         {
-            let mut active = self.active_key_id.lock().unwrap();
+            let mut active = self.active_key_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             *active = new_key_id.to_string();
         }
         {
-            let mut overlap = self.overlap_until.lock().unwrap();
+            let mut overlap = self.overlap_until.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             *overlap = Some(overlap_until);
         }
         {
-            let mut count = self.rotation_count.lock().unwrap();
+            let mut count = self.rotation_count.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             *count += 1;
         }
-        self.records.lock().unwrap().push(record.clone());
+        self.records.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(record.clone());
 
         Ok(record)
     }
 
     /// 标记重叠期结束，旧密钥正式过期
     pub fn complete_overlap(&self) -> Result<(), PqcExecError> {
-        let mut overlap = self.overlap_until.lock().unwrap();
+        let mut overlap = self.overlap_until.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if overlap.is_none() {
             return Err(PqcExecError::KeyRotationInterrupted(
                 "无活跃的重叠期".to_string(),
             ));
         }
         *overlap = None;
-        let mut prev = self.previous_key_id.lock().unwrap();
+        let mut prev = self.previous_key_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *prev = None;
-        if let Some(last) = self.records.lock().unwrap().last_mut() {
+        if let Some(last) = self.records.lock().unwrap_or_else(std::sync::PoisonError::into_inner).last_mut() {
             last.completed = true;
         }
         Ok(())
@@ -132,20 +132,20 @@ impl KeyRotationManager {
 
     /// 标记中断（用于测试中断回退）
     pub fn mark_interrupted(&self) {
-        *self.interrupted.lock().unwrap() = true;
+        *self.interrupted.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
     }
 
     /// 清除中断标志
     pub fn clear_interrupted(&self) {
-        *self.interrupted.lock().unwrap() = false;
+        *self.interrupted.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = false;
     }
 
     /// 查询轮换状态
     pub fn status(&self) -> RotationStatus {
-        let active_key_id = self.active_key_id.lock().unwrap().clone();
-        let previous_key_id = self.previous_key_id.lock().unwrap().clone();
-        let overlap_until = *self.overlap_until.lock().unwrap();
-        let rotation_count = *self.rotation_count.lock().unwrap();
+        let active_key_id = self.active_key_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        let previous_key_id = self.previous_key_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        let overlap_until = *self.overlap_until.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let rotation_count = *self.rotation_count.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
         let now = now_seconds();
         let (overlap_active, overlap_remaining_seconds) = match overlap_until {
@@ -167,7 +167,7 @@ impl KeyRotationManager {
 
     /// 获取所有轮换记录
     pub fn records(&self) -> Vec<RotationRecord> {
-        self.records.lock().unwrap().clone()
+        self.records.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     /// 重叠期下限（秒）
@@ -175,7 +175,6 @@ impl KeyRotationManager {
         MIN_OVERLAP_SECONDS
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

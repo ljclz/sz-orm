@@ -356,20 +356,20 @@ impl DynamicMaskingConfig {
     }
 
     pub fn set_rule(&self, field: &str, rule: MaskingRule) {
-        self.rules.write().unwrap().insert(field.to_string(), rule);
+        self.rules.write().unwrap_or_else(std::sync::PoisonError::into_inner).insert(field.to_string(), rule);
     }
 
     pub fn hot_update(&self, new_rules: HashMap<String, MaskingRule>) {
-        let mut rules = self.rules.write().unwrap();
+        let mut rules = self.rules.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         *rules = new_rules;
     }
 
     pub fn get_rule(&self, field: &str) -> Option<MaskingRule> {
-        self.rules.read().unwrap().get(field).cloned()
+        self.rules.read().unwrap_or_else(std::sync::PoisonError::into_inner).get(field).cloned()
     }
 
     pub fn snapshot(&self) -> HashMap<String, MaskingRule> {
-        self.rules.read().unwrap().clone()
+        self.rules.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 }
 
@@ -415,7 +415,6 @@ fn mask_middle(value: &str) -> String {
     }
     result
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

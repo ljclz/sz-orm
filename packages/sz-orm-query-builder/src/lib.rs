@@ -187,12 +187,11 @@ fn check_where_injection(condition: &str) {
         "REVOKE",
     ];
     for kw in SQL_KEYWORDS {
-        let pattern1 = format!(";{}", kw);
-        let pattern2 = format!("; {}", kw);
+        let pattern1 = format!(";{kw}");
+        let pattern2 = format!("; {kw}");
         if upper.contains(&pattern1) || upper.contains(&pattern2) {
             panic!(
-                "SQL injection detected in where_clause: semicolon followed by {} keyword: {:?}",
-                kw, condition
+                "SQL injection detected in where_clause: semicolon followed by {kw} keyword: {condition:?}"
             );
         }
     }

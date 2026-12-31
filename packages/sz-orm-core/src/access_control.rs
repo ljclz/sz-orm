@@ -111,7 +111,7 @@ impl RowLevelSecurity {
             let escaped_id = escape_sql_literal(tenant_id);
             self.context.add_rule(AccessRule {
                 table: table.to_string(),
-                row_filter: Some(format!("{} = '{}'", tenant_column, escaped_id)),
+                row_filter: Some(format!("{tenant_column} = '{escaped_id}'")),
                 allowed_columns: None,
                 denied_columns: HashSet::new(),
             });

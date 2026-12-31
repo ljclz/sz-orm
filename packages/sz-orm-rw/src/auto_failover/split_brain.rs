@@ -47,7 +47,7 @@ impl SplitBrainDetector {
 
     /// 注册旧主库（failover 后调用）
     pub fn register_old_master(&self, name: &str) {
-        let mut old_masters = self.old_masters.write().expect("old_masters lock poisoned");
+        let mut old_masters = self.old_masters.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         old_masters.insert(
             name.to_string(),
             OldMasterTracker {
@@ -66,7 +66,7 @@ impl SplitBrainDetector {
         new_master: &str,
         old_master_healthy: bool,
     ) -> SplitBrainStatus {
-        let old_masters = self.old_masters.read().expect("old_masters lock poisoned");
+        let old_masters = self.old_masters.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         let tracker = old_masters.get(old_master);
 
         if let Some(tracker) = tracker {
@@ -88,7 +88,7 @@ impl SplitBrainDetector {
         strategy: DemotionStrategy,
     ) -> SplitBrainAlert {
         {
-            let mut old_masters = self.old_masters.write().expect("old_masters lock poisoned");
+            let mut old_masters = self.old_masters.write().unwrap_or_else(std::sync::PoisonError::into_inner);
             if let Some(tracker) = old_masters.get_mut(old_master) {
                 tracker.demoted = true;
             }
@@ -112,7 +112,7 @@ impl SplitBrainDetector {
         };
 
         {
-            let mut alerts = self.alerts.write().expect("alerts lock poisoned");
+            let mut alerts = self.alerts.write().unwrap_or_else(std::sync::PoisonError::into_inner);
             alerts.push(alert.clone());
         }
 
@@ -125,7 +125,7 @@ impl SplitBrainDetector {
     where
         F: Fn(&str) -> bool,
     {
-        let old_masters = self.old_masters.read().expect("old_masters lock poisoned");
+        let old_masters = self.old_masters.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut results = Vec::new();
 
         for tracker in old_masters.values() {
@@ -146,7 +146,7 @@ impl SplitBrainDetector {
 
     /// 标记脑裂已解决
     pub fn mark_resolved(&self, old_master: &str) {
-        let mut old_masters = self.old_masters.write().expect("old_masters lock poisoned");
+        let mut old_masters = self.old_masters.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(tracker) = old_masters.get_mut(old_master) {
             tracker.demoted = true;
         }
@@ -154,7 +154,7 @@ impl SplitBrainDetector {
 
     /// 获取所有告警
     pub fn alerts(&self) -> Vec<SplitBrainAlert> {
-        self.alerts.read().expect("alerts lock poisoned").clone()
+        self.alerts.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     /// 检查间隔
@@ -164,7 +164,7 @@ impl SplitBrainDetector {
 
     /// 旧主库是否已降级
     pub fn is_demoted(&self, old_master: &str) -> bool {
-        let old_masters = self.old_masters.read().expect("old_masters lock poisoned");
+        let old_masters = self.old_masters.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         old_masters
             .get(old_master)
             .map(|t| t.demoted)
@@ -173,7 +173,7 @@ impl SplitBrainDetector {
 
     /// 旧主库注册距今时长
     pub fn time_since_failover(&self, old_master: &str) -> Option<Duration> {
-        let old_masters = self.old_masters.read().expect("old_masters lock poisoned");
+        let old_masters = self.old_masters.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         old_masters
             .get(old_master)
             .map(|t| t.failover_time.elapsed())
@@ -181,7 +181,6 @@ impl SplitBrainDetector {
 }
 
 use super::manager::SplitBrainStatus;
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -56,7 +56,7 @@ impl PerformanceBaselineTracker {
 
     /// 注册经典密码学基准指标
     pub fn set_baseline(&self, metrics: SceneMetrics) {
-        let mut baselines = self.baselines.lock().unwrap();
+        let mut baselines = self.baselines.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         baselines.insert(metrics.scene_name.clone(), metrics);
     }
 
@@ -65,7 +65,7 @@ impl PerformanceBaselineTracker {
     /// 若该场景已有基准，立即计算比值；若退化超阈值返回告警。
     pub fn track(&self, metrics: SceneMetrics) -> Result<Option<String>, PqcExecError> {
         let scene_name = metrics.scene_name.clone();
-        let baselines = self.baselines.lock().unwrap();
+        let baselines = self.baselines.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let baseline = baselines.get(&scene_name).ok_or_else(|| {
             PqcExecError::BaselineMissing(format!("场景 {} 缺少基准指标", scene_name))
         })?;
@@ -91,7 +91,7 @@ impl PerformanceBaselineTracker {
             None
         };
 
-        let mut observations = self.observations.lock().unwrap();
+        let mut observations = self.observations.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         observations.insert(scene_name, metrics);
 
         Ok(alert)
@@ -99,8 +99,8 @@ impl PerformanceBaselineTracker {
 
     /// 生成完整性能报告
     pub fn report(&self) -> Result<PerformanceReport, PqcExecError> {
-        let baselines = self.baselines.lock().unwrap();
-        let observations = self.observations.lock().unwrap();
+        let baselines = self.baselines.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let observations = self.observations.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
         let mut comparisons = Vec::new();
         let mut alerts = Vec::new();
@@ -148,7 +148,7 @@ impl PerformanceBaselineTracker {
 
     /// 已采集观测值数量
     pub fn observation_count(&self) -> usize {
-        self.observations.lock().unwrap().len()
+        self.observations.lock().unwrap_or_else(std::sync::PoisonError::into_inner).len()
     }
 }
 
@@ -157,7 +157,6 @@ impl Default for PerformanceBaselineTracker {
         Self::new()
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

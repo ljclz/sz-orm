@@ -121,12 +121,12 @@ impl PqcMigrationExecutor {
         scenes.sort_by_key(scene_priority);
 
         {
-            let mut progress = self.progress.lock().unwrap();
+            let mut progress = self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             progress.total_scenes = scenes.len();
         }
 
         let already_done: std::collections::HashSet<String> = {
-            let checkpoint = self.checkpoint.lock().unwrap();
+            let checkpoint = self.checkpoint.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             checkpoint
                 .completed_scenes
                 .iter()
@@ -141,9 +141,9 @@ impl PqcMigrationExecutor {
                 continue;
             }
             {
-                let checkpoint = self.checkpoint.lock().unwrap();
+                let checkpoint = self.checkpoint.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 if checkpoint.paused {
-                    let mut progress = self.progress.lock().unwrap();
+                    let mut progress = self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                     progress.paused = true;
                     break;
                 }
@@ -151,7 +151,7 @@ impl PqcMigrationExecutor {
 
             let result = self.execute_scene(scene);
             {
-                let mut checkpoint = self.checkpoint.lock().unwrap();
+                let mut checkpoint = self.checkpoint.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 if result.success {
                     checkpoint.completed_scenes.push(scene.name.clone());
                 } else {
@@ -160,7 +160,7 @@ impl PqcMigrationExecutor {
                 checkpoint.last_scene = Some(scene.name.clone());
             }
             {
-                let mut progress = self.progress.lock().unwrap();
+                let mut progress = self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 if result.success {
                     progress.completed_count += 1;
                 } else {
@@ -171,13 +171,13 @@ impl PqcMigrationExecutor {
         }
 
         {
-            let mut results = self.results.lock().unwrap();
+            let mut results = self.results.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             results.extend(new_results.clone());
         }
 
-        let paused_now = self.checkpoint.lock().unwrap().paused;
+        let paused_now = self.checkpoint.lock().unwrap_or_else(std::sync::PoisonError::into_inner).paused;
         if !paused_now {
-            let mut progress = self.progress.lock().unwrap();
+            let mut progress = self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             progress.finished = true;
         }
 
@@ -224,21 +224,21 @@ impl PqcMigrationExecutor {
 
     /// 暂停迁移
     pub fn pause(&self) -> Result<(), PqcExecError> {
-        let mut checkpoint = self.checkpoint.lock().unwrap();
+        let mut checkpoint = self.checkpoint.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if checkpoint.paused {
             return Err(PqcExecError::MigrationPaused(
                 checkpoint.assessment_id.clone(),
             ));
         }
         checkpoint.paused = true;
-        let mut progress = self.progress.lock().unwrap();
+        let mut progress = self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         progress.paused = true;
         Ok(())
     }
 
     /// 恢复迁移
     pub fn resume(&self) -> Result<(), PqcExecError> {
-        let mut checkpoint = self.checkpoint.lock().unwrap();
+        let mut checkpoint = self.checkpoint.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if !checkpoint.paused {
             return Err(PqcExecError::MigrationPaused(format!(
                 "迁移 {} 未暂停",
@@ -246,32 +246,31 @@ impl PqcMigrationExecutor {
             )));
         }
         checkpoint.paused = false;
-        let mut progress = self.progress.lock().unwrap();
+        let mut progress = self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         progress.paused = false;
         Ok(())
     }
 
     /// 查询进度
     pub fn progress(&self) -> MigrationProgress {
-        self.progress.lock().unwrap().clone()
+        self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     /// 获取当前断点
     pub fn checkpoint(&self) -> MigrationCheckpoint {
-        self.checkpoint.lock().unwrap().clone()
+        self.checkpoint.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     /// 获取所有结果
     pub fn results(&self) -> Vec<SceneResult> {
-        self.results.lock().unwrap().clone()
+        self.results.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     /// 获取失败场景
     pub fn failed_scenes(&self) -> Vec<String> {
-        self.checkpoint.lock().unwrap().failed_scenes.clone()
+        self.checkpoint.lock().unwrap_or_else(std::sync::PoisonError::into_inner).failed_scenes.clone()
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

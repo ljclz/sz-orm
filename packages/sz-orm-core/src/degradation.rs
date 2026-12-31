@@ -278,7 +278,7 @@ impl CoreLinkProtector {
     pub fn set_cache(&self, request: String, value: serde_json::Value) {
         self.cache
             .lock()
-            .expect("cache lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(request, value);
     }
 
@@ -313,7 +313,7 @@ impl CoreLinkProtector {
         }
         let value = match strategy {
             DegradationStrategy::Cache | DegradationStrategy::ReturnCache => {
-                let cache = self.cache.lock().expect("cache lock poisoned");
+                let cache = self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 cache
                     .get(request)
                     .cloned()
@@ -343,7 +343,7 @@ impl CoreLinkProtector {
     pub fn can_execute(&self) -> bool {
         self.breaker
             .lock()
-            .expect("breaker lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .can_execute()
     }
 
@@ -351,7 +351,7 @@ impl CoreLinkProtector {
     pub fn record_success(&self) {
         self.breaker
             .lock()
-            .expect("breaker lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .record_success();
     }
 
@@ -359,13 +359,13 @@ impl CoreLinkProtector {
     pub fn record_failure(&self) {
         self.breaker
             .lock()
-            .expect("breaker lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .record_failure();
     }
 
     /// 断路器当前状态（代理）。
     pub fn state(&self) -> CircuitState {
-        self.breaker.lock().expect("breaker lock poisoned").state()
+        self.breaker.lock().unwrap_or_else(std::sync::PoisonError::into_inner).state()
     }
 }
 
@@ -374,7 +374,6 @@ impl Default for CoreLinkProtector {
         Self::new()
     }
 }
-
 #[cfg(test)]
 mod core_link_protector_tests {
     use super::*;

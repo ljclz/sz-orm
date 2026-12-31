@@ -197,7 +197,7 @@ impl LineageTracker {
         let mut graph = self
             .graph
             .write()
-            .expect("LineageTracker graph lock poisoned (track_sql)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         let existing_count = graph.edge_count();
         graph.incremental_update(edges.clone());
@@ -236,7 +236,7 @@ impl LineageTracker {
         let graph = self
             .graph
             .read()
-            .expect("LineageTracker graph lock poisoned (impact_analysis)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         graph.impact_analysis(node)
     }
 
@@ -245,7 +245,7 @@ impl LineageTracker {
         let graph = self
             .graph
             .read()
-            .expect("LineageTracker graph lock poisoned (origin_analysis)");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         graph.origin_analysis(node)
     }
 
@@ -253,7 +253,7 @@ impl LineageTracker {
     pub fn graph_snapshot(&self) -> LineageGraph {
         self.graph
             .read()
-            .expect("LineageTracker graph lock poisoned (graph_snapshot)")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
@@ -261,7 +261,7 @@ impl LineageTracker {
     pub fn node_count(&self) -> usize {
         self.graph
             .read()
-            .expect("LineageTracker graph lock poisoned (node_count)")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .node_count()
     }
 
@@ -269,7 +269,7 @@ impl LineageTracker {
     pub fn edge_count(&self) -> usize {
         self.graph
             .read()
-            .expect("LineageTracker graph lock poisoned (edge_count)")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .edge_count()
     }
 }
@@ -281,7 +281,6 @@ fn chrono_timestamp() -> i64 {
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

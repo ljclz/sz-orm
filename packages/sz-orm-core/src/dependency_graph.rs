@@ -63,7 +63,7 @@ impl DependencyGraph {
     ///
     /// 容量超 `capacity_limit` 时拒绝新增（防 OOM）。
     pub fn add_dependency(&self, table: &str, cache_key: &CacheKey) {
-        let mut map = self.table_to_keys.write().unwrap();
+        let mut map = self.table_to_keys.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         let entry = map.entry(table.to_string()).or_default();
         if entry.len() < self.capacity_limit {
             entry.insert(cache_key.clone());
@@ -74,20 +74,20 @@ impl DependencyGraph {
     ///
     /// 返回空集表示无依赖（调用方降级为表级失效）。
     pub fn dependent_keys(&self, table: &str) -> HashSet<CacheKey> {
-        let map = self.table_to_keys.read().unwrap();
+        let map = self.table_to_keys.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         map.get(table).cloned().unwrap_or_default()
     }
 
     /// 当前依赖图中的表数量
     pub fn table_count(&self) -> usize {
-        self.table_to_keys.read().unwrap().len()
+        self.table_to_keys.read().unwrap_or_else(std::sync::PoisonError::into_inner).len()
     }
 
     /// 指定表的依赖 key 数量
     pub fn key_count(&self, table: &str) -> usize {
         self.table_to_keys
             .read()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(table)
             .map(|s| s.len())
             .unwrap_or(0)
@@ -160,7 +160,6 @@ fn is_sql_keyword(tok: &str) -> bool {
             | "ALTER"
     )
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

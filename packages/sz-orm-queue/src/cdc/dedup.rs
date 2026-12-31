@@ -25,7 +25,7 @@ impl ExactlyOnceDedup {
 
     /// 检查事件是否已处理（重复），未处理则标记为已处理
     pub fn check_and_mark(&self, event: &ChangeEvent) -> bool {
-        let mut txids = self.processed_txids.write().expect("txids lock poisoned");
+        let mut txids = self.processed_txids.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         if txids.len() >= self.capacity {
             txids.clear();
         }
@@ -34,13 +34,13 @@ impl ExactlyOnceDedup {
 
     /// 检查事件是否已处理（不标记）
     pub fn is_duplicate(&self, event: &ChangeEvent) -> bool {
-        let txids = self.processed_txids.read().expect("txids lock poisoned");
+        let txids = self.processed_txids.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         txids.contains(&event.transaction_id)
     }
 
     /// 手动标记事务 ID 为已处理
     pub fn mark_processed(&self, txid: &str) {
-        let mut txids = self.processed_txids.write().expect("txids lock poisoned");
+        let mut txids = self.processed_txids.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         if txids.len() >= self.capacity {
             txids.clear();
         }
@@ -51,13 +51,13 @@ impl ExactlyOnceDedup {
     pub fn processed_count(&self) -> usize {
         self.processed_txids
             .read()
-            .expect("txids lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .len()
     }
 
     /// 清空已处理记录
     pub fn clear(&self) {
-        let mut txids = self.processed_txids.write().expect("txids lock poisoned");
+        let mut txids = self.processed_txids.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         txids.clear();
     }
 }
@@ -67,7 +67,6 @@ impl Default for ExactlyOnceDedup {
         Self::new()
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

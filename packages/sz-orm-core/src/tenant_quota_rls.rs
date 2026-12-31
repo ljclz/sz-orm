@@ -493,7 +493,7 @@ impl RlsPolicyEnhancer {
     pub fn masking_rules(&self, table: &str) -> Vec<ColumnMaskingRule> {
         self.policies
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(table)
             .map(|p| p.masking_rules.clone())
             .unwrap_or_default()
@@ -627,7 +627,7 @@ impl TenantAuditLogger {
     pub fn get_logs(&self, tenant_id: &str) -> Vec<TenantAuditEntry> {
         self.logs
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .iter()
             .filter(|e| e.tenant_id == tenant_id)
             .cloned()
@@ -643,7 +643,7 @@ impl TenantAuditLogger {
     pub fn log_count(&self, tenant_id: &str) -> usize {
         self.logs
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .iter()
             .filter(|e| e.tenant_id == tenant_id)
             .count()
@@ -653,7 +653,7 @@ impl TenantAuditLogger {
     pub fn filter_by_operation(&self, tenant_id: &str, operation: &str) -> Vec<TenantAuditEntry> {
         self.logs
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .iter()
             .filter(|e| e.tenant_id == tenant_id && e.operation == operation)
             .cloned()
@@ -1019,7 +1019,6 @@ impl Default for QuotaBorrower {
         Self::new()
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

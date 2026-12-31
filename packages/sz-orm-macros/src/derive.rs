@@ -150,7 +150,7 @@ fn parse_column_attr(attrs: &[Attribute]) -> ColumnAttr {
 
 /// 判断 Rust 类型是否为 `Option<T>`，若是返回内部类型字符串
 fn is_option_type(ty: &Type) -> Option<String> {
-    let s = quote!(#ty).to_string().replace(" ", "");
+    let s = quote!(#ty).to_string().replace(' ', "");
     if s.starts_with("Option<") && s.ends_with('>') {
         Some(s[7..s.len() - 1].to_string())
     } else {
@@ -160,7 +160,7 @@ fn is_option_type(ty: &Type) -> Option<String> {
 
 /// 将 Rust 类型映射为 SQL 类型字符串
 fn rust_type_to_sql_type(ty: &Type) -> String {
-    let inner = is_option_type(ty).unwrap_or_else(|| quote!(#ty).to_string().replace(" ", ""));
+    let inner = is_option_type(ty).unwrap_or_else(|| quote!(#ty).to_string().replace(' ', ""));
     let lower = inner.to_lowercase();
     if lower.starts_with("i64") || lower.starts_with("u64") {
         "BIGINT".to_string()
@@ -389,7 +389,7 @@ pub fn derive_graphql_model_impl(input: DeriveInput) -> TokenStream2 {
             continue;
         }
         let col_name = col_attr.name.clone().unwrap_or_else(|| field_name.clone());
-        let rust_type_str = quote!(#field.ty).to_string().replace(" ", "");
+        let rust_type_str = quote!(#field.ty).to_string().replace(' ', "");
         let nullable = col_attr.nullable || is_option_type(&field.ty).is_some();
 
         column_entries.push(quote! {
@@ -3252,7 +3252,7 @@ fn model_value_arms(
     let base = extract_option_inner(ty)
         .cloned()
         .unwrap_or_else(|| ty.clone());
-    let type_str = quote!(#base).to_string().replace(" ", "");
+    let type_str = quote!(#base).to_string().replace(' ', "");
     let lower = type_str.to_lowercase();
     let col = proc_macro2::Literal::string(col_name);
 

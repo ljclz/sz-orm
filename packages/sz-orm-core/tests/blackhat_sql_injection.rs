@@ -83,13 +83,11 @@ fn m5_having_value_bound_as_param_not_inlined() {
     // 值必须以 ? 占位符渲染，绝不出现于 SQL 文本
     assert!(
         sql.contains("HAVING COUNT(*) > ?"),
-        "SQL 必须使用参数占位符，实际: {}",
-        sql
+        "SQL 必须使用参数占位符，实际: {sql}"
     );
     assert!(
         !sql.contains("OR 1=1"),
-        "注入值不得内联进 SQL 文本，实际: {}",
-        sql
+        "注入值不得内联进 SQL 文本，实际: {sql}"
     );
     assert_eq!(params, vec![Value::String("5 OR 1=1 --".to_string())]);
 }

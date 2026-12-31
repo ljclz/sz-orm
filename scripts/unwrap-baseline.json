@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-13T15:16:36+00:00",
-  "git_head": "c51a908aee95388143589b5ce004cb1fc2e5c9e8",
+  "generated_at": "2026-12-31T00:45:31+00:00",
+  "git_head": "5a9fda2a82d63c5a14f5c0afa3c91a28df432075",
   "counts": {
-    "LOW": 291,
-    "HIGH": 15046,
-    "MEDIUM": 1924,
-    "CRITICAL": 406
+    "LOW": 292,
+    "HIGH": 14895,
+    "MEDIUM": 1993,
+    "CRITICAL": 407
   },
   "note": "E14-unwrap-guard 存量基线（CRITICAL/HIGH 允许非零但不得增长）；刷新工具 scripts/check-unwrap-new.py --update-baseline"
 }

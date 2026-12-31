@@ -136,7 +136,7 @@ impl WarmupTrigger {
                     break;
                 }
                 let _ = pipeline.run(&tables, 4).await;
-                let mut log_guard = logs.lock().unwrap();
+                let mut log_guard = logs.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 log_guard.push(WarmupTriggerLog {
                     timestamp_ms: std::time::SystemTime::now()
                         .duration_since(std::time::UNIX_EPOCH)
@@ -166,7 +166,7 @@ impl WarmupTrigger {
 
         let now = Instant::now();
         let new_tables: Vec<String> = {
-            let mut dedup = self.dedup_table.lock().unwrap();
+            let mut dedup = self.dedup_table.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let mut new_tables = Vec::new();
             for table in &tables {
                 let key = (table.clone(), now);
@@ -187,7 +187,7 @@ impl WarmupTrigger {
 
         let result = self.pipeline.run(&new_tables, 4).await?;
 
-        let mut logs = self.logs.lock().unwrap();
+        let mut logs = self.logs.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         logs.push(WarmupTriggerLog {
             timestamp_ms: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -204,7 +204,7 @@ impl WarmupTrigger {
     /// 返回触发日志
     #[must_use]
     pub fn trigger_logs(&self) -> Vec<WarmupTriggerLog> {
-        self.logs.lock().unwrap().clone()
+        self.logs.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     /// 解析 DDL 中的表名
@@ -343,7 +343,6 @@ impl OffPeakScheduler {
         self.warmup_triggered
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -78,13 +78,13 @@ impl PlanAndExecutePlanner {
         });
 
         let _ = spec;
-        *self.plan.lock().unwrap() = plan;
-        *self.plan_generated.lock().unwrap() = true;
+        *self.plan.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = plan;
+        *self.plan_generated.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
     }
 
     /// 重规划：基于失败反馈重新生成剩余计划
     fn replan(&self, failed_action: &str, error: &str) {
-        let mut plan = self.plan.lock().unwrap();
+        let mut plan = self.plan.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         plan.retain(|s| !s.executed);
         plan.insert(
             0,
@@ -120,7 +120,7 @@ impl Planner for PlanAndExecutePlanner {
             ));
         }
 
-        let plan_generated = *self.plan_generated.lock().unwrap();
+        let plan_generated = *self.plan_generated.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
         if !plan_generated {
             if let Some(provider) = &self.provider {
@@ -134,13 +134,13 @@ impl Planner for PlanAndExecutePlanner {
             self.generate_plan(spec, perception);
         }
 
-        let mut plan = self.plan.lock().unwrap();
+        let mut plan = self.plan.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
         if history.last().map(|s| !s.success).unwrap_or(false) {
             let failed = history.last().unwrap();
             drop(plan);
             self.replan(&failed.action, &failed.result);
-            plan = self.plan.lock().unwrap();
+            plan = self.plan.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         }
 
         let plan_len = plan.len();
@@ -163,7 +163,6 @@ impl Planner for PlanAndExecutePlanner {
         })
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -35,9 +35,9 @@ impl CheckpointManager {
                 .map_err(|e| CheckpointError::SerializationFailed(e.to_string()))?;
             std::fs::write(path, json).map_err(|e| CheckpointError::IoFailed(e.to_string()))?;
         }
-        let mut cp = self.checkpoint.write().expect("checkpoint lock poisoned");
+        let mut cp = self.checkpoint.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         *cp = Some(checkpoint.clone());
-        let mut failed = self.failed.write().expect("failed lock poisoned");
+        let mut failed = self.failed.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         *failed = false;
         Ok(())
     }
@@ -50,31 +50,31 @@ impl CheckpointManager {
                     .map_err(|e| CheckpointError::IoFailed(e.to_string()))?;
                 let checkpoint: CdcCheckpoint = serde_json::from_str(&data)
                     .map_err(|e| CheckpointError::SerializationFailed(e.to_string()))?;
-                let mut cp = self.checkpoint.write().expect("checkpoint lock poisoned");
+                let mut cp = self.checkpoint.write().unwrap_or_else(std::sync::PoisonError::into_inner);
                 *cp = Some(checkpoint.clone());
                 return Ok(Some(checkpoint));
             }
         }
-        let cp = self.checkpoint.read().expect("checkpoint lock poisoned");
+        let cp = self.checkpoint.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         Ok(cp.clone())
     }
 
     /// 模拟持久化失败
     pub fn mark_failed(&self) {
-        let mut failed = self.failed.write().expect("failed lock poisoned");
+        let mut failed = self.failed.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         *failed = true;
     }
 
     /// 持久化是否失败
     pub fn is_failed(&self) -> bool {
-        *self.failed.read().expect("failed lock poisoned")
+        *self.failed.read().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// 获取当前检查点（内存）
     pub fn current(&self) -> Option<CdcCheckpoint> {
         self.checkpoint
             .read()
-            .expect("checkpoint lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
@@ -82,14 +82,14 @@ impl CheckpointManager {
     pub fn resume_position(&self) -> Option<CheckpointPosition> {
         self.checkpoint
             .read()
-            .expect("checkpoint lock poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
             .map(|cp| cp.position.clone())
     }
 
     /// 清除检查点
     pub fn clear(&self) {
-        let mut cp = self.checkpoint.write().expect("checkpoint lock poisoned");
+        let mut cp = self.checkpoint.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         *cp = None;
     }
 }
@@ -119,7 +119,6 @@ impl std::fmt::Display for CheckpointError {
 }
 
 impl std::error::Error for CheckpointError {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
