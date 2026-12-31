@@ -13,6 +13,7 @@ pub struct StubSearch {
 }
 
 impl StubSearch {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             operation_log: Mutex::new(Vec::new()),
@@ -50,7 +51,7 @@ impl SearchExt for StubSearch {
     }
 
     async fn delete_index(&self, index: &str) -> Result<(), SearchError> {
-        self.log(format!("DELETE INDEX {}", index));
+        self.log(format!("DELETE INDEX {index}"));
         Ok(())
     }
 
@@ -65,12 +66,12 @@ impl SearchExt for StubSearch {
     }
 
     async fn get_doc(&self, index: &str, id: &str) -> Result<Option<Value>, SearchError> {
-        self.log(format!("GET {}/{}", index, id));
+        self.log(format!("GET {index}/{id}"));
         Ok(None)
     }
 
     async fn delete_doc(&self, index: &str, id: &str) -> Result<(), SearchError> {
-        self.log(format!("DELETE {}/{}", index, id));
+        self.log(format!("DELETE {index}/{id}"));
         Ok(())
     }
 
@@ -94,7 +95,7 @@ impl SearchExt for StubSearch {
     }
 
     async fn refresh(&self, index: &str) -> Result<(), SearchError> {
-        self.log(format!("REFRESH {}", index));
+        self.log(format!("REFRESH {index}"));
         Ok(())
     }
 }

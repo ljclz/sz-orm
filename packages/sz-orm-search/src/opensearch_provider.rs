@@ -1,7 +1,7 @@
-//! 真实 OpenSearch 实现（feature = "real-opensearch"）
+//! 真实 `OpenSearch` 实现（feature = "real-opensearch"）
 //!
-//! 通过 opensearch crate 连接真实 OpenSearch 集群。
-//! OpenSearch 是 Elasticsearch 的开源分支，API 高度兼容。
+//! 通过 opensearch crate 连接真实 `OpenSearch` 集群。
+//! `OpenSearch` 是 Elasticsearch 的开源分支，API 高度兼容。
 
 use crate::error::SearchError;
 use crate::search::{OpenSearchConfig, SearchExt};
@@ -12,15 +12,20 @@ use opensearch::{auth::Credentials, OpenSearch as OpenSearchClient};
 use serde_json::Value;
 use url::Url;
 
-/// OpenSearch 真实实现
+/// `OpenSearch` 真实实现
 pub struct OpensearchProvider {
     client: OpenSearchClient,
 }
 
 impl OpensearchProvider {
-    pub fn new(config: OpenSearchConfig) -> Result<Self, SearchError> {
+    /// 构建 provider
+    ///
+    /// # Errors
+    ///
+    /// URL 解析失败返回 [`SearchError::InvalidConfig`]，transport 构建失败返回 [`SearchError::Connection`]。
+    pub fn new(config: &OpenSearchConfig) -> Result<Self, SearchError> {
         let url = Url::parse(&config.url)
-            .map_err(|e| SearchError::InvalidConfig(format!("invalid url: {}", e)))?;
+            .map_err(|e| SearchError::InvalidConfig(format!("invalid url: {e}")))?;
         let pool = SingleNodeConnectionPool::new(url);
         let mut transport_builder = TransportBuilder::new(pool);
         if let (Some(user), Some(pass)) = (&config.username, &config.password) {
@@ -157,13 +162,13 @@ impl SearchExt for OpensearchProvider {
             .map_err(|e| SearchError::Query(e.to_string()))?;
         let took_ms = response_body
             .get("took")
-            .and_then(|v| v.as_u64())
+            .and_then(serde_json::Value::as_u64)
             .unwrap_or(0);
         let total = response_body
             .get("hits")
             .and_then(|h| h.get("total"))
             .and_then(|t| t.get("value"))
-            .and_then(|v| v.as_u64())
+            .and_then(serde_json::Value::as_u64)
             .unwrap_or(0);
         let hits: Vec<SearchHit> = response_body
             .get("hits")
@@ -173,7 +178,10 @@ impl SearchExt for OpensearchProvider {
                 arr.iter()
                     .filter_map(|hit| {
                         let id = hit.get("_id")?.as_str()?.to_string();
-                        let score = hit.get("_score").and_then(|s| s.as_f64()).unwrap_or(0.0);
+                        let score = hit
+                            .get("_score")
+                            .and_then(serde_json::Value::as_f64)
+                            .unwrap_or(0.0);
                         let source = hit.get("_source")?.clone();
                         Some(SearchHit::new(id, score, source))
                     })
@@ -205,7 +213,7 @@ impl SearchExt for OpensearchProvider {
             .map_err(|e| SearchError::Query(e.to_string()))?;
         Ok(response_body
             .get("count")
-            .and_then(|c| c.as_u64())
+            .and_then(serde_json::Value::as_u64)
             .unwrap_or(0))
     }
 

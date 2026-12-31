@@ -36,10 +36,15 @@ pub struct ElasticsearchProvider {
 }
 
 impl ElasticsearchProvider {
-    pub fn new(config: ElasticsearchConfig) -> Result<Self, SearchError> {
+    /// 构建 provider
+    ///
+    /// # Errors
+    ///
+    /// URL 解析失败或 HTTP client 构建失败时返回 [`SearchError::Connection`]。
+    pub fn new(config: &ElasticsearchConfig) -> Result<Self, SearchError> {
         // 校验 base URL（与迁移前 Url::parse 校验行为一致）
         let base_url = Url::parse(&config.url)
-            .map_err(|e| SearchError::Connection(format!("invalid url: {}", e)))?;
+            .map_err(|e| SearchError::Connection(format!("invalid url: {e}")))?;
         let client = Client::builder()
             .build()
             .map_err(|e| SearchError::Connection(e.to_string()))?;
@@ -60,7 +65,7 @@ impl ElasticsearchProvider {
         {
             let mut path = url
                 .path_segments_mut()
-                .map_err(|_| SearchError::Connection("base url cannot be a base".to_string()))?;
+                .map_err(|()| SearchError::Connection("base url cannot be a base".to_string()))?;
             for segment in segments {
                 path.push(segment);
             }
@@ -81,13 +86,13 @@ impl ElasticsearchProvider {
         let response = rb
             .send()
             .await
-            .map_err(|e| SearchError::Query(format!("{} failed: {}", op, e)))?;
+            .map_err(|e| SearchError::Query(format!("{op} failed: {e}")))?;
         let status = response.status();
         if status == StatusCode::NOT_FOUND && allow_404 {
             return Ok(response);
         }
         if !status.is_success() {
-            return Err(SearchError::Query(format!("{} failed: {}", op, status)));
+            return Err(SearchError::Query(format!("{op} failed: {status}")));
         }
         Ok(response)
     }
@@ -97,7 +102,7 @@ impl ElasticsearchProvider {
         response
             .json::<Value>()
             .await
-            .map_err(|e| SearchError::Query(format!("{} failed: {}", op, e)))
+            .map_err(|e| SearchError::Query(format!("{op} failed: {e}")))
     }
 }
 
@@ -143,12 +148,15 @@ impl SearchExt for ElasticsearchProvider {
         let rb = self.request(Method::POST, &[index, "_search"])?.json(&dsl);
         let response = Self::send_checked(rb, "search", false).await?;
         let body = Self::json(response, "search").await?;
-        let took_ms = body.get("took").and_then(|v| v.as_u64()).unwrap_or(0);
+        let took_ms = body
+            .get("took")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0);
         let total = body
             .get("hits")
             .and_then(|h| h.get("total"))
             .and_then(|t| t.get("value"))
-            .and_then(|v| v.as_u64())
+            .and_then(serde_json::Value::as_u64)
             .unwrap_or(0);
         let hits: Vec<SearchHit> = body
             .get("hits")
@@ -158,7 +166,10 @@ impl SearchExt for ElasticsearchProvider {
                 arr.iter()
                     .filter_map(|hit| {
                         let id = hit.get("_id")?.as_str()?.to_string();
-                        let score = hit.get("_score").and_then(|s| s.as_f64()).unwrap_or(0.0);
+                        let score = hit
+                            .get("_score")
+                            .and_then(serde_json::Value::as_f64)
+                            .unwrap_or(0.0);
                         let source = hit.get("_source")?.clone();
                         Some(SearchHit::new(id, score, source))
                     })
@@ -173,7 +184,10 @@ impl SearchExt for ElasticsearchProvider {
         let rb = self.request(Method::POST, &[index, "_count"])?.json(&dsl);
         let response = Self::send_checked(rb, "count", false).await?;
         let body = Self::json(response, "count").await?;
-        Ok(body.get("count").and_then(|c| c.as_u64()).unwrap_or(0))
+        Ok(body
+            .get("count")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0))
     }
 
     async fn refresh(&self, index: &str) -> Result<(), SearchError> {

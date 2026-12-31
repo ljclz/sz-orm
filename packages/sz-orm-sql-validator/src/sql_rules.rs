@@ -48,6 +48,7 @@ pub enum RuleSeverity {
 
 impl RuleSeverity {
     /// 返回级别的英文小写标识，便于日志聚合与序列化
+    #[must_use]
     pub fn as_str(&self) -> &'static str {
         match self {
             RuleSeverity::Info => "info",
@@ -58,6 +59,7 @@ impl RuleSeverity {
     }
 
     /// 返回级别的中文描述
+    #[must_use]
     pub fn description(&self) -> &'static str {
         match self {
             RuleSeverity::Info => "信息",
@@ -68,6 +70,7 @@ impl RuleSeverity {
     }
 
     /// 是否为阻断级（Error 或 Critical）
+    #[must_use]
     pub fn is_blocking(&self) -> bool {
         matches!(self, RuleSeverity::Error | RuleSeverity::Critical)
     }
@@ -129,6 +132,7 @@ impl RuleViolation {
     }
 
     /// 违规是否为阻断级
+    #[must_use]
     pub fn is_blocking(&self) -> bool {
         self.severity.is_blocking()
     }
@@ -172,6 +176,7 @@ pub struct RuleContext {
 
 impl RuleContext {
     /// 从 SQL 文本构建上下文
+    #[must_use]
     pub fn from_sql(sql: &str) -> Self {
         Self {
             sql: sql.to_string(),
@@ -182,6 +187,7 @@ impl RuleContext {
     }
 
     /// 统计指定关键字的个数（基于令牌序列，精确匹配关键字令牌）
+    #[must_use]
     pub fn keyword_count(&self, keyword: &str) -> usize {
         let upper = keyword.to_uppercase();
         self.tokens
@@ -191,11 +197,13 @@ impl RuleContext {
     }
 
     /// 判断是否包含指定关键字
+    #[must_use]
     pub fn has_keyword(&self, keyword: &str) -> bool {
         self.keyword_count(keyword) > 0
     }
 
     /// 统计 FROM/JOIN/INTO/UPDATE 后的表标识符个数
+    #[must_use]
     pub fn table_count(&self) -> usize {
         let mut count = 0;
         let mut expect_table = false;
@@ -256,7 +264,7 @@ pub trait SqlRule: Send + Sync {
 pub struct NoSelectStarRule;
 
 impl SqlRule for NoSelectStarRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "no_select_star"
     }
 
@@ -302,7 +310,7 @@ impl SqlRule for NoSelectStarRule {
 pub struct RequireWhereInDeleteRule;
 
 impl SqlRule for RequireWhereInDeleteRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "require_where_in_delete"
     }
 
@@ -314,14 +322,14 @@ impl SqlRule for RequireWhereInDeleteRule {
         if ctx.statement_type != SqlStatementType::Delete {
             return None;
         }
-        if !ctx.has_keyword("WHERE") {
+        if ctx.has_keyword("WHERE") {
+            None
+        } else {
             Some(RuleViolation::new(
                 self.name(),
                 self.severity(),
                 "DELETE 语句必须包含 WHERE 子句，否则将清空全表",
             ))
-        } else {
-            None
         }
     }
 }
@@ -333,7 +341,7 @@ impl SqlRule for RequireWhereInDeleteRule {
 pub struct RequireWhereInUpdateRule;
 
 impl SqlRule for RequireWhereInUpdateRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "require_where_in_update"
     }
 
@@ -345,14 +353,14 @@ impl SqlRule for RequireWhereInUpdateRule {
         if ctx.statement_type != SqlStatementType::Update {
             return None;
         }
-        if !ctx.has_keyword("WHERE") {
+        if ctx.has_keyword("WHERE") {
+            None
+        } else {
             Some(RuleViolation::new(
                 self.name(),
                 self.severity(),
                 "UPDATE 语句必须包含 WHERE 子句，否则将更新全表",
             ))
-        } else {
-            None
         }
     }
 }
@@ -369,13 +377,14 @@ pub struct MaxTableCountRule {
 
 impl MaxTableCountRule {
     /// 创建规则，指定最大表数量
+    #[must_use]
     pub fn new(max: usize) -> Self {
         Self { max }
     }
 }
 
 impl SqlRule for MaxTableCountRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "max_table_count"
     }
 
@@ -406,13 +415,14 @@ pub struct MaxJoinCountRule {
 
 impl MaxJoinCountRule {
     /// 创建规则，指定最大 JOIN 数量
+    #[must_use]
     pub fn new(max: usize) -> Self {
         Self { max }
     }
 }
 
 impl SqlRule for MaxJoinCountRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "max_join_count"
     }
 
@@ -441,7 +451,7 @@ impl SqlRule for MaxJoinCountRule {
 pub struct NoUnionRule;
 
 impl SqlRule for NoUnionRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "no_union"
     }
 
@@ -488,6 +498,7 @@ impl ForbiddenKeywordRule {
     }
 
     /// 设置违规严重级别
+    #[must_use]
     pub fn with_severity(mut self, severity: RuleSeverity) -> Self {
         self.severity = severity;
         self
@@ -510,7 +521,7 @@ impl SqlRule for ForbiddenKeywordRule {
                 return Some(RuleViolation::with_position(
                     self.name(),
                     self.severity,
-                    format!("禁止关键字 {}", keyword),
+                    format!("禁止关键字 {keyword}"),
                     pos.unwrap_or(0),
                 ));
             }
@@ -537,6 +548,10 @@ pub struct RegexRule {
 
 impl RegexRule {
     /// 创建正则规则，指定名称与正则字符串
+    ///
+    /// # Errors
+    ///
+    /// Returns [`regex::Error`] when `pattern` is not a valid regular expression.
     pub fn new(
         rule_name: impl Into<String>,
         pattern: &str,
@@ -581,7 +596,7 @@ impl SqlRule for RegexRule {
 pub struct RequireLimitRule;
 
 impl SqlRule for RequireLimitRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "require_limit"
     }
 
@@ -619,7 +634,7 @@ impl Default for MaxColumnCountRule {
 }
 
 impl SqlRule for MaxColumnCountRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "max_column_count"
     }
 
@@ -663,7 +678,7 @@ impl SqlRule for MaxColumnCountRule {
 pub struct NoSubqueryRule;
 
 impl SqlRule for NoSubqueryRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "no_subquery"
     }
 
@@ -704,21 +719,25 @@ pub struct RuleReport {
 
 impl RuleReport {
     /// 是否无违规
+    #[must_use]
     pub fn is_clean(&self) -> bool {
         self.violations.is_empty()
     }
 
     /// 是否存在违规
+    #[must_use]
     pub fn has_violations(&self) -> bool {
         !self.violations.is_empty()
     }
 
     /// 是否存在阻断级违规（Error 或 Critical）
+    #[must_use]
     pub fn has_blocking(&self) -> bool {
-        self.violations.iter().any(|v| v.is_blocking())
+        self.violations.iter().any(RuleViolation::is_blocking)
     }
 
     /// 是否存在 Error 级违规
+    #[must_use]
     pub fn has_errors(&self) -> bool {
         self.violations
             .iter()
@@ -726,6 +745,7 @@ impl RuleReport {
     }
 
     /// 是否存在 Critical 级违规
+    #[must_use]
     pub fn has_critical(&self) -> bool {
         self.violations
             .iter()
@@ -733,6 +753,7 @@ impl RuleReport {
     }
 
     /// 返回指定级别的违规数量
+    #[must_use]
     pub fn count_by_severity(&self, severity: RuleSeverity) -> usize {
         self.violations
             .iter()
@@ -741,6 +762,7 @@ impl RuleReport {
     }
 
     /// 返回指定级别的违规引用列表
+    #[must_use]
     pub fn violations_by_severity(&self, severity: RuleSeverity) -> Vec<&RuleViolation> {
         self.violations
             .iter()
@@ -749,16 +771,19 @@ impl RuleReport {
     }
 
     /// 返回阻断级违规引用列表
+    #[must_use]
     pub fn blocking_violations(&self) -> Vec<&RuleViolation> {
         self.violations.iter().filter(|v| v.is_blocking()).collect()
     }
 
     /// 违规总数
+    #[must_use]
     pub fn violation_count(&self) -> usize {
         self.violations.len()
     }
 
     /// 生成人类可读的摘要报告
+    #[must_use]
     pub fn summary(&self) -> String {
         if self.is_clean() {
             return "规则检查通过，无违规".to_string();
@@ -773,7 +798,7 @@ impl RuleReport {
             self.count_by_severity(RuleSeverity::Critical),
         ));
         for v in &self.violations {
-            lines.push(format!("  - {}", v));
+            lines.push(format!("  - {v}"));
         }
         lines.join("\n")
     }
@@ -799,6 +824,7 @@ pub struct RuleEngine {
 
 impl RuleEngine {
     /// 创建空规则引擎
+    #[must_use]
     pub fn new() -> Self {
         Self { rules: Vec::new() }
     }
@@ -811,6 +837,7 @@ impl RuleEngine {
     /// - [`RequireWhereInUpdateRule`]
     /// - [`NoUnionRule`]
     /// - [`ForbiddenKeywordRule`]（禁止 GRANT/REVOKE/EXEC/EXECUTE）
+    #[must_use]
     pub fn with_default_rules() -> Self {
         let mut engine = Self::new();
         engine.add_rule(Box::new(NoSelectStarRule));
@@ -831,11 +858,13 @@ impl RuleEngine {
     }
 
     /// 返回规则数量
+    #[must_use]
     pub fn rule_count(&self) -> usize {
         self.rules.len()
     }
 
     /// 对单条 SQL 执行所有规则，返回汇总报告
+    #[must_use]
     pub fn check(&self, sql: &str) -> RuleReport {
         let ctx = RuleContext::from_sql(sql);
         let violations = self
@@ -852,6 +881,7 @@ impl RuleEngine {
     }
 
     /// 检查 SQL 是否通过所有规则（无阻断级违规）
+    #[must_use]
     pub fn passes(&self, sql: &str) -> bool {
         !self.check(sql).has_blocking()
     }
@@ -877,6 +907,7 @@ impl RulePresets {
     /// - 表数量上限 5
     /// - JOIN 数量上限 3
     /// - 要求 LIMIT
+    #[must_use]
     pub fn strict() -> RuleEngine {
         let mut engine = RuleEngine::with_default_rules();
         engine.add_rule(Box::new(MaxTableCountRule::new(5)));
@@ -888,6 +919,7 @@ impl RulePresets {
     /// 只读查询规则集
     ///
     /// 仅检查 SELECT 相关规则，不检查 DML。
+    #[must_use]
     pub fn read_only() -> RuleEngine {
         let mut engine = RuleEngine::new();
         engine.add_rule(Box::new(NoSelectStarRule));

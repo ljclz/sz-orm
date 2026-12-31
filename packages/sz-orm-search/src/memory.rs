@@ -20,11 +20,12 @@ use std::time::Instant;
 
 /// 内存 Search 实现
 pub struct MemorySearch {
-    /// 索引存储：index_name -> (doc_id -> doc)
+    /// `索引存储：index_name` -> (`doc_id` -> doc)
     indices: Mutex<HashMap<String, HashMap<String, Value>>>,
 }
 
 impl MemorySearch {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             indices: Mutex::new(HashMap::new()),
@@ -58,7 +59,10 @@ impl MemorySearch {
         let doc_str = doc.to_string().to_lowercase();
         let q = query.query.to_lowercase();
         let count = doc_str.matches(&q).count();
-        count as f64
+        // 命中计数→相关性打分：计数远小于 f64 精度上限，评分序不受精度损失影响
+        #[allow(clippy::cast_precision_loss)]
+        let score = count as f64;
+        score
     }
 
     /// 从 doc 中提取排序键
@@ -67,11 +71,15 @@ impl MemorySearch {
     }
 
     /// 获取索引内所有文档的快照（用于分面计算等扩展功能）
+    ///
+    /// # Errors
+    ///
+    /// 索引不存在时返回 [`SearchError::NotFound`]。
     pub fn get_all_docs(&self, index: &str) -> Result<HashMap<String, Value>, SearchError> {
         let indices = self.indices.lock();
         let idx = indices
             .get(index)
-            .ok_or_else(|| SearchError::NotFound(format!("index: {}", index)))?;
+            .ok_or_else(|| SearchError::NotFound(format!("index: {index}")))?;
         Ok(idx.clone())
     }
 }
@@ -96,7 +104,7 @@ impl SearchExt for MemorySearch {
     async fn delete_index(&self, index: &str) -> Result<(), SearchError> {
         let mut indices = self.indices.lock();
         if indices.remove(index).is_none() {
-            return Err(SearchError::NotFound(format!("index: {}", index)));
+            return Err(SearchError::NotFound(format!("index: {index}")));
         }
         Ok(())
     }
@@ -105,7 +113,7 @@ impl SearchExt for MemorySearch {
         let mut indices = self.indices.lock();
         let idx = indices
             .get_mut(index)
-            .ok_or_else(|| SearchError::NotFound(format!("index: {}", index)))?;
+            .ok_or_else(|| SearchError::NotFound(format!("index: {index}")))?;
         idx.insert(id.to_string(), doc.clone());
         Ok(())
     }
@@ -114,7 +122,7 @@ impl SearchExt for MemorySearch {
         let indices = self.indices.lock();
         let idx = indices
             .get(index)
-            .ok_or_else(|| SearchError::NotFound(format!("index: {}", index)))?;
+            .ok_or_else(|| SearchError::NotFound(format!("index: {index}")))?;
         Ok(idx.get(id).cloned())
     }
 
@@ -122,7 +130,7 @@ impl SearchExt for MemorySearch {
         let mut indices = self.indices.lock();
         let idx = indices
             .get_mut(index)
-            .ok_or_else(|| SearchError::NotFound(format!("index: {}", index)))?;
+            .ok_or_else(|| SearchError::NotFound(format!("index: {index}")))?;
         if idx.remove(id).is_none() {
             return Err(SearchError::DocNotFound {
                 index: index.to_string(),
@@ -137,7 +145,7 @@ impl SearchExt for MemorySearch {
         let indices = self.indices.lock();
         let idx = indices
             .get(index)
-            .ok_or_else(|| SearchError::NotFound(format!("index: {}", index)))?;
+            .ok_or_else(|| SearchError::NotFound(format!("index: {index}")))?;
 
         // 收集匹配的文档
         let mut matched: Vec<(String, f64, Value)> = idx
@@ -182,6 +190,8 @@ impl SearchExt for MemorySearch {
             .take(query.size)
             .map(|(id, score, source)| SearchHit::new(id, score, source))
             .collect();
+        // 耗时毫秒：u128→u64，实际查询耗时远小于 u64::MAX 毫秒（≈5.8 亿年），截断不可达
+        #[allow(clippy::cast_possible_truncation)]
         let took_ms = start.elapsed().as_millis() as u64;
 
         Ok(SearchResult {
@@ -195,7 +205,7 @@ impl SearchExt for MemorySearch {
         let indices = self.indices.lock();
         let idx = indices
             .get(index)
-            .ok_or_else(|| SearchError::NotFound(format!("index: {}", index)))?;
+            .ok_or_else(|| SearchError::NotFound(format!("index: {index}")))?;
         let count = idx
             .iter()
             .filter(|(_, doc)| Self::match_doc(query, doc))

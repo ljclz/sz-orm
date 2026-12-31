@@ -7,7 +7,7 @@
 //!
 //! Meilisearch 的写操作（create_index/index_doc/delete_doc）均为异步任务：
 //! - 写入后立即返回 TaskInfo（含 task_uid）
-//! - 需要 wait_for_task 轮询任务状态直到 Succeeded/Failed
+//! - 需要 `wait_for_task` 轮询任务状态直到 Succeeded/Failed
 //! - 本实现默认同步等待任务完成，简化调用方逻辑
 
 use crate::error::SearchError;
@@ -38,7 +38,7 @@ impl MeilisearchProvider {
     /// 等待任务完成，失败时返回错误
     ///
     /// 默认轮询间隔 50ms，超时 5s（与 SDK 默认一致）。
-    /// 若任务状态为 Failed 则返回 SearchError::Query。
+    /// 若任务状态为 Failed 则返回 [`SearchError::Query`]。
     async fn wait_task(&self, task_info: TaskInfo) -> Result<(), SearchError> {
         let task = self
             .client
@@ -51,9 +51,8 @@ impl MeilisearchProvider {
                 "task {} failed: {:?}",
                 content.task.uid, content.error
             ))),
-            _ => Err(SearchError::Query(format!(
-                "unexpected task state: {:?}",
-                task
+            other => Err(SearchError::Query(format!(
+                "unexpected task state: {other:?}"
             ))),
         }
     }

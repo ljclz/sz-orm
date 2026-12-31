@@ -11,6 +11,7 @@ pub enum SortOrder {
 }
 
 impl SortOrder {
+    #[must_use]
     pub fn as_str(&self) -> &'static str {
         match self {
             SortOrder::Asc => "asc",
@@ -61,20 +62,24 @@ impl SearchQuery {
         }
     }
 
+    #[must_use]
     pub fn match_all() -> Self {
         Self::new("")
     }
 
+    #[must_use]
     pub fn with_filter(mut self, field: impl Into<String>, value: serde_json::Value) -> Self {
         self.filters.insert(field.into(), value);
         self
     }
 
+    #[must_use]
     pub fn with_sort(mut self, field: impl Into<String>, order: SortOrder) -> Self {
         self.sort.push(SortField::new(field, order));
         self
     }
 
+    #[must_use]
     pub fn with_pagination(mut self, from: usize, size: usize) -> Self {
         self.from = from;
         self.size = size;
@@ -82,6 +87,7 @@ impl SearchQuery {
     }
 
     /// 转为 Elasticsearch Query DSL JSON
+    #[must_use]
     pub fn to_es_dsl(&self) -> serde_json::Value {
         let query_json = if self.query.is_empty() {
             serde_json::json!({ "match_all": {} })
@@ -90,7 +96,9 @@ impl SearchQuery {
                 "multi_match": { "query": self.query }
             })
         };
-        let query_json = if !self.filters.is_empty() {
+        let query_json = if self.filters.is_empty() {
+            query_json
+        } else {
             let filters: Vec<serde_json::Value> = self
                 .filters
                 .iter()
@@ -102,8 +110,6 @@ impl SearchQuery {
                     "filter": filters
                 }
             })
-        } else {
-            query_json
         };
         let mut body = serde_json::json!({ "query": query_json });
         if !self.sort.is_empty() {
@@ -121,12 +127,18 @@ impl SearchQuery {
                 .collect();
             body["sort"] = serde_json::Value::Array(sort_arr);
         }
-        body["from"] = serde_json::Value::from(self.from as i64);
-        body["size"] = serde_json::Value::from(self.size as i64);
+        // 分页字段进 ES DSL：from/size 合法域为非负小整数，usize→i64 回绕不可达（ES 自身按 i64 接收）
+        #[allow(clippy::cast_possible_wrap)]
+        let from_i64 = self.from as i64;
+        #[allow(clippy::cast_possible_wrap)]
+        let size_i64 = self.size as i64;
+        body["from"] = serde_json::Value::from(from_i64);
+        body["size"] = serde_json::Value::from(size_i64);
         body
     }
 
     /// 转为 Meilisearch 查询参数
+    #[must_use]
     pub fn to_meili_params(&self) -> serde_json::Value {
         let mut params = serde_json::json!({
             "q": self.query,
@@ -138,8 +150,8 @@ impl SearchQuery {
                 .filters
                 .iter()
                 .map(|(k, v)| match v {
-                    serde_json::Value::String(s) => format!("{} = \"{}\"", k, s),
-                    _ => format!("{} = {}", k, v),
+                    serde_json::Value::String(s) => format!("{k} = \"{s}\""),
+                    _ => format!("{k} = {v}"),
                 })
                 .collect();
             params["filter"] = serde_json::Value::String(filter_str.join(" AND "));
@@ -194,6 +206,7 @@ pub struct SearchResult {
 }
 
 impl SearchResult {
+    #[must_use]
     pub fn new(total: u64, hits: Vec<SearchHit>, took_ms: u64) -> Self {
         Self {
             total,
@@ -202,6 +215,7 @@ impl SearchResult {
         }
     }
 
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             total: 0,

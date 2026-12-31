@@ -1,9 +1,15 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
+- 2026-12-31 会话sess_00e89c8e-6151-4542-929f-e04da4787293（N4 受控窗 pedantic 清偿收口批——前窗 r2 死窗 zombie 续跑；两 crate 非测试 lib 面 pedantic 清零（sz-orm-search 90→0／sz-orm-sql-validator 25→0，合计≥115 条）；默认门禁 `-- -D warnings`＋`-W clippy::pedantic` lib 面双证 0 warning；`cargo test -p sz-orm-search -p sz-orm-sql-validator` 265 passed/0 failed；N4 行 open→closed，对账表 35 项/77.1%/verified+closed=27）:
+  base: 30b24f77
+  write-set: docs/工程/蓝图对账表.md; docs/工程/N4受控窗回执-2026-12-31.md; docs/工程/N4-clippy-*-2026-12-31.log; docs/工程/N4-test-r2-2026-12-31.log; CLAIMS.md; docs/通信板.md; packages/sz-orm-sql-validator/src/**; packages/sz-orm-search/src/**
+  禁改: packages/**/tests/**; AGENTS.md; CHANGELOG.md; scripts/**; docs/工程/E7受控窗回执-2026-12-30.md（他窗 untracked WIP）; docs/工程/N4受控窗回执-2026-12-30.md（前窗产物，只读引用）; nul; target-e8check/; packages/sz-orm-postgis/tests/、packages/sz-orm-timeseries/tests/（他窗 untracked）
+  轮末状态：收官（验收命令 blueprint-ledger-check.py EXIT=0 原文入回执 docs/工程/N4受控窗回执-2026-12-31.md；N4 行 open→closed；commit 不 push 归中央推；pool-claim.json 未改交阶段 3 触发器自动对账）
+> 豁免登记（三件套，2026-12-31 N4 受控窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad/N4/R2/E1.1/V-2.2 八先例同型）：本批 commit 含本窗租约条目（sess_00e89c8e）收官行 + 回执 docs/工程/N4受控窗回执-2026-12-31.md + 对账表 N4 行 open→closed/状态分布/变更记录 + 两 crate src pedantic 清偿 13 文件 + CLAIMS/通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执判越界（K1 收官连坐同型）。staged 17 文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/N4受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md; packages/sz-orm-sql-validator/src/**; packages/sz-orm-search/src/**），非越界。验收证据=blueprint-ledger-check EXIT=0（35 项/77.1%/verified+closed=27/格式 OK）＋clippy 双证 0 warning（默认门禁/lib pedantic）＋test 265 passed/0 failed 原文见回执。
 - 2026-12-31 会话N4-clippy-clear-r2（N4 重派受控窗——clippy 警告清偿批：默认集全仓 0 警告基线已由前窗 sess_050835d4 双口径实锚，本窗按前窗回执 §四 处置三选一的 c 选项执行 pedantic 组清偿 ≥10 条；12-31 w2 窗遗留 pedantic 日志证实 pedantic 面有存量；领地=清偿涉改包 src）:
   base: df5036f1
   write-set: docs/工程/蓝图对账表.md; docs/工程/N4受控窗回执-2026-12-31.md; docs/工程/N4-*.log; CLAIMS.md; docs/通信板.md; packages/sz-orm-sql-validator/src/**; packages/sz-orm-search/src/**
   禁改: packages/**/tests/**; AGENTS.md; CHANGELOG.md; scripts/**; docs/工程/E7受控窗回执-2026-12-30.md（他窗 untracked WIP）; docs/工程/N4受控窗回执-2026-12-30.md（前窗产物，只读引用）; nul; target-e8check/; packages/sz-orm-postgis/tests/、packages/sz-orm-timeseries/tests/（他窗 untracked）
-  轮末状态：在途（pedantic 清偿执行中）
+  轮末状态：收官（死窗 zombie:no_session>600s；pedantic 清偿由续窗 sess_00e89c8e-6151-4542-929f-e04da4787293 收口——见其条目）
 - 2026-12-31 会话g20-b5-mutation-r2（BL-D1 重派——前句柄 API 限流死亡零产出，死线留账 CLAIMS 断档条目；migration.rs 全量变异测试）:
   base: d86850ed
   write-set: docs/assessment/2026-12-31-g20-b5-mutation.md; packages/sz-orm-core/tests/**; CLAIMS.md; docs/通信板.md
@@ -18,7 +24,7 @@
   base: 7a8b2e8d
   write-set: docs/工程/蓝图对账表.md; CLAIMS.md; docs/通信板.md; docs/sz-orm使用指南.md; docs/assessment/e14-tail-unwrap-存量治理批1.md; docs/assessment/2026-12-31-e14-tail-unwrap-batch2.md; packages/**/src/**; packages/sz-orm-core/tests/blackhat_sql_injection.rs; packages/sz-orm-core/tests/partial_model_test.rs; scripts/unwrap-baseline.json
   禁改: AGENTS.md（他窗半成品不代打包）；packages/sz-orm-core/src/migration.rs（B5 重派领地）；packages/sz-orm-postgis/tests/、packages/sz-orm-timeseries/tests/（N2 他窗 untracked）
-  轮末状态：收官（批2=7a8b2e8d+H5/D2=18bf6295 落库；BL-D1/C1/C2 排队候重派；对账表行回写避让他窗未落库 diff 延后；本轮 commit 不 push 归中央推）
+  轮末状态：在途（句柄 1——g20-b5-mutation-r2 变异在途；deepdiff-r2 验收通过 e064b881/30b24f77；对账表集中回写避让 stranded WIP〔ENT-REREVIEW/V-2.1 窗死未落库〕延后）
 - 2026-12-31 会话sess_217396ec-0277-43ea-9bd2-63ef52055d35（V-2.1 受控窗验证批二子批 1/2——余 done 项复核翻位+open 项处置：①E7 归属他窗零触碰——Owner 已重投独立 E7 窗 sess_332354fd（ListSessions 在册），翻位归属链归该窗，其死窗回执（sess_17eae8b8 untracked WIP）同样不触碰（红线④）②E12 独立复验不通过保持 done（红线⑥禁洗红）：`bash scripts/run-sz-orm-python-tests.sh` EXIT=127（PYTHONHOME auto-set=D:\tools\py312-venv→0xc0000135 STATUS_DLL_NOT_FOUND），与 V-2.2 窗三臂判定独立复现一致，BL-H7 维持（脚本 :34 取 sys.prefix）③open 10 项逐条增量核真全保持 open（E14-TAIL 锚文件不存在/真实产物在库 BL-H5 维持；R1 旧机路径在库 BL-H8 维持；其余阻塞面同 V-2.2 §四）④新增 V-2.1 行 closed（翻位净增 0 如实登记），本窗时点读数 34 项/64.7%/22→35 项/65.7%/23，并发 E7 窗落库后机器实算终值 35 项/68.6%/24（共享工作树时序差如实登记）⑤受控单任务试跑窗，Owner 授权，不派发不建会话不装 cron）:
   base: cb21623f
   write-set: docs/工程/蓝图对账表.md; docs/工程/V-2.1受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md

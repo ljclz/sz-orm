@@ -82,6 +82,12 @@ pub enum ValidationDepth {
 }
 
 /// Validate a SQL SELECT statement
+///
+/// # Errors
+///
+/// Returns [`SqlValidationError::SyntaxError`] when the statement does not start
+/// with `SELECT`, [`SqlValidationError::MissingKeyword`] when `FROM` is absent,
+/// and parentheses/literal/injection errors from the underlying checks.
 pub fn validate_select(sql: &str) -> ValidationResult {
     let sql_upper = sql.to_uppercase();
 
@@ -103,6 +109,12 @@ pub fn validate_select(sql: &str) -> ValidationResult {
 }
 
 /// Validate a SQL INSERT statement
+///
+/// # Errors
+///
+/// Returns [`SqlValidationError::SyntaxError`] when the statement does not start
+/// with `INSERT`, [`SqlValidationError::MissingKeyword`] when `INTO` or `VALUES`
+/// is absent, and parentheses/literal/injection errors from the shared checks.
 pub fn validate_insert(sql: &str) -> ValidationResult {
     let sql_upper = sql.to_uppercase();
 
@@ -128,6 +140,12 @@ pub fn validate_insert(sql: &str) -> ValidationResult {
 }
 
 /// Validate a SQL UPDATE statement
+///
+/// # Errors
+///
+/// Returns [`SqlValidationError::SyntaxError`] when the statement does not start
+/// with `UPDATE`, [`SqlValidationError::MissingKeyword`] when `SET` is absent,
+/// and parentheses/literal/injection errors from the shared checks.
 pub fn validate_update(sql: &str) -> ValidationResult {
     let sql_upper = sql.to_uppercase();
 
@@ -149,6 +167,12 @@ pub fn validate_update(sql: &str) -> ValidationResult {
 }
 
 /// Validate a SQL DELETE statement
+///
+/// # Errors
+///
+/// Returns [`SqlValidationError::SyntaxError`] when the statement does not start
+/// with `DELETE`, [`SqlValidationError::MissingKeyword`] when `FROM` is absent,
+/// and parentheses/literal/injection errors from the shared checks.
 pub fn validate_delete(sql: &str) -> ValidationResult {
     let sql_upper = sql.to_uppercase();
 
@@ -170,6 +194,11 @@ pub fn validate_delete(sql: &str) -> ValidationResult {
 }
 
 /// Validate any SQL statement by detecting its type and applying appropriate rules
+///
+/// # Errors
+///
+/// Propagates any error from [`validate_sql_with_depth`], including
+/// [`SqlValidationError::SyntaxError`] for empty input.
 pub fn validate_sql(sql: &str) -> ValidationResult {
     validate_sql_with_depth(sql).map(|_| ())
 }
@@ -178,6 +207,11 @@ pub fn validate_sql(sql: &str) -> ValidationResult {
 ///
 /// SELECT/INSERT/UPDATE/DELETE 走类型专属完整校验（`Full`）；
 /// 其余语句类型仅做括号配平/字面量/注入模式扫描（`InjectionScanOnly`）。
+///
+/// # Errors
+///
+/// Returns [`SqlValidationError::SyntaxError`] for empty input, and any error
+/// raised by the type-specific or injection-scan checks.
 pub fn validate_sql_with_depth(sql: &str) -> Result<ValidationDepth, SqlValidationError> {
     let trimmed = sql.trim();
     if trimmed.is_empty() {
@@ -223,8 +257,7 @@ fn validate_balanced_parentheses(sql: &str) -> ValidationResult {
                 depth -= 1;
                 if depth < 0 {
                     return Err(SqlValidationError::UnbalancedParentheses(format!(
-                        "Unexpected ')' at position {}",
-                        i
+                        "Unexpected ')' at position {i}"
                     )));
                 }
             }
@@ -233,8 +266,7 @@ fn validate_balanced_parentheses(sql: &str) -> ValidationResult {
     }
     if depth != 0 {
         return Err(SqlValidationError::UnbalancedParentheses(format!(
-            "{} unclosed '(' parentheses",
-            depth
+            "{depth} unclosed '(' parentheses"
         )));
     }
     Ok(())
@@ -301,8 +333,7 @@ fn validate_no_injection_patterns(sql: &str) -> ValidationResult {
     for (pattern, desc) in &suspicious_patterns {
         if sql_upper.contains(pattern) {
             return Err(SqlValidationError::InjectionDetected(format!(
-                "{}: {}",
-                desc, pattern
+                "{desc}: {pattern}"
             )));
         }
     }
@@ -311,6 +342,7 @@ fn validate_no_injection_patterns(sql: &str) -> ValidationResult {
 }
 
 /// Detect the type of SQL statement
+#[must_use]
 pub fn detect_statement_type(sql: &str) -> SqlStatementType {
     let trimmed = sql.trim().to_uppercase();
 
@@ -336,6 +368,11 @@ pub fn detect_statement_type(sql: &str) -> SqlStatementType {
 }
 
 /// Validate parameter count in prepared statements
+///
+/// # Errors
+///
+/// Returns [`SqlValidationError::ParameterCountMismatch`] when the number of
+/// placeholders in `sql` differs from `expected_params`.
 pub fn validate_parameter_count(sql: &str, expected_params: usize) -> ValidationResult {
     let param_count = sql.chars().filter(|&c| c == '?').count() + sql.matches('$').count(); // PostgreSQL style
     if param_count != expected_params {
@@ -348,6 +385,11 @@ pub fn validate_parameter_count(sql: &str, expected_params: usize) -> Validation
 }
 
 /// Validate table name is a valid SQL identifier
+///
+/// # Errors
+///
+/// Returns [`SqlValidationError::InvalidTableName`] when the name is empty or
+/// contains characters outside alphanumerics and underscore.
 pub fn validate_table_name(name: &str) -> ValidationResult {
     if name.is_empty() {
         return Err(SqlValidationError::InvalidTableName(
@@ -365,8 +407,7 @@ pub fn validate_table_name(name: &str) -> ValidationResult {
     for ch in cleaned.chars() {
         if !ch.is_alphanumeric() && ch != '_' {
             return Err(SqlValidationError::InvalidTableName(format!(
-                "table name '{}' contains invalid character '{}'",
-                name, ch
+                "table name '{name}' contains invalid character '{ch}'"
             )));
         }
     }
@@ -375,6 +416,12 @@ pub fn validate_table_name(name: &str) -> ValidationResult {
 }
 
 /// Validate column name is a valid SQL identifier
+///
+/// # Errors
+///
+/// Returns [`SqlValidationError::InvalidIdentifier`] when the name is empty
+/// after quote stripping or contains characters outside alphanumerics,
+/// underscore and dot.
 pub fn validate_column_name(name: &str) -> ValidationResult {
     if name.is_empty() || name == "*" {
         return Ok(()); // * is valid for SELECT
@@ -389,8 +436,7 @@ pub fn validate_column_name(name: &str) -> ValidationResult {
     for ch in cleaned.chars() {
         if !ch.is_alphanumeric() && ch != '_' && ch != '.' {
             return Err(SqlValidationError::InvalidIdentifier(format!(
-                "column '{}' contains invalid character '{}'",
-                name, ch
+                "column '{name}' contains invalid character '{ch}'"
             )));
         }
     }
@@ -399,11 +445,20 @@ pub fn validate_column_name(name: &str) -> ValidationResult {
 }
 
 /// Entry-level validation that runs all checks
+///
+/// # Errors
+///
+/// Propagates any error from [`validate_with_depth`].
 pub fn validate(sql: &str) -> ValidationResult {
     validate_with_depth(sql).map(|_| ())
 }
 
 /// 校验任意 SQL（含注入检测）并返回实际执行的校验深度（2026-10-28 P0-4 假绿修复）
+///
+/// # Errors
+///
+/// Returns [`SqlValidationError::SyntaxError`] for empty input, and any error
+/// raised by the depth-aware, parentheses, literal or injection checks.
 pub fn validate_with_depth(sql: &str) -> Result<ValidationDepth, SqlValidationError> {
     if sql.trim().is_empty() {
         return Err(SqlValidationError::SyntaxError(
@@ -445,6 +500,8 @@ pub enum SqlToken {
 ///
 /// This lexer does not depend on an external SQL parsing library; it only performs basic lexical splitting,
 /// for subsequent AST-level injection detection and complexity scoring.
+#[must_use]
+#[allow(clippy::too_many_lines)] // 单函数字符分派词法器：分支内联保持可读性优于拆散
 pub fn tokenize(sql: &str) -> Vec<SqlToken> {
     let mut tokens = Vec::new();
     let chars: Vec<char> = sql.chars().collect();
@@ -531,6 +588,8 @@ pub fn tokenize(sql: &str) -> Vec<SqlToken> {
             }
             let word: String = chars[start..i].iter().collect();
             let upper = word.to_uppercase();
+            // 关键字表声明在词法分支内（贴近使用点），刻意保留：上移会与哈希/分派逻辑脱节
+            #[allow(clippy::items_after_statements)]
             const KEYWORDS: &[&str] = &[
                 "SELECT",
                 "FROM",
@@ -643,6 +702,11 @@ pub fn tokenize(sql: &str) -> Vec<SqlToken> {
 /// - Multi-statement injection (semicolon followed by another statement)
 /// - EXEC / EXECUTE calls (commonly used in injection attacks)
 /// - Boolean blind injection pattern (OR followed by a tautology condition)
+///
+/// # Errors
+///
+/// Returns [`SqlValidationError::InjectionDetected`] when any suspicious pattern
+/// is found in the token stream.
 pub fn detect_injection_ast(sql: &str) -> ValidationResult {
     let tokens = tokenize(sql);
     let keywords: Vec<&str> = tokens
@@ -670,8 +734,7 @@ pub fn detect_injection_ast(sql: &str) -> ValidationResult {
                     "DROP" | "ALTER" | "TRUNCATE" | "DELETE" | "INSERT" | "UPDATE" | "CREATE"
                     | "GRANT" | "REVOKE" | "EXEC" | "EXECUTE" => {
                         return Err(SqlValidationError::InjectionDetected(format!(
-                            "multi-statement injection: semicolon followed by {} keyword",
-                            k
+                            "multi-statement injection: semicolon followed by {k} keyword"
                         )));
                     }
                     _ => {
@@ -727,6 +790,7 @@ pub struct WhitelistValidator {
 
 impl WhitelistValidator {
     /// Create an empty whitelist validator (denies all by default).
+    #[must_use]
     pub fn new() -> Self {
         Self {
             allowed_tables: std::collections::HashSet::new(),
@@ -735,12 +799,14 @@ impl WhitelistValidator {
     }
 
     /// Add an allowed table name.
+    #[must_use]
     pub fn allow_table(mut self, table: &str) -> Self {
         self.allowed_tables.insert(table.to_lowercase());
         self
     }
 
     /// Add multiple allowed table names.
+    #[must_use]
     pub fn allow_tables(mut self, tables: &[&str]) -> Self {
         for t in tables {
             self.allowed_tables.insert(t.to_lowercase());
@@ -749,6 +815,7 @@ impl WhitelistValidator {
     }
 
     /// Set the allowed column name set. After setting, columns referenced in SQL must be in the set.
+    #[must_use]
     pub fn allow_columns(mut self, columns: &[&str]) -> Self {
         let set: std::collections::HashSet<String> =
             columns.iter().map(|c| c.to_lowercase()).collect();
@@ -760,6 +827,11 @@ impl WhitelistValidator {
     ///
     /// Extracts all identifiers appearing after FROM / JOIN / INTO / UPDATE via lexical analysis,
     /// and checks whether they are in the `allowed_tables` set.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SqlValidationError::InvalidTableName`] when a referenced table
+    /// is not in the whitelist.
     pub fn validate_tables(&self, sql: &str) -> ValidationResult {
         if self.allowed_tables.is_empty() {
             return Ok(()); // 未设置白名单则跳过
@@ -779,8 +851,7 @@ impl WhitelistValidator {
                     let lower = name.to_lowercase();
                     if !self.allowed_tables.contains(&lower) {
                         return Err(SqlValidationError::InvalidTableName(format!(
-                            "table '{}' is not in the whitelist",
-                            name
+                            "table '{name}' is not in the whitelist"
                         )));
                     }
                     check_next_identifier = false;
@@ -803,10 +874,14 @@ impl WhitelistValidator {
     ///
     /// Extracts identifiers after SELECT, in WHERE clauses, and after SET as column names for validation.
     /// Note: this validation is heuristic and may not cover all column reference scenarios.
+    ///
+    /// # Errors
+    ///
+    /// Currently always returns `Ok(())` for unknown columns (lenient heuristic);
+    /// the `Result` is kept for API symmetry and future stricter checks.
     pub fn validate_columns(&self, sql: &str) -> ValidationResult {
-        let allowed = match &self.allowed_columns {
-            Some(c) => c,
-            None => return Ok(()), // 未设置列白名单则跳过
+        let Some(allowed) = &self.allowed_columns else {
+            return Ok(()); // 未设置列白名单则跳过
         };
 
         let tokens = tokenize(sql);
@@ -833,6 +908,11 @@ impl WhitelistValidator {
     }
 
     /// Validate both table names and column names.
+    ///
+    /// # Errors
+    ///
+    /// Propagates any error from [`validate_tables`](Self::validate_tables) or
+    /// [`validate_columns`](Self::validate_columns).
     pub fn validate(&self, sql: &str) -> ValidationResult {
         self.validate_tables(sql)?;
         self.validate_columns(sql)
@@ -888,6 +968,7 @@ impl SqlComplexityScore {
     }
 
     /// Complexity level.
+    #[must_use]
     pub fn level(&self) -> ComplexityLevel {
         match self.score {
             0..=20 => ComplexityLevel::Simple,
@@ -913,6 +994,7 @@ pub enum ComplexityLevel {
 
 impl ComplexityLevel {
     /// Returns the level description.
+    #[must_use]
     pub fn description(&self) -> &'static str {
         match self {
             ComplexityLevel::Simple => "简单",
@@ -927,8 +1009,11 @@ impl ComplexityLevel {
 ///
 /// Counts JOIN, subquery, WHERE condition, set operation and other metrics via lexical analysis,
 /// and computes a 0-100 complexity score.
+#[must_use]
 pub fn score_complexity(sql: &str) -> SqlComplexityScore {
     let tokens = tokenize(sql);
+    // 令牌计数→u32：单条 SQL 令牌数远小于 u32::MAX（约 42.9 亿），截断不可达
+    #[allow(clippy::cast_possible_truncation)]
     let token_count = tokens.len() as u32;
 
     let mut join_count = 0u32;
@@ -1024,6 +1109,7 @@ pub fn score_complexity(sql: &str) -> SqlComplexityScore {
 
 /// DDL operation policy that controls allowed DDL operation types.
 #[derive(Debug, Clone, Default)]
+#[allow(clippy::struct_excessive_bools)] // 六类 DDL 开关各自独立、无互斥组合，布尔字段是清晰表达
 pub struct DdlPolicy {
     /// Whether CREATE is allowed
     pub allow_create: bool,
@@ -1041,6 +1127,7 @@ pub struct DdlPolicy {
 
 impl DdlPolicy {
     /// Create a policy that allows all DDL operations (use with caution in production).
+    #[must_use]
     pub fn permissive() -> Self {
         Self {
             allow_create: true,
@@ -1053,11 +1140,13 @@ impl DdlPolicy {
     }
 
     /// Create a read-only policy (disallows all DDL).
+    #[must_use]
     pub fn read_only() -> Self {
         Self::default()
     }
 
     /// Create a policy that allows CREATE and ALTER but disallows DROP and TRUNCATE.
+    #[must_use]
     pub fn safe_evolution() -> Self {
         Self {
             allow_create: true,
@@ -1070,6 +1159,11 @@ impl DdlPolicy {
     }
 
     /// Validate whether a DDL statement is allowed under the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SqlValidationError::SyntaxError`] when the statement type is
+    /// disallowed by the policy (including CREATE/DROP INDEX sub-checks).
     pub fn validate(&self, sql: &str) -> ValidationResult {
         let stmt_type = detect_statement_type(sql);
         let upper = sql.to_uppercase();

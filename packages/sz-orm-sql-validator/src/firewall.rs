@@ -34,6 +34,7 @@ pub struct SqlFirewall {
 }
 
 impl SqlFirewall {
+    #[must_use]
     pub fn new() -> Self {
         // 默认规则（使用 vec![] 宏避免 clippy::vec_init_then_push 警告）
         let rules = vec![
@@ -102,6 +103,15 @@ impl SqlFirewall {
     }
 
     /// 检查 SQL 是否允许执行
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FirewallViolation`] when a matching rule resolves to
+    /// [`FirewallAction::Block`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal rules lock is poisoned.
     pub fn check(&self, sql: &str) -> Result<(), FirewallViolation> {
         let rules = self.rules.read().expect("Firewall rules lock poisoned");
         for rule in rules.iter() {
@@ -125,11 +135,7 @@ impl SqlFirewall {
                                 action: rule.action.clone(),
                             });
                         }
-                        FirewallAction::Log => {
-                            self.logged_count
-                                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        }
-                        FirewallAction::RequireApproval => {
+                        FirewallAction::Log | FirewallAction::RequireApproval => {
                             self.logged_count
                                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         }
@@ -141,6 +147,10 @@ impl SqlFirewall {
     }
 
     /// 添加自定义规则
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal rules lock is poisoned.
     pub fn add_rule(&self, rule: FirewallRule) {
         let mut rules = self.rules.write().expect("Firewall rules lock poisoned");
         rules.push(rule);

@@ -36,6 +36,7 @@ pub enum HighlightFormat {
 
 impl HighlightFormat {
     /// 生成高亮开始标签
+    #[must_use]
     pub fn prefix(&self) -> &'static str {
         match self {
             HighlightFormat::Html => "<em>",
@@ -45,6 +46,7 @@ impl HighlightFormat {
     }
 
     /// 生成高亮结束标签
+    #[must_use]
     pub fn suffix(&self) -> &'static str {
         match self {
             HighlightFormat::Html => "</em>",
@@ -69,6 +71,7 @@ pub struct HighlightConfig {
 
 impl HighlightConfig {
     /// 创建默认高亮配置（HTML 格式，无字段限制，片段长度 150）
+    #[must_use]
     pub fn new() -> Self {
         Self {
             format: HighlightFormat::Html,
@@ -79,18 +82,21 @@ impl HighlightConfig {
     }
 
     /// 设置输出格式
+    #[must_use]
     pub fn with_format(mut self, format: HighlightFormat) -> Self {
         self.format = format;
         self
     }
 
     /// 添加需要高亮的字段
+    #[must_use]
     pub fn with_field(mut self, field: impl Into<String>) -> Self {
         self.fields.push(field.into());
         self
     }
 
     /// 设置片段最大长度
+    #[must_use]
     pub fn with_fragment_size(mut self, size: usize) -> Self {
         self.fragment_size = size;
         self
@@ -109,6 +115,7 @@ pub struct Highlighter {
 }
 
 impl Highlighter {
+    #[must_use]
     pub fn new(config: HighlightConfig) -> Self {
         Self { config }
     }
@@ -116,6 +123,7 @@ impl Highlighter {
     /// 对文本进行高亮处理
     ///
     /// 将文本中所有出现的 query 词用高亮标签包裹
+    #[must_use]
     pub fn highlight_text(&self, text: &str, query: &str) -> String {
         if query.is_empty() || text.is_empty() {
             return text.to_string();
@@ -169,10 +177,11 @@ impl Highlighter {
 
     /// 对 JSON 文档中的指定字段进行高亮
     ///
-    /// 返回 field -> highlighted_text 的映射
+    /// 返回 field -> `highlighted_text` 的映射
+    #[must_use]
     pub fn highlight_doc(&self, doc: &Value, query: &str) -> HashMap<String, String> {
         let mut highlights = HashMap::new();
-        let query_terms = self.extract_query_terms(query);
+        let query_terms = Self::extract_query_terms(query);
 
         if let Some(obj) = doc.as_object() {
             for (field, value) in obj {
@@ -204,7 +213,7 @@ impl Highlighter {
     /// 从查询字符串中提取查询词
     ///
     /// 简单按空白切分，去除空词
-    fn extract_query_terms(&self, query: &str) -> Vec<String> {
+    fn extract_query_terms(query: &str) -> Vec<String> {
         if query.is_empty() {
             return Vec::new();
         }
@@ -214,7 +223,11 @@ impl Highlighter {
         }
         // 多词查询：返回整个查询和各个词
         let mut terms = vec![query.to_string()];
-        terms.extend(query.split_whitespace().map(|s| s.to_string()));
+        terms.extend(
+            query
+                .split_whitespace()
+                .map(std::string::ToString::to_string),
+        );
         terms
     }
 }
@@ -245,6 +258,7 @@ pub enum TokenizerType {
 
 impl TokenizerType {
     /// 转为 ES 分析器名称
+    #[must_use]
     pub fn as_es_analyzer(&self) -> &'static str {
         match self {
             TokenizerType::Standard => "standard",
@@ -270,11 +284,13 @@ pub struct TokenizerConfig {
 
 impl TokenizerConfig {
     /// 创建默认分词器配置（标准分词器，小写转换）
+    #[must_use]
     pub fn new() -> Self {
         Self::standard()
     }
 
     /// 创建标准分词器配置
+    #[must_use]
     pub fn standard() -> Self {
         Self {
             tokenizer: TokenizerType::Standard,
@@ -285,6 +301,7 @@ impl TokenizerConfig {
     }
 
     /// 创建空白分词器配置
+    #[must_use]
     pub fn whitespace() -> Self {
         Self {
             tokenizer: TokenizerType::Whitespace,
@@ -295,24 +312,28 @@ impl TokenizerConfig {
     }
 
     /// 设置是否小写转换
+    #[must_use]
     pub fn with_lowercase(mut self, lowercase: bool) -> Self {
         self.lowercase = lowercase;
         self
     }
 
     /// 添加停用词
+    #[must_use]
     pub fn with_stop_words(mut self, words: Vec<String>) -> Self {
         self.stop_words = words;
         self
     }
 
     /// 设置最小词长度
+    #[must_use]
     pub fn with_min_length(mut self, len: usize) -> Self {
         self.min_token_length = len;
         self
     }
 
     /// 转为 ES 分析器配置 JSON
+    #[must_use]
     pub fn to_es_analyzer_config(&self) -> Value {
         let mut config = serde_json::json!({
             "type": self.tokenizer.as_es_analyzer()
@@ -341,10 +362,12 @@ pub struct Tokenizer {
 }
 
 impl Tokenizer {
+    #[must_use]
     pub fn new(config: TokenizerConfig) -> Self {
         Self { config }
     }
 
+    #[must_use]
     pub fn standard() -> Self {
         Self::new(TokenizerConfig::standard())
     }
@@ -352,6 +375,7 @@ impl Tokenizer {
     /// 对文本进行分词
     ///
     /// 返回词列表（已应用停用词过滤和长度过滤）
+    #[must_use]
     pub fn tokenize(&self, text: &str) -> Vec<String> {
         if matches!(self.config.tokenizer, TokenizerType::Keyword) {
             // 关键词分词器：不切分
@@ -398,6 +422,7 @@ impl Tokenizer {
     }
 
     /// 分词并返回词频统计
+    #[must_use]
     pub fn tokenize_with_freq(&self, text: &str) -> HashMap<String, usize> {
         let mut freq = HashMap::new();
         for token in self.tokenize(text) {
@@ -421,6 +446,7 @@ pub struct FieldBoost {
 }
 
 impl FieldBoost {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             boosts: HashMap::new(),
@@ -429,18 +455,21 @@ impl FieldBoost {
     }
 
     /// 设置字段权重
+    #[must_use]
     pub fn with_boost(mut self, field: impl Into<String>, boost: f64) -> Self {
         self.boosts.insert(field.into(), boost);
         self
     }
 
     /// 设置默认权重
+    #[must_use]
     pub fn with_default(mut self, boost: f64) -> Self {
         self.default_boost = boost;
         self
     }
 
     /// 获取字段权重
+    #[must_use]
     pub fn get_boost(&self, field: &str) -> f64 {
         self.boosts
             .get(field)
@@ -448,7 +477,7 @@ impl FieldBoost {
             .unwrap_or(self.default_boost)
     }
 
-    /// 转为 ES multi_match 配置 JSON
+    /// 转为 ES `multi_match` 配置 JSON
     pub fn to_es_fields_config(&self) -> Value {
         if self.boosts.is_empty() {
             return Value::Null;
@@ -456,7 +485,7 @@ impl FieldBoost {
         let fields: Vec<String> = self
             .boosts
             .iter()
-            .map(|(field, boost)| format!("{}^{}", field, boost))
+            .map(|(field, boost)| format!("{field}^{boost}"))
             .collect();
         Value::Array(fields.into_iter().map(Value::String).collect())
     }
@@ -475,6 +504,7 @@ pub struct BoostScorer {
 }
 
 impl BoostScorer {
+    #[must_use]
     pub fn new(field_boost: FieldBoost, tokenizer: Tokenizer) -> Self {
         Self {
             field_boost,
@@ -485,6 +515,7 @@ impl BoostScorer {
     /// 计算文档的相关性分数（带字段权重）
     ///
     /// 评分逻辑：对每个字段，统计查询词出现次数，乘以字段权重，最后求和
+    #[must_use]
     pub fn compute_score(&self, query: &str, doc: &Value) -> f64 {
         if query.is_empty() {
             return 1.0;
@@ -506,9 +537,14 @@ impl BoostScorer {
                         }
                         freq
                     };
+                    // 词频计数→打分浮点：业务上文档词频远小于 f64 精度上限（2^52），精度损失不影响评分序
                     let field_score: f64 = query_terms
                         .iter()
-                        .map(|term| *doc_freq.get(term).unwrap_or(&0) as f64)
+                        .map(|term| {
+                            #[allow(clippy::cast_precision_loss)]
+                            let s = *doc_freq.get(term).unwrap_or(&0) as f64;
+                            s
+                        })
                         .sum();
                     let boost = self.field_boost.get_boost(field);
                     total_score += field_score * boost;
@@ -540,6 +576,7 @@ impl FacetField {
         }
     }
 
+    #[must_use]
     pub fn with_size(mut self, size: usize) -> Self {
         self.size = size;
         self
@@ -603,6 +640,7 @@ impl MemoryFacetedSearch {
         Self { search }
     }
 
+    #[must_use]
     pub fn from_new() -> Self {
         Self::new(crate::memory::MemorySearch::new())
     }
@@ -640,7 +678,7 @@ impl MemoryFacetedSearch {
     }
 }
 
-/// 委托实现 SearchExt
+/// 委托实现 `SearchExt`
 #[async_trait::async_trait]
 impl SearchExt for MemoryFacetedSearch {
     async fn create_index(&self, index: &str, mappings: &Value) -> Result<(), SearchError> {

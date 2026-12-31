@@ -26,18 +26,18 @@ pub enum SearchError {
 impl fmt::Display for SearchError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SearchError::NotFound(msg) => write!(f, "not found: {}", msg),
+            SearchError::NotFound(msg) => write!(f, "not found: {msg}"),
             SearchError::DocNotFound { index, id } => {
-                write!(f, "document not found: {}/{}", index, id)
+                write!(f, "document not found: {index}/{id}")
             }
-            SearchError::InvalidQuery(msg) => write!(f, "invalid query: {}", msg),
+            SearchError::InvalidQuery(msg) => write!(f, "invalid query: {msg}"),
             SearchError::IndexAlreadyExists(msg) => {
-                write!(f, "index already exists: {}", msg)
+                write!(f, "index already exists: {msg}")
             }
-            SearchError::InvalidConfig(msg) => write!(f, "invalid config: {}", msg),
-            SearchError::Serialization(msg) => write!(f, "serialization error: {}", msg),
-            SearchError::Query(msg) => write!(f, "query error: {}", msg),
-            SearchError::Connection(msg) => write!(f, "connection error: {}", msg),
+            SearchError::InvalidConfig(msg) => write!(f, "invalid config: {msg}"),
+            SearchError::Serialization(msg) => write!(f, "serialization error: {msg}"),
+            SearchError::Query(msg) => write!(f, "query error: {msg}"),
+            SearchError::Connection(msg) => write!(f, "connection error: {msg}"),
         }
     }
 }

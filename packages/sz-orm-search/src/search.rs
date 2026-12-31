@@ -7,7 +7,7 @@ use serde_json::Value;
 
 /// 全文搜索扩展 trait
 ///
-/// 统一抽象 Elasticsearch / OpenSearch / Meilisearch 的核心操作。
+/// 统一抽象 Elasticsearch / `OpenSearch` / Meilisearch 的核心操作。
 #[async_trait]
 pub trait SearchExt: Send + Sync {
     /// 创建索引
@@ -83,7 +83,7 @@ pub struct ElasticsearchConfig {
     pub password: Option<String>,
 }
 
-/// OpenSearch 配置
+/// `OpenSearch` 配置
 #[cfg(feature = "real-opensearch")]
 #[derive(Debug, Clone, Default)]
 pub struct OpenSearchConfig {
@@ -225,22 +225,28 @@ pub struct SearchBuilder {
 }
 
 impl SearchBuilder {
+    #[must_use]
     pub fn new(provider: SearchProvider) -> Self {
         Self { provider }
     }
 
+    /// 构建 [`SearchWrapper`]
+    ///
+    /// # Errors
+    ///
+    /// 真实 provider（ES/OpenSearch/Meilisearch）初始化失败时透传对应 [`SearchError`]。
     pub fn build(self) -> Result<SearchWrapper, SearchError> {
         match self.provider {
             SearchProvider::Memory => Ok(SearchWrapper::Memory(crate::memory::MemorySearch::new())),
             SearchProvider::Stub => Ok(SearchWrapper::Stub(crate::stub::StubSearch::new())),
             #[cfg(feature = "real-es")]
             SearchProvider::Elasticsearch(config) => {
-                let p = crate::elasticsearch_provider::ElasticsearchProvider::new(config)?;
+                let p = crate::elasticsearch_provider::ElasticsearchProvider::new(&config)?;
                 Ok(SearchWrapper::Elasticsearch(p))
             }
             #[cfg(feature = "real-opensearch")]
             SearchProvider::OpenSearch(config) => {
-                let p = crate::opensearch_provider::OpensearchProvider::new(config)?;
+                let p = crate::opensearch_provider::OpensearchProvider::new(&config)?;
                 Ok(SearchWrapper::OpenSearch(p))
             }
             #[cfg(feature = "real-meilisearch")]
