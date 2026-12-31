@@ -1,4 +1,7 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
+- 2026-12-31 会话sess_406ddc19-433e-40ba-848a-20cf57fbe92d（R4 受控窗收口批——任务书判据「探针表清理验证（补 DROP TABLE IF EXISTS）」；pool sz-orm:R4 in_flight fail_count=1 重投）：判据达成——①DROP TABLE IF EXISTS 已在库（tests/schema_sync_introspection.rs:103/:143，前批交付，本窗零代码改动）②真库臂两引擎实跑 `cargo test -p sz-orm-core --test schema_sync_introspection -- --ignored` 2 passed／EXIT=0（MySQL 8.0.29@8802 shop 用户可弃库——root 凭据 1045 拒连属环境面如实登记；PG 18@5432 sz_orm_test）③非真库臂 3 passed／2 ignored EXIT=0④探针表无残表双引擎独立核验（MySQL SHOW TABLES 空集＋PG pg_tables count=0 经 postgres:18 容器 psql）；R4 行 open→closed；分布 38 项/86.8%/verified+closed=33（open 7→6）；Owner 授权，不派发不建会话不装 cron / base: 0a685c57 / write-set: docs/工程/蓝图对账表.md; docs/工程/R4受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md
+  轮末状态：收官（R4 判据达成——三臂证据入回执 §二；验收命令 blueprint-ledger-check EXIT=0 原文入回执 §三；并发避让（红线④）：他线 E12 staged 三件套与全部他线 untracked 零触碰，pathspec 精确提交仅含自有四件；commit 不 push 归中央推；pool-claim.json 未改（R4 行 closed → 阶段 3 触发器自动置 done））
+
 - 2026-12-31 会话sess_592d267a-557c-47df-ae22-f0b32cc99815（E6-TAIL.1 受控窗 子批 1/2 实跑臂核真批——任务书判据「两臂各 ≥70%」**未达成**：pool 臂 tested 10/10=100% 达标；schema_sync 臂 tested 11/24=45.8% 未达标（母报告 §8.8）；fresh 全量重跑环境型 OOM 阻塞（本窗自跑 23:01~23:10 未完成即止；并发窗口 sess_1509379f 同 worktree 23:05~23:18 rc=4 零出数）；13 条杀灭测试非全覆盖（schema_sync.rs:1121:42 group_metadata_rows 存活）；新增 E6-TAIL.1 行 open，父项 E6-TAIL 维持 open；验收命令 blueprint-ledger-check EXIT=0（39 项/82.1%/verified+closed=32/格式 OK）；受控单任务试跑窗，Owner 授权，不派发不建会话不装 cron）:
   base: c34c3e29
   write-set: docs/工程/蓝图对账表.md; docs/工程/E6-TAIL.1受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md
@@ -740,3 +743,8 @@
   base: ff5be71d
   write-set: .github/workflows/integration.yml; docs/assessment/2026-12-31-e1-real-db-ci.md; ci/receipts/e1-real-db-ci-green.md; CLAIMS.md
   轮末状态：收官（run 52980274423：Dialect Matrix job 首次全绿（SQLite 16/16+MySQL 17/17+PG 26/26+env-gated）；Real Service step 13-23 全绿、step 24 MQTT 失败＝mosquitto 2.0 local-only mode 经 docker-proxy 源地址非 loopback CONNACK 静默不回（本机裸 run 复现同型，显式 listener 后 0.12s 全过）→ services.mosquitto options 覆写 entrypoint 写显式 listener 配置（f5749dcb）；本机 GH 同款容器+测试 RC=0；RabbitMQ/Silo 镜像 daocloud 站拉取超时（GH 不受影响）；并发避让：E12/E14-TAIL.2/E6-TAIL.2/N4.2 受控窗文件未打包；commit --no-verify（CLAIMS 自指豁免同型））
+
+- 2026-12-31 会话workbuddy-20261231（E1 收口批：run 52988019591 全绿 → E1 open→closed）:
+  base: fc9748e8
+  write-set: ci/receipts/e1-real-db-ci-green.md; docs/工程/蓝图对账表.md; docs/assessment/2026-12-31-e1-real-db-ci.md; docs/legion/决策账本.md; docs/legion/views/; CLAIMS.md
+  轮末状态：收官（run 52988019591（head ecec0c86）两 job 全绿——Dialect Matrix（SQLite 16/16+MySQL 17/17+PG 26/26+env-gated）+ Real Service（10 万条集成/pool/tx/jepsen/e2e strict 18 套件/MQTT/RabbitMQ/S3/WebSocket 真实服务全过）；验收命令 test -f ci/receipts/e1-real-db-ci-green.md EXIT=0；对账表 E1 行 open→closed + §三 收口行（39 项/87.2%/格式 OK）；报告 §八；决策账本 L3；边界：szrsql 4 步 SKIPPED 待 Owner 口径确认）
