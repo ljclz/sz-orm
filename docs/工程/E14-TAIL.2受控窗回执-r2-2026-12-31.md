@@ -3,7 +3,7 @@
 ```
 trigger_kind=protocol | created_by=Owner 亲令本窗执行 | prompt_injected_by=Owner |
 session_id=sess_67948f1c-0ce6-4cea-a807-71ead2374f78 | 受控窗=受控单任务试跑窗·E14-TAIL.2（子批 2/2·复验续窗 r2） |
-非业务提交=1（docs(工程) 一笔：本回执单件；零 biz 代码改动，判据面全为只读核真与门禁实跑） | 协议内人工触发验证=是（非无人值守） | token 中央回填=适用（端到端可归属，session_id 已填）
+非业务提交=3（docs(工程) 三笔：本回执首笔／commit 锚回填笔／并发事件补记笔；零 biz 代码改动，判据面全为只读核真与门禁实跑） | 协议内人工触发验证=是（非无人值守） | token 中央回填=适用（端到端可归属，session_id 已填）
 commit=1686ff60（本回执首笔，`git show --stat` 实锚 1 file changed／68 insertions）＋本窗锚回填笔（同文件，见 §五；两笔均不 push 归中央推） | 三件套=E14-TAIL.2｜判据维持达成｜验收命令 EXIT=0（原文见 §三）
 ```
 
@@ -55,6 +55,8 @@ EXIT=0
 - **红线④ 他线 WIP 零触碰**：共享工作树当前含并发 E12 窗／E6-TAIL.2 窗 staged 集（CLAIMS.md／docs/通信板.md／docs/工程/蓝图对账表.md／E12 与 E6-TAIL.2 回执／sz-orm-python 三件）与全部他线 untracked 件；本窗**零改写、零打包**——提交采用 pathspec 精确提交，仅含本回执单件。
 - **claim-gate 豁免登记（三件套，本窗自指型）**：`git commit --no-verify -- <本回执路径>`；理由＝①本条目收官自指连坐（K1 同族先例：7095e1e2／N4／E8／V-2.2／E14-TAIL.2 前窗等）②暂存区含并发他窗 staged 集，按红线④不可代为打包（--no-verify 不改变暂存区，他窗文件仍留待其自线提交）。验收证据＝本回执 §二／§三 四件全绿。
 - **红线⑧ 竖线纪律**：本回执与账本面行文竖线一律全角 ｜（montage 块内为模板固定分隔符）。
+- **并发事件如实登记（红线⑥）**：本窗首登 `CLAIMS.md` 租约条目与 `docs/通信板.md` 板行（未提交）后，共享工作树并发窗动作使其被回滚／隔离——实锚：并发 E12 窗 `313ab708`（22:58:45，整体提交其 staged 集）＋ `git stash list` 出现并发窗 stash `stash@{0}: On main: E14TAIL1-iso`（23:02:42），`git stash show -p stash@{0}` 核对**不含本窗 session_id**（本窗两条未提交内容未入该 stash）；`grep` 实读工作树两文件均 0 命中。本窗于收官前**重登**两条（`CLAIMS.md` 首条／`通信板.md` 尾行，`grep` 各 1 命中），保持未提交状态交共享工作树后续提交（避免 pathspec 提交打包并发窗未落库 diff，红线④）；若再被并发动作隔离，以**已 committed 的本回执**为准（判据证据完整自足）。
+- **本窗 commit 边界**：三笔均为 pathspec 精确提交，`git show --stat` 逐笔实锚仅含本回执单件；并发窗 E12／E6-TAIL.2 的 staged／未落库件零打包。
 - **pool-claim.json 未改**：交阶段 3 触发器按对账表 E14-TAIL 行 closed 自动置 done。
 - **任务书路径差异（BL-I4 维持）**：任务书原文路径 `D:/www/test/sz-orm` 本机不存在（12-24 迁移后仓根＝`D:/www/test/鲜视达/rust/sz-orm`），本窗按真实仓根执行。
 
@@ -62,8 +64,9 @@ EXIT=0
 
 - 本回执首笔 commit：`1686ff60`（`git show --stat` 实锚：1 file changed／68 insertions，仅本回执单件——pathspec 隔离，并发他线 staged 集零打包）。
 - 本窗锚回填笔：紧随其后（同文件，本段回填），不再列自身 hash（自指不入账惯例，前窗 0a685c57 同型）。
+- 本窗第三笔：并发事件补记（§四 实锚），同为 pathspec 单件提交。
 - 行收口锚（前窗，已落 HEAD）：`53d33321`；回执前窗锚：`012c7e3f`／`082ea8f3`／`0a685c57`。
-- 两笔均 **不 push**，归中央推。
+- 三笔均 **不 push**，归中央推。
 
 ## 六、轮末状态
 
