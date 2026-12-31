@@ -29,16 +29,31 @@ fi
 
 echo "Using interpreter: $PYTHON_BIN ($("$PYTHON_BIN" --version 2>&1))"
 
-# 2) 显式供给 PYTHONHOME（与运行时探测同值，双保险；用户已设则尊重）
+# 2) 显式供给 PYTHONHOME（与运行时探测同值，双保险；用户已设则尊重）。
+#    BL-H7：venv 宿主布局下 sys.prefix=venv 根（无 Lib/encodings），PYTHONHOME
+#    必须取安装根 sys.base_prefix，否则 init_fs_encoding 致命（EXIT=101 实锚）。
 if [ -z "${PYTHONHOME:-}" ]; then
-    PYTHONHOME="$("$PYTHON_BIN" -c 'import sys; print(sys.prefix)' 2>/dev/null)"
+    PYTHONHOME="$("$PYTHON_BIN" -c 'import sys; print(sys.base_prefix)' 2>/dev/null)"
     if [ -n "$PYTHONHOME" ]; then
         export PYTHONHOME
-        echo "PYTHONHOME auto-set to: $PYTHONHOME"
+        echo "PYTHONHOME auto-set to: $PYTHONHOME (sys.base_prefix)"
     fi
 fi
 
-# 3) 跑 lib 测试（39 既有 + 1 test_support 自测）
+# 3) Windows DLL 供给（BL-H7 第二臂）：pyo3 嵌入式测试二进制静态导入
+#    pythonXY.dll，DLL 解析先于 main 执行——运行时注入救不了 STATUS_DLL_NOT_FOUND
+#    （0xc0000135 实锚）。把 base_prefix（pythonXY.dll 所在目录）前置到 PATH，
+#    加载器即可按 PATH 搜索命中；仅前置一次，幂等。
+PYTHON_BASE_DIR="$("$PYTHON_BIN" -c 'import sys; print(sys.base_prefix)' 2>/dev/null)"
+if [ -n "$PYTHON_BASE_DIR" ] && [ -d "$PYTHON_BASE_DIR" ]; then
+    case ":$PATH:" in
+        *":$PYTHON_BASE_DIR:"*) ;;
+        *) export PATH="$PYTHON_BASE_DIR:$PATH"
+           echo "PATH prepended for pythonXY.dll resolution: $PYTHON_BASE_DIR" ;;
+    esac
+fi
+
+# 4) 跑 lib 测试（39 既有 + 1 test_support 自测）
 PROFILE_FLAG=""
 if [ "${1:-}" = "--release" ]; then
     PROFILE_FLAG="--release"

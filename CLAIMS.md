@@ -610,6 +610,11 @@
   base: cccb6d7e
   write-set: docs/工程/V-2.2续窗对账回执-2026-12-31.md; CLAIMS.md
   轮末状态：在途（收口批=本回执单笔落库即收官，无其他在途）
+- 2026-12-31 会话sess_53bd2702-73af-42fe-b67c-16d72f56a25a（E12 受控窗 收口批——Python 测试债清偿判据达成 done→closed）:
+  base: c8379eb1
+  write-set: scripts/run-sz-orm-python-tests.sh; packages/sz-orm-python/src/test_support.rs; packages/sz-orm-python/build.rs; docs/工程/蓝图对账表.md; docs/工程/E12受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md
+  豁免登记（收官自指，--no-verify 理由）：claim-gate 有意将「轮末状态：收官」条目排除出活跃租约（done 判定，scripts/legion/claim-gate.py:453），收官批提交天然不在本人活跃 write-set——R2/E14-TAIL.2 窗同型先例；本批暂存区含他窗 E6-TAIL.2 三件 staged（回执/母报告 §8.8/通信板行），按共享工作树并发连带打包先例（E1.1 三件套随 E7 窗 commit 3dfd8958 同型）一并落库，归属链归 sess_fb98d9b4。
+  轮末状态：收官（E12 判据两臂实跑达成：脚本臂 bash scripts/run-sz-orm-python-tests.sh 40 passed/EXIT=0＋裸跑臂 env -u PYTHONHOME -u SZ_ORM_PYTHON_HOME_HINT cargo test -p sz-orm-python --lib 40 passed/EXIT=0；BL-H7 三处同源修复（脚本/test_support/build.rs 改 sys.base_prefix＋脚本 PATH 前置 DLL 供给＋build.rs copy_python_dll_for_tests 编译期复制 python*.dll 到 deps/）；fmt 0 diff/clippy -D warnings EXIT=0；对账表 E12 行 done→closed＋BL-H7 置已闭＋分布 36 项/83.3%/verified+closed=30；验收命令 blueprint-ledger-check EXIT=0；回执 docs/工程/E12受控窗回执-2026-12-31.md（session_id=本窗）；commit 不 push 归中央推；pool-claim.json 未改）
 
 ## 历史声明
 

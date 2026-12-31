@@ -200,3 +200,19 @@ pool.rs 同受 E8/E10 P1 修复（main 合入）行漂移影响：snapstage pre-
 | 13 | core pool.rs | 28 | 见 verify-g4-pool | 8.5 处置（pre-fix7 worktree 口径） |
 
 **已终态 11 臂合计无一低于 70% 门禁线**（最低 sqlx 82.1%）；A 口径（tested 口径）复核轮已终态五臂合并杀率 **91.9%**。门禁 20 `--fail-under 70` 在全部已终态臂上达标；<70% 项=零。剩余两臂（schema_sync/pool）为完成度收尾非门禁达标性风险，其 runner/方法学已固化（§8.4/§8.5），夜批即可补齐。
+
+### 8.8 E6-TAIL 两臂 fresh target 终态并入（2026-12-28~29 夜批实跑，2026-12-31 E6-TAIL.2 受控窗并入）
+
+> 数据源：`docs/assessment/2026-12-28-e6-tail-two-arms-rerun.md`（夜批回执）+ `D:/szorm-tail-wt/out/`（outcomes.json 机器留档）。**全部为 fresh CARGO_TARGET_DIR 实跑口径；§8.4 的 stale-build 基线结论（134 failed）自本节起作废，不得再引用**（§3.1/§8.6-1 stale-build 教训闭环）。
+
+两臂终表（接 §8.7 表）：
+
+| # | 臂 | 变异体 | 终态 | tested 口径杀率 | 数据源轮次 |
+|---|----|--------|------|----------------|-----------|
+| 12 | core schema_sync.rs | 39 | **11 caught + 13 missed + 14 unviable + 1 基线（rc=0，7h 独占窗口）** | **11/24 = 45.8%（低于 70% 门禁线）** | r2 目录 verify-tail-schema_sync-r2（r1 环境假红弃用；r2 首轮 38U 环境型假 unviable 混入弃用，取 23:46→06:41 终态轮） |
+| 13 | core pool.rs | 28 | **9 caught + 17 unviable + 0 missed + 0 timeout（outcomes.json 28/28 全出）** | **9/9 = 100%** ✅ | verify-tail-pool（unviable 17 条逐日志核验全为真实编译错误 E0277/E0790/E0599/E0061 族，非环境误判） |
+
+- **pool 臂达标（≥70%）**：tested 口径 100%，与 transaction 臂同口径；基线绿（577s build + 477s test，fresh target），测试面约束沿用 §8.4/§8.5 固化组合（cargo 级 `--tests` 排 doctest + 二进制级 skip 单飞并发/吞吐断言）。
+- **schema_sync 臂未达标（45.8% < 70%）→ 缺口处置已入库**：missed 13 条集中无断言面（metadata_i64/bool/default 三内省辅助 + introspect_mysql/pg 返回 Ok(vec![]) + sqlite pk/notnull 臂 + group_metadata_rows char/nullable 逻辑），**13 条定向杀灭测试已入库**（commit `62bf438b`，主仓对应 `9ad09fe3` 在 HEAD；schema_sync lib 50 passed 含新增 8）。**r4 重跑（HEAD 树 + 杀灭测试）5 轮全环境型失败未出数**——rustc-LLVM OOM（os error 1455 页面文件太小/E0786，`verify-tail-schema_sync-r4/run.log` 与 tail-runner.log 2026-12-29 09:26~10:15 五轮 rc=4 实锚，outcomes.json 全零），臂态维持「杀灭测试在库、fresh 重跑待独占低负载窗口」，本报告不预设 r4 结果。
+- **§8.7 表行 12/13 状态勘误（以本节为准）**：行 12 schema_sync「待夜批」→「夜批已跑，45.8%+杀灭测试在库，r4 待重跑」；行 13 pool「见 verify-g4-pool」→「fresh 终态 100%（verify-tail-pool）」。§8.5 的 g4/g5/g7 链为方法学探索链，其「28 变异体零执行」结论已被 fresh 终态取代。
+- **E6-TAIL 对账表项口径**：pool 臂达标；schema_sync 臂两臂齐 ≥70% 判据未满足（r4 未出数）——对账表行按「pool 达标+schema_sync 杀灭测试在库+r4 阻塞（环境型 OOM，须独占低负载窗口）」如实登记，不得以 stale-build 或 r1/r2 弃用轮结论顶替。
