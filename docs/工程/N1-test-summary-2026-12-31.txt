@@ -1,0 +1,25 @@
+# N1 受控窗 cargo test 运行面摘要（2026-12-31，session=sess_ed389afc-779f-42aa-a7de-aa6151dd7788）
+
+命令: CARGO_TARGET_DIR=D:/cargo-target-n4 cargo test --workspace --tests -j 4 --no-fail-fast
+完整日志: docs/工程/N1-test-workspace-r3-2026-12-31.log（19760 行，1087085 字节）
+
+## 汇总（日志内 test result 行机械聚合）
+- test result 行数: 551（ok=551）
+- passed: 15647
+- failed: 0
+- ignored: 517
+- TEST_EXIT=101（原因见下：唯一失败目标 sz-orm-python --lib 为环境型 DLL 缺位，非测试断言失败）
+
+## 唯一失败目标（环境型，非断言失败）
+- target: -p sz-orm-python --lib
+- 报错: process didn't exit successfully: sz_orm_python-fab5a93e4c173ec1.exe (exit code: 0xc0000135, STATUS_DLL_NOT_FOUND)
+- 根因: 本机 python 为 venv 宿主布局，测试进程需同时 PYTHONHOME=sys.base_prefix 且 python312.dll 可加载；默认环境两者皆缺（与 E12/BL-H7 同型：scripts/run-sz-orm-python-tests.sh:34 取 sys.prefix）。
+
+## 环境补齐后单跑（本窗，不改任何源码/脚本）
+- 命令: cmd //c "set PYTHONHOME=<base_prefix>&& set PATH=<base_prefix>;%PATH%&& cargo test -p sz-orm-python --lib"
+- 结果: 40 passed; 0 failed; 0 ignored; finished in 0.12s；EXIT=0
+- 日志: docs/工程/N1-test-python-lib-2026-12-31.log
+
+## 合并口径
+- 全 workspace --tests 实测: 15647 passed + 40（python lib 补齐环境后）= 15,687 passed / 0 failed / 517 ignored
+- 说明: 517 为本次 --tests 运行面 #[ignore]（真库门控等）；仓内 #[ignore] 属性总数为 756（含 cfg 门控未编入目标/示例等面），口径不同如实并列。
