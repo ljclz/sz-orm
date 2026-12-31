@@ -4,7 +4,7 @@
 trigger_kind=protocol | created_by=Owner 亲令本窗执行 | prompt_injected_by=Owner |
 session_id=sess_6edd06c0-416e-400c-aed6-1e87766075a5 | 受控窗=受控单任务试跑窗·E14-TAIL.2（子批 2/2） |
 非业务提交=1（docs(工程) 一笔：E14-TAIL 行 open→closed＋变更记录＋状态分布＋本回执＋CLAIMS＋通信板，零 biz 代码改动——判据面全部为只读核真与门禁实跑） | 协议内人工触发验证=是（非无人值守） | token 中央回填=适用（端到端可归属，session_id 已填）
-commit=<落库后回填>（不 push 归中央推） | 三件套=E14-TAIL.2｜判据达成→E14-TAIL 行 open→closed｜验收命令 EXIT=0（原文见 §三）
+commit=53d33321（行收口：对账表 E14-TAIL 行＋CLAIMS＋通信板）／012c7e3f（本回执）／082ea8f3（时序差补记）——均不 push 归中央推 | 三件套=E14-TAIL.2｜判据达成→E14-TAIL 行 open→closed｜验收命令 EXIT=0（原文见 §三）
 ```
 
 ## 一、结论
