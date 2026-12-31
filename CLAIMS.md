@@ -3,7 +3,7 @@
   base: 30b24f77
   write-set: docs/工程/蓝图对账表.md; docs/工程/N4受控窗回执-2026-12-31.md; docs/工程/N4-clippy-*-2026-12-31.log; docs/工程/N4-test-r2-2026-12-31.log; CLAIMS.md; docs/通信板.md; packages/sz-orm-sql-validator/src/**; packages/sz-orm-search/src/**
   禁改: packages/**/tests/**; AGENTS.md; CHANGELOG.md; scripts/**; docs/工程/E7受控窗回执-2026-12-30.md（他窗 untracked WIP）; docs/工程/N4受控窗回执-2026-12-30.md（前窗产物，只读引用）; nul; target-e8check/; packages/sz-orm-postgis/tests/、packages/sz-orm-timeseries/tests/（他窗 untracked）
-  轮末状态：收官（验收命令 blueprint-ledger-check.py EXIT=0 原文入回执 docs/工程/N4受控窗回执-2026-12-31.md；N4 行 open→closed；commit 不 push 归中央推；pool-claim.json 未改交阶段 3 触发器自动对账）
+  轮末状态：收官（主 commit 08635760；验收命令 blueprint-ledger-check.py EXIT=0 原文入回执 docs/工程/N4受控窗回执-2026-12-31.md；N4 行 open→closed；commit 不 push 归中央推；pool-claim.json 未改交阶段 3 触发器自动对账）
 > 豁免登记（三件套，2026-12-31 N4 受控窗收官自指，7095e1e2/f006151b/851282e8/b2eb47ad/N4/R2/E1.1/V-2.2 八先例同型）：本批 commit 含本窗租约条目（sess_00e89c8e）收官行 + 回执 docs/工程/N4受控窗回执-2026-12-31.md + 对账表 N4 行 open→closed/状态分布/变更记录 + 两 crate src pedantic 清偿 13 文件 + CLAIMS/通信板收官行——收官动作使本条目 done=true 退出活跃区，claim-gate precommit 把回执判越界（K1 收官连坐同型）。staged 17 文件全部在本条目 write-set 内（docs/工程/蓝图对账表.md; docs/工程/N4受控窗回执-2026-12-31.md; CLAIMS.md; docs/通信板.md; packages/sz-orm-sql-validator/src/**; packages/sz-orm-search/src/**），非越界。验收证据=blueprint-ledger-check EXIT=0（35 项/77.1%/verified+closed=27/格式 OK）＋clippy 双证 0 warning（默认门禁/lib pedantic）＋test 265 passed/0 failed 原文见回执。
 - 2026-12-31 会话N4-clippy-clear-r2（N4 重派受控窗——clippy 警告清偿批：默认集全仓 0 警告基线已由前窗 sess_050835d4 双口径实锚，本窗按前窗回执 §四 处置三选一的 c 选项执行 pedantic 组清偿 ≥10 条；12-31 w2 窗遗留 pedantic 日志证实 pedantic 面有存量；领地=清偿涉改包 src）:
   base: df5036f1
