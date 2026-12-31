@@ -8,7 +8,7 @@
 trigger_kind=protocol | created_by=Owner 亲办（受控窗直开） | prompt_injected_by=Owner |
 session_id=sess_9e5a802e-0547-4174-b555-2c86c266ec25 | 受控窗=阶段3-E6-TAIL.2（子批 2/2 续窗） |
 非业务提交=2（docs(工程) 主提交 + commit 锚回填各 1；无 biz=feat|fix|perf） | 协议内人工触发验证=是（非无人值守） | token 中央回填=适用（端到端可归属）
-commit=<本窗收口 commit 见主提交锚>（不 push 归中央推） | 三件套=E6-TAIL.2 / commit / blueprint-ledger-check EXIT=0
+commit=ecec0c86（本窗主提交；账本 E6-TAIL.2 行随并发 N4.2 窗 cee5640a 入库，锚回填见本回执所在提交；不 push 归中央推） | 三件套=E6-TAIL.2 / ecec0c86 / blueprint-ledger-check EXIT=0
 ```
 
 ## 一、任务书判据与达成判定
@@ -38,15 +38,14 @@ commit=<本窗收口 commit 见主提交锚>（不 push 归中央推） | 三件
 
 ```
 $ python -I -X utf8 D:/www/test/Legion/scripts/legion/blueprint-ledger-check.py D:/www/test/鲜视达/rust/sz-orm
-蓝图对账表: D:/www/test/鲜视达/rust/sz-orm\docs\工程\蓝图对账表.md
-总项 37 | 完成度 83.8% (verified+closed=31) | 分布: open=6 claimed=0 done=0 verified=8 closed=23 canceled=0
+总项 38 | 完成度 84.2% (verified+closed=32) | 分布: open=6 claimed=0 done=0 verified=8 closed=24 canceled=0
 目标层 scope-v1（与上方 raw 五态总项分开）:
   scope-v1: 目标17 | PRODUCT计分4 | 待拆0 | PRODUCT状态={'verified': 1, 'done': 2, 'open': 1} | verified+closed=1 | scope完成度=25.0% | 轨道={'QUALITY_RELEASE': 11, 'PRODUCT': 4, 'OWNER_EXTERNAL': 1, 'LEGION_GOVERNANCE': 1}
 格式: OK
 EXIT=0
 ```
 
-读数披露：本窗提交前 HEAD（ab059210）已含 E12 收口批 313ab708（E12 done→closed）与 E14-TAIL.2 r2 回执；提交后 HEAD 口径与工作树一致=**37 项 / verified+closed=31 / 83.8%**（closed 23，open 6）。
+读数披露：本窗提交前 HEAD（ab059210）已含 E12 收口批 313ab708（E12 done→closed）与 E14-TAIL.2 r2 回执；本窗收口时并发 N4.2 受控窗（cee5640a）新增 N4.2 行 closed，故收口读数=**38 项 / verified+closed=32 / 84.2%**（closed 24，open 6）；本窗自有增量＝E6-TAIL.2 子批行 closed 一项（批前 37 项/83.8%/31）。HEAD 口径与工作树一致。
 
 任务书原文路径 `D:/www/test/sz-orm` 本机不存在（BL-I4 维持，12-24 迁移后仓根=`D:/www/test/鲜视达/rust/sz-orm`，命令按真实仓根执行）。
 
