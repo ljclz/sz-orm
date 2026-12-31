@@ -4,7 +4,7 @@
 trigger_kind=protocol | created_by=Owner 亲令本窗执行 | prompt_injected_by=Owner |
 session_id=sess_67948f1c-0ce6-4cea-a807-71ead2374f78 | 受控窗=受控单任务试跑窗·E14-TAIL.2（子批 2/2·复验续窗 r2） |
 非业务提交=1（docs(工程) 一笔：本回执单件；零 biz 代码改动，判据面全为只读核真与门禁实跑） | 协议内人工触发验证=是（非无人值守） | token 中央回填=适用（端到端可归属，session_id 已填）
-commit=<本回执 commit，见 §五回填>（不 push 归中央推） | 三件套=E14-TAIL.2｜判据维持达成｜验收命令 EXIT=0（原文见 §三）
+commit=1686ff60（本回执首笔，`git show --stat` 实锚 1 file changed／68 insertions）＋本窗锚回填笔（同文件，见 §五；两笔均不 push 归中央推） | 三件套=E14-TAIL.2｜判据维持达成｜验收命令 EXIT=0（原文见 §三）
 ```
 
 ## 一、起点态核真与结论
@@ -60,8 +60,10 @@ EXIT=0
 
 ## 五、commit 锚回填
 
-- 本回执 commit：`<本窗 commit hash>`（提交后回填；不 push 归中央推）。
+- 本回执首笔 commit：`1686ff60`（`git show --stat` 实锚：1 file changed／68 insertions，仅本回执单件——pathspec 隔离，并发他线 staged 集零打包）。
+- 本窗锚回填笔：紧随其后（同文件，本段回填），不再列自身 hash（自指不入账惯例，前窗 0a685c57 同型）。
 - 行收口锚（前窗，已落 HEAD）：`53d33321`；回执前窗锚：`012c7e3f`／`082ea8f3`／`0a685c57`。
+- 两笔均 **不 push**，归中央推。
 
 ## 六、轮末状态
 
