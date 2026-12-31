@@ -68,6 +68,7 @@
 ### 套件终态
 
 - `integration_mysql_matrix`：**17/17 passed**（11→17，+6 深度块；实测输出 `test result: ok. 17 passed; 0 failed`，/d/tmp/my_final17.log，1184.92s 含 my13 锁等待窗口）。
+- **复现环境注（红队 P2-2，2026-12-31 归拢）**：本套件为 skip-as-pass 模式（try_pool env 未配置/不可达即跳过，[packages/sz-orm-core/tests/integration_mysql_matrix.rs:86](../../packages/sz-orm-core/tests/integration_mysql_matrix.rs#L86)）——「17/17」仅在 env `SZ_ORM_MYSQL_URL` 指向宝塔 MySQL 8.0.29@127.0.0.1:8802 且服务可达时可复现；复现环境与耗时（1184.92s）本报告头部与本节已原始记录，此处归拢以便引用。
 - 门禁：fmt -p sz-orm-core ✅ / clippy --tests -D warnings ✅（0 输出）/ **G9 --strict 46/46 Safe** ✅ / **G37 0 命中** ✅。
 - 未跑全量 `cargo test --workspace`（纯测试增量 +566 行，无 src 改动；本套件 fmt 后复验 17/17）。
 

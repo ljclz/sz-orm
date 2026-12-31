@@ -67,3 +67,8 @@ COMMIT;
 
 - DBC11/DBC12 登记断言：[packages/sz-orm-core/tests/integration_db2.rs:262](../../packages/sz-orm-core/tests/integration_db2.rs#L262)、[:274](../../packages/sz-orm-core/tests/integration_db2.rs#L274)
 - 本附档重跑命令与 DBC 批 CLP 通道同型（`docker exec -i db2-mz` + `su - db2inst1` + `db2 +c -tv`，stdin SQL）
+
+## 6. 复核注（2026-12-31，BL-C1/C2 收口批）
+
+- 本附档已核对覆盖红队点名 2 条探针主张：**savepoint 栈**（§1，ROLLBACK TO 后 COUNT=1 / SQL0803N 后 COMMIT COUNT=2）与 **autocommit 摧毁 savepoint**（§1 对照行——默认 autocommit 下 SQL0880N 3B001，+c 模式下 savepoint 存活；陷阱全文见 [2026-11-19-db2-deep-differential.md](2026-11-19-db2-deep-differential.md) §三 坑位 1）。
+- 本批复核探测 `docker ps -a` / `docker images`：本机现无 DB2 镜像与容器（db2-mz 已清理，ibmcom/db2 Community 12.1.5 镜像不在本机；供给约需数 GB 拉取+初始化窗口）——**2026-12-31 复跑探针阻塞**，本附档 2026-11-21 实测记录即为最新归档，未作任何数字改动。

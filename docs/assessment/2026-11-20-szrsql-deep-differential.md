@@ -14,6 +14,8 @@
 
 套件终态：**19 passed / 4 failed**（M1~M9 功能面 17 项 + SZ2/SZ5 全过；4 个 FAILED 均为 szrsql 上游缺陷/回归，sz-orm 侧断言保持 PG 正确语义不入册假绿）。
 
+> **复现环境注（红队 P2-2，2026-12-31 归拢）**：「19/4」只在**指定实例+指定二进制**下可复现——szrsql 上游 ea040bc0 release 构建 @ 本机 6544 trust（`SZ_ORM_SZRSQL_URL` 注入；soak 常驻 5433 为旧二进制不可用）；服务下线时套件静默全绿（try_pool skip-as-pass，[packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs:23](../../packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs#L23)）。后续各轮复测的实例/端口/耗时已逐轮登记（§三-A ~ §六：6544@fd9c36e74→64804714f→53607d467 21/2、6543@6ed44c94f 23/23 30.04s、6553@e8aeda04c 21/2）。处置全录见本报告 §三-C（红队 P2-2 处置登记）。
+
 | 项 | 定性 | 证据 |
 |----|------|------|
 | **SZ11 新发现上游缺陷** | LEFT JOIN 无匹配行的 COUNT(o.id) 返回 **1**（NULL 行被计入计数，等价 COUNT(*) 语义；PG18 应为 0）——与 ClickHouse defaultValue 填充同型 | packages/sz-orm-sqlx/tests/integration_szrsql_matrix.rs:1184，DEBUG 实测 alice=2/bob=1/**carol=1** |

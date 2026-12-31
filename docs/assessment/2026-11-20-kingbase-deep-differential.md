@@ -25,6 +25,7 @@
 ### 套件终态与门禁
 
 - `integration_kingbase`：**13/13 passed**（7→13，+6 深度块）。
+- **复现环境注（红队 P2-2，2026-12-31 归拢）**：本套件为 skip-as-pass 模式（try_kb_pool env 未配置/不可达即跳过，[packages/sz-orm-core/tests/integration_kingbase.rs:284](../../packages/sz-orm-core/tests/integration_kingbase.rs#L284)）——「13/13」仅在 `SZ_ORM_KB_URL` 指向 kb4 容器（KingbaseES V8R3 haloking 镜像 @15435，见 §三 坑位 1/2/5）且可达时可复现；本次实测耗时 101.4s（本节结果表已原始记录）。KB 批时点未在结论处集中记录 env 字符串原文（凭据不入库纪律），复现路径=按 §三 坑位登记重建/启动 kb4 容器后按 integration_kingbase.rs 头部 env 契约注入。
 - 门禁：fmt ✅（已格式化后复验）/ clippy -D warnings ✅ / G9 --strict **46/46 Safe** ✅ / G37 **0 命中** ✅。
 
 ## 三、引擎事实与环境坑位登记（本批实测）

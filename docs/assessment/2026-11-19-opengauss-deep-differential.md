@@ -10,7 +10,9 @@
 - GA11：JOIN 全族（INNER=3 / LEFT COUNT=0 / RIGHT=4 孤儿 NULL）——与 PG11 同期望 ✅
 - GA12：子查询家族（标量 [4,5] / EXISTS [1,3] / UNION=2 / UNION ALL=6）✅
 - GA13：RC 非重复读可见 vs 显式 REPEATABLE READ 快照稳定（openGauss 默认 RC 同 PG，双臂锚定）✅
-- GA14：锁行为——**openGauss 未实现 lock_timeout GUC（42704 unrecognized，探针实证）**——改为锁释放语义锚定（tx2 等待 tx1 提交后无挂死 + 并发读 v=1）；ga14 实测耗时 120s（无超时的锁等待）
+- GA14：锁行为——**openGauss 未实现 lock_timeout GUC（42704 unrecognized，探针实证）**——初版为锁释放语义锚定（tx2 等待 tx1 提交后无挂死 + 并发读 v=1），ga14 实测耗时 120s（无超时的锁等待）；**红队 P2-3 处置（58fe70a1，2026-11-21）改写**：`let _ = tx2_result` 丢弃探针已消除，锁真实性改为 FOR UPDATE NOWAIT 精确锚定（55P03/40P01 形态断言）+ `SET lock_timeout` 42704 引擎事实断言锚（[packages/sz-orm-core/tests/integration_gaussdb.rs:647-700](../../packages/sz-orm-core/tests/integration_gaussdb.rs#L647)，处置轮 GA 套件 13/13 复验 7.89s）。
+
+> **BL-C1/C2 复核注（2026-12-31）**：本批复核探测 `docker ps -a` / `docker images`——本机现无 openGauss 镜像与容器，GA14 复跑（含 NOWAIT/42704 断言真库复验）**阻塞**；P2-3 断言补强代码面已由 58fe70a1 落地且该批已附 GA 套件 13/13 复验输出，本注不改任何实测数字。
 - GA15：批量 500 行单语句 $1..$1000（PG 协议原生多参）✅
 - GA16：savepoint 栈（嵌套局部回滚 + 23505 后同事务恢复，PG 同形）✅
 

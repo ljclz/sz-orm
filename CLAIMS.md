@@ -1,4 +1,19 @@
 # sz-orm CLAIMS — 并行线声明与 write-set 租约
+- 2026-12-31 会话N4-clippy-clear-r2（N4 重派受控窗——clippy 警告清偿批：默认集全仓 0 警告基线已由前窗 sess_050835d4 双口径实锚，本窗按前窗回执 §四 处置三选一的 c 选项执行 pedantic 组清偿 ≥10 条；12-31 w2 窗遗留 pedantic 日志证实 pedantic 面有存量；领地=清偿涉改包 src）:
+  base: df5036f1
+  write-set: docs/工程/蓝图对账表.md; docs/工程/N4受控窗回执-2026-12-31.md; docs/工程/N4-*.log; CLAIMS.md; docs/通信板.md; packages/sz-orm-sql-validator/src/**; packages/sz-orm-search/src/**
+  禁改: packages/**/tests/**; AGENTS.md; CHANGELOG.md; scripts/**; docs/工程/E7受控窗回执-2026-12-30.md（他窗 untracked WIP）; docs/工程/N4受控窗回执-2026-12-30.md（前窗产物，只读引用）; nul; target-e8check/; packages/sz-orm-postgis/tests/、packages/sz-orm-timeseries/tests/（他窗 untracked）
+  轮末状态：在途（pedantic 清偿执行中）
+- 2026-12-31 会话g20-b5-mutation-r2（BL-D1 重派——前句柄 API 限流死亡零产出，死线留账 CLAIMS 断档条目；migration.rs 全量变异测试）:
+  base: d86850ed
+  write-set: docs/assessment/2026-12-31-g20-b5-mutation.md; packages/sz-orm-core/tests/**; CLAIMS.md; docs/通信板.md
+  禁改: packages/sz-orm-core/src/**（只加测试不改源码）
+  轮末状态：在途（worktree D:/szorm-mut-b5 起跑中，cargo mutants --file migration.rs --jobs 2）
+- 2026-12-31 会话deepdiff-closure-r2（BL-C1/C2 重派——宿主重启复活序列按账本重派；深度差分红队复核 P2-1/P2-2/P2-3/P3-1 文档面收口）:
+  base: df5036f1
+  write-set: docs/assessment/**; CLAIMS.md; docs/通信板.md
+  禁改: packages/**; docs/工程/蓝图对账表.md
+  轮末状态：在途（五项处置中）
 - 2026-12-31 会话sz-orm-总控接手批（宿主重启复活批——host-epoch check=RESTARTED 09:24:45→ack 完成；四子代理限流死亡领地划归总控；unwrap 批2 收编+H5/D2 小件+死线租约断档登记）:
   base: 7a8b2e8d
   write-set: docs/工程/蓝图对账表.md; CLAIMS.md; docs/通信板.md; docs/sz-orm使用指南.md; docs/assessment/e14-tail-unwrap-存量治理批1.md; docs/assessment/2026-12-31-e14-tail-unwrap-batch2.md; packages/**/src/**; packages/sz-orm-core/tests/blackhat_sql_injection.rs; packages/sz-orm-core/tests/partial_model_test.rs; scripts/unwrap-baseline.json

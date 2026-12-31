@@ -5,6 +5,8 @@
 > 测试载体：[packages/sz-orm-core/tests/integration_tidb.rs](../../packages/sz-orm-core/tests/integration_tidb.rs) 追加 TDB11~TDB16（+约 400 行）。
 > 实例：TiDB v8.5.1 容器 tidb85@4400（**原容器已被清理，本批重建**：`docker run -d --name tidb85 -p 4400:4000 docker.m.daocloud.io/pingcap/tidb:v8.5.1`；容器内无 mysql 客户端——探活经 pymysql 独立探测）。
 
+> **勘误注（2026-12-31，红队 P3-1 处置，[2026-11-21-deep-differential-redteam-review.md](2026-11-21-deep-differential-redteam-review.md) :170）**：本文头部与正文原载「套件 9→13」的基线数字有误——git 考古证实 TDB 批（be631c3f/ffec3ea1）前 `integration_tidb.rs` 仅有 7 个测试（`git show be631c3f^` 计 `#[tokio::test]` = 7），**实际基线为 7→13**。历史正文数字不改，以本注为准；批内结果表行内勘误（7→13）已由 58fe70a1 落地。
+
 ## 一、新增载荷块（与 MY11~MY16 同载荷——TiDB MySQL 协议族）
 
 - TDB11：JOIN 全族（INNER=3 + DECIMAL 锚定 / LEFT COUNT=0 / RIGHT=4 孤儿 NULL）

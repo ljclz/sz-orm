@@ -5,6 +5,8 @@
 > 测试载体：[packages/sz-orm-core/tests/integration_dameng.rs(packages/sz-orm-core/tests/integration_dameng.rs) 追加 DM11~DM16（+约 290 行）。
 > 实例：DM8 社区镜像容器 dm8-szorm@52336（WSL；disql CLI 通道，DM1~DM3 同型）。
 
+> **勘误注（2026-12-31，红队 P3-1 处置，[2026-11-21-deep-differential-redteam-review.md](2026-11-21-deep-differential-redteam-review.md) :170）**：本文原载「套件 9→12」的基线数字有误——git 考古证实 DM 批（3e9febc6）前 `integration_dameng.rs` 中 ignore 门控真库项为 6 个（`git show 3e9febc6^` 计 `#[ignore]` = 6，即 DM1~DM3 + Oracle 通道 3 项；文件总测试数另含 6 项方言单测非 ignore），**实际真库套件基线为 6→12**（+DM11~DM16 六项，批后 ignore 计 12）。历史正文数字不改，以本注为准；批内结果表行内勘误（6→12）已由 58fe70a1 落地。
+
 ## 一、新增载荷块（与 OR11~OR16/PG11~PG16 同载荷——Oracle 语义族委托）
 
 - DM11：JOIN 全族（INNER=3（alice×2 订单行）/LEFT carol COUNT=0/RIGHT=4 孤儿 NULL）——packages/sz-orm-core/tests/integration_dameng.rs:505 ✅
