@@ -613,7 +613,10 @@ async fn test_e2e_mysql_tx_savepoint() {
     .execute(&mut *tx)
     .await
     .unwrap();
-    sqlx::query("SAVEPOINT sp1")
+    // MySQL：SAVEPOINT / ROLLBACK TO SAVEPOINT 不支持 prepared statement 协议
+    // （Error 1295: This command is not supported in the prepared statement protocol yet）
+    // → 走 sqlx::raw_sql 文本协议（同型口径 cdc/mysql.rs SHOW BINLOG EVENTS）
+    sqlx::raw_sql(sqlx::AssertSqlSafe("SAVEPOINT sp1"))
         .execute(&mut *tx)
         .await
         .unwrap();
@@ -624,7 +627,7 @@ async fn test_e2e_mysql_tx_savepoint() {
     .execute(&mut *tx)
     .await
     .unwrap();
-    sqlx::query("ROLLBACK TO SAVEPOINT sp1")
+    sqlx::raw_sql(sqlx::AssertSqlSafe("ROLLBACK TO SAVEPOINT sp1"))
         .execute(&mut *tx)
         .await
         .unwrap();

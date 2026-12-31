@@ -27,25 +27,28 @@ async fn test_mysql_returning_via_last_insert_id() {
             return;
         }
     };
+    // LAST_INSERT_ID() 是**连接级**函数：必须让 INSERT 与 SELECT LAST_INSERT_ID() 走同一连接，
+    // 否则池子把 SELECT 调度到另一条连接时恒返回 0（run 52975226427 实测：id 解成 u64 后仍为 0）。
+    let mut conn = pool.acquire().await.expect("acquire mysql conn");
     let table = unique_table_name("ret_alt_1");
     let create_sql = format!(
         "CREATE TABLE `{}` (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255) NOT NULL)",
         table
     );
     sqlx::query(AssertSqlSafe(create_sql.as_str()))
-        .execute(&pool)
+        .execute(&mut *conn)
         .await
         .unwrap();
 
     let insert_sql = format!("INSERT INTO `{}` (name) VALUES (?)", table);
     sqlx::query(AssertSqlSafe(insert_sql.as_str()))
         .bind("Alice")
-        .execute(&pool)
+        .execute(&mut *conn)
         .await
         .unwrap();
 
     let row: sqlx::mysql::MySqlRow = sqlx::query("SELECT LAST_INSERT_ID() as id")
-        .fetch_one(&pool)
+        .fetch_one(&mut *conn)
         .await
         .unwrap();
     // MySQL 协议：LAST_INSERT_ID() 返回 BIGINT UNSIGNED，sqlx 严格类型须按 u64 解码
@@ -57,7 +60,7 @@ async fn test_mysql_returning_via_last_insert_id() {
     let select_sql = format!("SELECT name FROM `{}` WHERE id = ?", table);
     let row2: sqlx::mysql::MySqlRow = sqlx::query(AssertSqlSafe(select_sql.as_str()))
         .bind(id as i64)
-        .fetch_one(&pool)
+        .fetch_one(&mut *conn)
         .await
         .unwrap();
     let name: String = row2.get("name");
@@ -65,9 +68,10 @@ async fn test_mysql_returning_via_last_insert_id() {
 
     let drop_sql = format!("DROP TABLE `{}`", table);
     sqlx::query(AssertSqlSafe(drop_sql.as_str()))
-        .execute(&pool)
+        .execute(&mut *conn)
         .await
         .unwrap();
+    drop(conn);
 }
 
 /// ② INSERT + 二次 SELECT 获取全行数据

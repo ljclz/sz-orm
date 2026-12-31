@@ -254,7 +254,7 @@ jobs:
             echo "=== $t ==="
             SZ_ORM_E2E_STRICT=1 SZ_ORM_E2E_REQUIRED=mysql,mysql-test,postgres \
             SZ_ORM_E2E_MYSQL_URL_TEST="$SZ_ORM_MYSQL_URL" \
-              cargo test --package sz-orm-core --features e2e-real-db --test "$t" \
+              cargo test --package sz-orm-core --features e2e-real-db,multi-tenant-enhanced --test "$t" \
                 -- --nocapture --test-threads=1 2>&1 | tee -a e2e-strict.log
           done
           if grep -E 'E2E_SKIP\[(mysql|mysql-test|postgres)\]' e2e-strict.log; then
@@ -351,7 +351,7 @@ jobs:
 
       # PostgreSQL 矩阵（PG1~PG7）：经 service 真连
       - name: PostgreSQL dialect matrix (real via service)
-        run: cargo test --package sz-orm-core --test integration_pg_matrix -- --ignored --nocapture --test-threads=1
+        run: cargo test --package sz-orm-core --features type-safe-columns --test integration_pg_matrix -- --ignored --nocapture --test-threads=1
 
       # 无 service 引擎：env 门控自动跳过路径必须为绿（PolarDB-X=PLX、Kingbase=KB）
       - name: Env-gated suites auto-skip without credentials (PolarDB-X / Kingbase)

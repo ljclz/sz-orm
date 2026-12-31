@@ -164,7 +164,9 @@ async fn test_e2e_mysql_query_aggregate() {
 
     let row = sqlx::query(sqlx::AssertSqlSafe(
         format!(
-            "SELECT COUNT(*) as cnt, SUM(val) as sum, AVG(val) as avg, MIN(val) as min, MAX(val) as max FROM `{}`",
+            // MySQL：SUM(INT) 返回 DECIMAL，sqlx 严格类型不能按 i64 解码（ColumnDecode mismatched types）
+            // → CAST(... AS SIGNED) 显式取整（同型口径 integration_mysql_matrix.rs:615）
+            "SELECT COUNT(*) as cnt, CAST(SUM(val) AS SIGNED) as sum, AVG(val) as avg, MIN(val) as min, MAX(val) as max FROM `{}`",
             table
         )
         .as_str(),
@@ -183,7 +185,7 @@ async fn test_e2e_mysql_query_aggregate() {
 
     let rows: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(
         format!(
-            "SELECT category, SUM(val) as sum FROM `{}` GROUP BY category ORDER BY category",
+            "SELECT category, CAST(SUM(val) AS SIGNED) as sum FROM `{}` GROUP BY category ORDER BY category",
             table
         )
         .as_str(),
