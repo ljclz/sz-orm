@@ -3,7 +3,7 @@
 ```
 trigger_kind=protocol | created_by=Owner 亲令本窗执行 | prompt_injected_by=Owner |
 session_id=sess_67948f1c-0ce6-4cea-a807-71ead2374f78 | 受控窗=受控单任务试跑窗·E14-TAIL.2（子批 2/2·复验续窗 r2） |
-非业务提交=3（docs(工程) 三笔：本回执首笔／commit 锚回填笔／并发事件补记笔；零 biz 代码改动，判据面全为只读核真与门禁实跑） | 协议内人工触发验证=是（非无人值守） | token 中央回填=适用（端到端可归属，session_id 已填）
+非业务提交=4（docs(工程) 四笔：本回执首笔／commit 锚回填笔／并发事件补记笔／终态补记笔；零 biz 代码改动，判据面全为只读核真与门禁实跑） | 协议内人工触发验证=是（非无人值守） | token 中央回填=适用（端到端可归属，session_id 已填）
 commit=1686ff60（本回执首笔，`git show --stat` 实锚 1 file changed／68 insertions）＋本窗锚回填笔（同文件，见 §五；两笔均不 push 归中央推） | 三件套=E14-TAIL.2｜判据维持达成｜验收命令 EXIT=0（原文见 §三）
 ```
 
@@ -57,6 +57,7 @@ EXIT=0
 - **红线⑧ 竖线纪律**：本回执与账本面行文竖线一律全角 ｜（montage 块内为模板固定分隔符）。
 - **并发事件如实登记（红线⑥）**：本窗首登 `CLAIMS.md` 租约条目与 `docs/通信板.md` 板行（未提交）后，共享工作树并发窗动作使其被回滚／隔离——实锚：并发 E12 窗 `313ab708`（22:58:45，整体提交其 staged 集）＋ `git stash list` 出现并发窗 stash `stash@{0}: On main: E14TAIL1-iso`（23:02:42），`git stash show -p stash@{0}` 核对**不含本窗 session_id**（本窗两条未提交内容未入该 stash）；`grep` 实读工作树两文件均 0 命中。本窗于收官前**重登**两条（`CLAIMS.md` 首条／`通信板.md` 尾行，`grep` 各 1 命中），保持未提交状态交共享工作树后续提交（避免 pathspec 提交打包并发窗未落库 diff，红线④）；若再被并发动作隔离，以**已 committed 的本回执**为准（判据证据完整自足）。
 - **本窗 commit 边界**：三笔均为 pathspec 精确提交，`git show --stat` 逐笔实锚仅含本回执单件；并发窗 E12／E6-TAIL.2 的 staged／未落库件零打包。
+- **终态补记**：上述重登的两条已由并发窗 `fc9748e8`（docs(claims) E1 续批5 登记·并发受控窗文件避让）连带提交入 HEAD（`git show HEAD:CLAIMS.md`／`git show HEAD:docs/通信板.md` 对本窗 session_id／板行各 1 命中实锚），**非本窗打包**（本窗各笔均单件 pathspec）。
 - **pool-claim.json 未改**：交阶段 3 触发器按对账表 E14-TAIL 行 closed 自动置 done。
 - **任务书路径差异（BL-I4 维持）**：任务书原文路径 `D:/www/test/sz-orm` 本机不存在（12-24 迁移后仓根＝`D:/www/test/鲜视达/rust/sz-orm`），本窗按真实仓根执行。
 
