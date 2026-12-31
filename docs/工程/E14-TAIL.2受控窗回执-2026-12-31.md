@@ -45,7 +45,7 @@ $ python -I -X utf8 D:/www/test/Legion/scripts/legion/blueprint-ledger-check.py 
 EXIT=0
 ```
 
-（批前实跑读数 77.8%（verified+closed=28/open=7）→ 本窗收口读数 80.6%（verified+closed=29/open=6）；净增=E14-TAIL 行 open→closed 一项。）
+（批前实跑读数 77.8%（verified+closed=28/open=7）→ 本窗收口读数 80.6%（verified+closed=29/open=6）；净增=E14-TAIL 行 open→closed 一项。**时序差如实登记**：本回执落库后，共享工作树并发窗 E12 收口（E12 行 done→closed，未提交 WIP）使机器读数进一步变为 83.3%（verified+closed=30/open=6/done=0）——非本窗所致，历史证据零改写；本窗自身零新增行、零翻态。）
 
 ## 四、余量与边界（红线⑥）
 
