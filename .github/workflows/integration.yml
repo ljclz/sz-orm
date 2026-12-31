@@ -25,6 +25,8 @@ jobs:
   integration:
     name: Real Service Integration Tests
     runs-on: ubuntu-latest
+    # 硬超时兜底：单个测试挂起（如未结束事务持 MDL 等 DDL）不再无限占用 runner（默认 360min）
+    timeout-minutes: 120
     # PR 触发时仅在添加 "run-integration" 标签时运行；定时/手动触发始终运行
     if: |
       github.event_name != 'pull_request' ||
@@ -288,6 +290,8 @@ jobs:
   dialect-matrix:
     name: Dialect Matrix Suites (env-gated)
     runs-on: ubuntu-latest
+    # 硬超时兜底：MY13 曾因未结束事务持 MDL 阻塞 DROP TABLE 挂起 >2.5h（三连 run 实证）
+    timeout-minutes: 90
     # 与 integration job 同触发口径：PR 需 run-integration 标签；定时/手动始终运行
     if: |
       github.event_name != 'pull_request' ||

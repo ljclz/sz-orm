@@ -1748,7 +1748,6 @@ async fn matrix_my13_isolation_rr_snapshot() {
     .expect("seed");
 
     // 会话 A 开事务读一次，会话 B 提交更新，会话 A 再读——RR 下两次一致
-    let a = pool.acquire().await.expect("conn a");
     let mut tx = pool.begin().await.expect("tx a");
     let r1 = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(
         "SELECT v FROM {t} WHERE id = 1".replace("{t}", &t).as_str(),
@@ -1756,7 +1755,10 @@ async fn matrix_my13_isolation_rr_snapshot() {
     .fetch_one(tx.as_mut())
     .await
     .expect("read1");
-    drop(a); // tx 借用随 conn 释放
+    // 事务必须显式结束：未结束的事务对表持共享 MDL，后续 DROP TABLE 需排他 MDL 会一直阻塞
+    // （MySQL lock_wait_timeout 默认 31536000s → CI 上表现为无限挂起；2026-11-18 报告记的
+    //  「1184.92s 含 my13 锁等待窗口」即此模式，本行显式 rollback 根治）
+    tx.rollback().await.expect("rollback tx a");
     let mut b = pool.acquire().await.expect("conn b");
     sqlx::query(sqlx::AssertSqlSafe(
         "UPDATE {t} SET v = 200 WHERE id = 1"

@@ -48,12 +48,15 @@ async fn test_mysql_returning_via_last_insert_id() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    let id: i64 = row.get("id");
+    // MySQL 协议：LAST_INSERT_ID() 返回 BIGINT UNSIGNED，sqlx 严格类型须按 u64 解码
+    // （i64 解码报 ColumnDecode: Rust type `i64` (BIGINT) is not compatible with SQL type `BIGINT UNSIGNED`；
+    //  口径同 docs/assessment/2026-11-11-mysql-dialect-matrix.md E6 与 integration_mysql_matrix.rs:573）
+    let id: u64 = row.get("id");
     assert!(id > 0, "LAST_INSERT_ID() 应返回有效 ID");
 
     let select_sql = format!("SELECT name FROM `{}` WHERE id = ?", table);
     let row2: sqlx::mysql::MySqlRow = sqlx::query(AssertSqlSafe(select_sql.as_str()))
-        .bind(id)
+        .bind(id as i64)
         .fetch_one(&pool)
         .await
         .unwrap();

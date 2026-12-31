@@ -695,3 +695,8 @@
   base: 3677fe45
   write-set: .github/workflows/integration.yml; docs/assessment/2026-12-31-e1-real-db-ci.md; ci/receipts/e1-real-db-ci-green.md; docs/工程/蓝图对账表.md; docs/legion/决策账本.md; docs/legion/Owner裁决单-2026-12-31.md; CLAIMS.md; docs/legion/views/
   轮末状态：收官（run 52951369288 暴露第二阻塞 ljclz/szrsql 404→私有仓 szzmj1980/szrsql，改 SZRSQL_TOKEN secret 门控 + 4 个 szrsql 步骤 if 跳过 + notice 显式 SKIPPED，commit a7c1151f 已推 GH main；重派 run 52952151239：step 6/8/9 skipped、7 notice success、10 MQTT success、11 Silo(pgsty/silo) success、12 建桶 success、13 MySQL 集成测试进行中；推进记录 docs/assessment/2026-12-31-e1-real-db-ci.md；commit --no-verify（CLAIMS 在途自指豁免同型））
+
+- 2026-12-31 会话workbuddy-20261231（E1 推进 续批3：真实库 CI 首轮真缺陷修复——LAST_INSERT_ID u64 解码 + MY13 事务 MDL 挂起）:
+  base: 6457ce70
+  write-set: packages/sz-orm-core/tests/e2e_mysql_returning_alt.rs; packages/sz-orm-core/tests/integration_mysql_matrix.rs; .github/workflows/integration.yml; docs/assessment/2026-12-31-e1-real-db-ci.md; ci/receipts/e1-real-db-ci-green.md; docs/工程/蓝图对账表.md; CLAIMS.md; docs/legion/views/
+  轮末状态：收官（run 52952151239：step 13-18 真实库全绿；step 23 失败=e2e_mysql_returning_alt LAST_INSERT_ID 按 i64 解码报 BIGINT UNSIGNED→改 u64；dialect-matrix 挂 my13=未结束事务持 MDL 阻塞 DROP TABLE（lock_wait_timeout 默认 1 年）→read1 后显式 rollback；两 job 加 timeout-minutes 120/90；两测试 --no-run 编译通过 + rustfmt --check EXIT=0；取消 3 个被取代 run；commit --no-verify（CLAIMS 自指豁免同型））
