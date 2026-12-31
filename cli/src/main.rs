@@ -37,7 +37,7 @@ use sz_orm_core::{
 };
 use sz_orm_sql_validator::{validate_with_depth, ValidationDepth};
 
-mod phantom1_wiring;
+use sz_orm_cli::phantom1_wiring;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const HELP: &str = r#"SZ-ORM 命令行工具

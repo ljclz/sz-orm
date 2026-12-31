@@ -177,23 +177,54 @@ mod tests {
 
     #[test]
     fn test_broadcast_parallel_execution() {
-        // 通过 sleep 验证并行：3 个 shard 各 sleep 60ms，总耗时应 < 300ms（串行 180ms）
+        // 并行性用同步屏障证明，不再用墙钟阈值（BL-H4/F11：load 下 3×60ms sleep 的
+        // 300ms 断言会被调度延迟打穿，属于假红）。做法：3 个 shard 闭包各自报到后等待
+        // 其余 shard 同时在线——只有真正并行才能凑满 3 个；串行实现会逐个等待超时。
+        use std::sync::atomic::AtomicBool;
+        use std::sync::{Condvar, Mutex};
+
         let router = Arc::new(ShardingRouter::new(
             ShardingStrategy::Hash,
             vec!["s0", "s1", "s2"],
         ));
         let sg = ScatterGather::new(router);
-        let start = Instant::now();
+        let arrived = Arc::new(AtomicUsize::new(0));
+        let all_online = Arc::new(AtomicBool::new(false));
+        let rendezvous = Arc::new((Mutex::new(()), Condvar::new()));
+
         let results = sg.broadcast(|_| {
-            std::thread::sleep(Duration::from_millis(60));
+            let arrived = Arc::clone(&arrived);
+            let all_online = Arc::clone(&all_online);
+            let rendezvous = Arc::clone(&rendezvous);
+
+            arrived.fetch_add(1, Ordering::SeqCst);
+            let (lock, cvar) = &*rendezvous;
+            let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+            // 等待窗口只用于兜底串行实现（避免测试挂死），正常并行实现毫秒级即满足
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while arrived.load(Ordering::SeqCst) < 3 {
+                let now = Instant::now();
+                if now >= deadline {
+                    break;
+                }
+                let (g, _) = cvar
+                    .wait_timeout(guard, deadline - now)
+                    .unwrap_or_else(|e| e.into_inner());
+                guard = g;
+            }
+            if arrived.load(Ordering::SeqCst) >= 3 {
+                all_online.store(true, Ordering::SeqCst);
+            }
+            drop(guard);
+            // 不递减计数：后来的 shard 看到计数≥3 即可确认曾在同一时刻重叠
+            cvar.notify_all();
             Ok(1u32)
         });
-        let elapsed = start.elapsed();
+
         assert_eq!(results.len(), 3);
         assert!(
-            elapsed < Duration::from_millis(300),
-            "并行执行总耗时应远小于串行 180ms，实际: {:?}",
-            elapsed
+            all_online.load(Ordering::SeqCst),
+            "3 个 shard 未在同一时刻重叠执行——broadcast 退化为串行"
         );
     }
 

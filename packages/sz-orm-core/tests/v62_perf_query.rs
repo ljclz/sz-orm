@@ -377,7 +377,12 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 /// 验证 build_select_with_params 吞吐量（v6.3 目标：release ≥ 2M ops/s）
+///
+/// 墙钟吞吐断言对机器负载敏感（BL-H4/F11：并发 cargo 构建/变异跑时 debug 阈值
+/// 200k ops/s 会被压低造成假红）。默认忽略，性能门禁/手工复跑用
+/// `cargo test -p sz-orm-core --test v62_perf_query -- --ignored`。
 #[test]
+#[ignore = "wall-clock throughput assertion; load-sensitive (BL-H4/F11) — run with --ignored"]
 fn sql_build_throughput_real() {
     let iterations = 500_000;
 

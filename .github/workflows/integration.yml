@@ -2,8 +2,9 @@
 # 真实服务集成测试工作流
 # 触发: 手动触发、每日定时 (02:00 UTC+8)
 # 内容: 通过 services 启动全部依赖服务（MySQL 9.7 / PostgreSQL 18 /
-#       RabbitMQ 3.13 / Mosquitto 2.0 / MinIO），运行工作空间中所有
-#       #[ignore] 标注的真实 DB / 云服务集成测试
+#       RabbitMQ 3.13 / Mosquitto 2.0），MinIO 兼容 S3 改由 job 内容器启动
+#       （pgsty/silo，2026-12 官方 minio/minio 镜像下架替代，见 job 内注释），
+#       运行工作空间中所有 #[ignore] 标注的真实 DB / 云服务集成测试
 # =============================================================================
 name: Integration
 
@@ -75,18 +76,11 @@ jobs:
         image: eclipse-mosquitto:2.0
         ports:
           - 1883:1883
-      minio:
-        image: minio/minio:RELEASE.2024-10-13T13-34-11Z
-        env:
-          MINIO_ROOT_USER: minioadmin
-          MINIO_ROOT_PASSWORD: minioadmin
-        ports:
-          - 9000:9000
-        options: >-
-          --health-cmd="curl -f http://localhost:9000/minio/health/live || exit 1"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
+      # minio（S3）服务已于 2026-12-31 移出 services：官方 minio/minio 与 minio/mc 镜像
+      # 已从 Docker Hub 整库下架（pull access denied: repository does not exist；上游社区版
+      # 停发预构建镜像并归档），且官方镜像默认 CMD 无 server 参数也不会拉起服务。改为 job
+      # 内 docker run 启动社区兼容分支 pgsty/silo（MinIO 接口/环境变量/路径兼容，标准镜像
+      # 内置 mcli），与 szrsql 同型（services 引用本地/缺失镜像会 startup_failure）。
     env:
       SZ_ORM_MYSQL_URL: mysql://root:szormtestpwd@127.0.0.1:3306/sz_orm_test
       SZ_ORM_PG_URL: postgres://postgres:szormtestpwd@127.0.0.1:5432/sz_orm_test
@@ -159,14 +153,31 @@ jobs:
           echo "MQTT broker did not become ready in time"
           exit 1
 
+      # MinIO 兼容 S3（Silo）：替代 2026-09 起下架的官方 minio/minio 镜像（见上方 services 注释）。
+      # 固定标签避免上游漂移；--network host 让 127.0.0.1:9000 与 env S3_TEST_ENDPOINT 对齐。
+      - name: Start Silo (MinIO-compatible S3) container (port 9000)
+        run: |
+          docker run -d --name minio --network host \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            docker.io/pgsty/silo:RELEASE.2026-12-26T00-00-00Z \
+            server /data --console-address ":9001"
+          for i in $(seq 1 60); do
+            if (exec 3<>/dev/tcp/127.0.0.1/9000) 2>/dev/null; then
+              echo "Silo S3 endpoint is ready"
+              exit 0
+            fi
+            echo "waiting for Silo... ($i)"
+            sleep 2
+          done
+          echo "Silo did not become ready in time"
+          docker logs minio || true
+          exit 1
+
       - name: Create MinIO test bucket (test-bucket)
         run: |
-          docker run --rm --network host --entrypoint /bin/sh minio/mc:RELEASE.2024-10-13T13-34-11Z -c "
-            until mc alias set local http://127.0.0.1:9000 minioadmin minioadmin; do
-              echo 'waiting for MinIO...' && sleep 2
-            done &&
-            mc mb --ignore-existing local/test-bucket
-          "
+          docker exec minio mcli alias set local http://127.0.0.1:9000 minioadmin minioadmin
+          docker exec minio mcli mb --ignore-existing local/test-bucket
 
       - name: Run sz-orm-core MySQL integration tests (10 万条 + 8 任务并发)
         run: cargo test --package sz-orm-core --test integration_mysql -- --ignored --nocapture --test-threads=1

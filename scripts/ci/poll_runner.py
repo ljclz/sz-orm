@@ -47,7 +47,7 @@ STATE = ROOT / "ci" / "state.json"
 RECEIPTS = ROOT / "ci" / "receipts"
 LOCK = ROOT / "ci" / "state.lock"
 LOCK_STALE_SECONDS = 600  # gate.sh 全链 ~21-40min，锁 stale 阈值放宽到 10min
-RUN_TIMEOUT = 5400        # verify() 外层硬时限（gate.sh 最长 ~40min + 编译冷启动余量）
+RUN_TIMEOUT = 9000        # verify() 外层硬时限（BL-H4 实测：仅 check --all-features 一步即 3320s（回执 49ea152a），5400s 会在负载下把慢构建误判为失败——放宽到 2.5h 保底）
 
 # 计划任务最小 PATH：python/git/cargo 全部写死绝对路径（v0.1.15 教训：任务 PATH 无用户 PATH）
 GIT = r"D:\Git\cmd\git.exe"
@@ -203,7 +203,42 @@ def run(cmd: list[str], cwd: Path | None = None, env: dict | None = None,
                            encoding="utf-8", errors="replace", env=env, timeout=timeout)
         return r.returncode, (r.stdout or "") + (r.stderr or "")
     except subprocess.TimeoutExpired as e:
-        return 124, f"[runner] TIMEOUT({timeout}s): {(e.stdout or '')[-500:]}"
+        partial = e.stdout or ""
+        if isinstance(partial, bytes):
+            partial = partial.decode("utf-8", errors="replace")
+        # BL-H4/F11 教训：超时回执曾只留 500 字符，等于把「哪一关/哪个测试卡住」的证据丢掉
+        return 124, f"[runner] TIMEOUT({timeout}s): {partial[-4000:]}"
+
+
+# BL-H4/F11：回执只留 gate.sh 输出尾部 3000 字符，失败断言/用例名常已被截掉
+# （19 份历史回执只有 1 份能看出失败测试名）——从完整输出里额外抽取失败行落回执。
+_FAILURE_MARKERS = (
+    "FAILED",
+    "failures:",
+    "panicked at",
+    "test result: FAILED",
+    "error[E",
+    "error: could not compile",
+    "error: test failed",
+    "[FAIL]",
+    "TIMEOUT(",
+)
+
+
+def _failure_digest(text: str, max_lines: int = 80) -> str:
+    """从 gate.sh 完整输出中抽取失败相关行（去重相邻重复、每行截 400 字符）。"""
+    seen: list[str] = []
+    prev = None
+    for ln in text.splitlines():
+        if any(m in ln for m in _FAILURE_MARKERS):
+            item = ln.rstrip()[:400]
+            if item != prev:
+                seen.append(item)
+                prev = item
+    if len(seen) > max_lines:
+        half = max_lines // 2
+        seen = seen[:half] + [f"... （省略 {len(seen) - max_lines} 行）..."] + seen[-half:]
+    return "\n".join(seen)
 
 
 def load_state() -> dict:
@@ -267,6 +302,10 @@ def verify(sha: str, env: dict) -> None:
     lines += [f"| gate.sh | EXIT={rc_gate} |", "", "```", out_gate[-3000:], "```"]
     verdict = "PASS" if rc_gate == 0 else "FAIL"
     if rc_gate != 0:
+        digest = _failure_digest(out_gate)
+        if digest:
+            lines += ["", "## 失败摘要（自动抽取：FAILED / failures / panicked / error 行）",
+                      "", "```", digest, "```"]
         # G4 互斥判读：FAIL 轮附工作区脏区清单（主树脏区≠worktree 内容，但
         # 工作区级扫描类门禁可能受在途他线半成品污染——供总控区分假红/真缺陷）
         dirty = _dirty_paths()

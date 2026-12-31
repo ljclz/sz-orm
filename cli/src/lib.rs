@@ -3,6 +3,7 @@
 pub mod doc_generator;
 pub mod entity_generator;
 pub mod migration_scaffold;
+pub mod phantom1_wiring;
 
 pub use doc_generator::{DocGenerator, DocOutput};
 pub use entity_generator::{
