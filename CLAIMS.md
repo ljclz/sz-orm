@@ -13,7 +13,7 @@
   base: df5036f1
   write-set: docs/assessment/**; CLAIMS.md; docs/通信板.md
   禁改: packages/**; docs/工程/蓝图对账表.md
-  轮末状态：在途（五项处置中）
+  轮末状态：收官（commit e064b881 落库；五项=2 完成+2 条件完成+回执；P2-1/P2-3 复跑因本机无 DB2/openGauss 容器阻塞如实登记；不 push 归中央推）
 - 2026-12-31 会话sz-orm-总控接手批（宿主重启复活批——host-epoch check=RESTARTED 09:24:45→ack 完成；四子代理限流死亡领地划归总控；unwrap 批2 收编+H5/D2 小件+死线租约断档登记）:
   base: 7a8b2e8d
   write-set: docs/工程/蓝图对账表.md; CLAIMS.md; docs/通信板.md; docs/sz-orm使用指南.md; docs/assessment/e14-tail-unwrap-存量治理批1.md; docs/assessment/2026-12-31-e14-tail-unwrap-batch2.md; packages/**/src/**; packages/sz-orm-core/tests/blackhat_sql_injection.rs; packages/sz-orm-core/tests/partial_model_test.rs; scripts/unwrap-baseline.json
